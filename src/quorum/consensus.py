@@ -28,7 +28,8 @@ DECISION_INSTRUCTION = (
     '"summary": "<your one factual sentence answering the request, citing the issue numbers>", '
     '"priority": "<P1|P2|P3: P1 = crash, data loss or security hole; P2 = wrong behaviour with a workaround; '
     'P3 = docs, polish or feature request>", '
-    '"next_action": "<one concrete maintainer step for these issues, naming the file, function or command to change>"}'
+    '"next_action": "<one imperative maintainer step for these issues (a verb plus the file, function, config key '
+    'or command to change, taken from the issue text); not a restatement of the summary>"}'
 )
 
 PRIORITIES = ("P1", "P2", "P3")
@@ -167,6 +168,56 @@ def _name_variants(token: str) -> set[str]:
     if "." in core:
         out.update(part for part in core.split(".") if "_" in part or len(part) >= 6)
     return {v for v in out if len(v) >= 4 and v not in _UNGROUNDING_NAMES}
+
+
+# Issues reach the models as their full body (whitespace collapsed) up to this many characters, so a
+# traceback, file or flag deep in the report is in the prompt, not cut off at a short excerpt.
+ISSUE_BODY_CAP = 4000
+
+
+def issue_body_text(body: str, cap: int = ISSUE_BODY_CAP) -> str:
+    """The issue body on one line, cut at ``cap`` characters on a word boundary."""
+    flat = " ".join((body or "").split())
+    if len(flat) <= cap:
+        return flat
+    return flat[:cap].rsplit(" ", 1)[0] + " [...]"
+
+
+_NO_ACTION = re.compile(
+    r"\b(?:no (?:further |specific |grounded |immediate )?action|none (?:needed|required)|nothing to (?:do|fix)"
+    r"|no (?:fix|change)s? (?:is )?(?:needed|required)|not applicable|n/a)\b",
+    re.IGNORECASE,
+)
+_PLAIN_WORD = re.compile(r"[a-z][a-z'-]+")
+_ACTION_FILLER = frozenset({"issue", "issues", "cluster", "openminion", "sdk", "subsystem", "related", "including"})
+
+
+def _content_words(text: str) -> set[str]:
+    words = _PLAIN_WORD.findall(normalize_text(text))
+    return {w for w in words if len(w) > 2 and w not in _STOPWORDS and w not in _ACTION_FILLER}
+
+
+def action_rejection_reason(action: str, *, summaries: tuple[str, ...] | list[str] = (),
+                            names: tuple[str, ...] | list[str] = ()) -> str:
+    """Why ``action`` is no step a maintainer can take ("" when it is one).
+
+    Rejected: an empty answer; "no action" while the issues name a file, function or command; a bare
+    path or name with no step around it; a sentence whose words are mostly the cluster summary's.
+    """
+    text = (action or "").strip()
+    if not text:
+        return "empty"
+    if names and _NO_ACTION.search(text):
+        return f"says no action while the issues name `{names[0]}`"
+    plain = re.sub(r"#\d+", " ", _SPECIFIC_ACTION.sub(" ", text))
+    if len(_PLAIN_WORD.findall(plain.lower())) < 2:
+        return "a bare path or name with no step to take"
+    words = _content_words(text)
+    for summary in summaries:
+        shared = words & _content_words(summary or "")
+        if words and len(shared) / len(words) >= 0.6:
+            return "restates the cluster summary"
+    return ""
 
 
 def evidence_names(texts: list[str]) -> list[str]:

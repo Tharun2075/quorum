@@ -1,17 +1,17 @@
 {
   "total_calls": 10,
-  "split_calls": 2,
-  "split_rate": 0.2,
+  "split_calls": 4,
+  "split_rate": 0.4,
   "fallback_calls": 0,
   "timeout_calls": 0,
-  "mean_agreement_score": 0.8646,
+  "mean_agreement_score": 0.6724,
   "rows": [
     {
       "call_index": 1,
       "claim_id": "cluster-providers_and_llm",
       "cluster": "providers_and_llm",
-      "agreement_score": 0.964,
-      "retried": false,
+      "agreement_score": 0.6877,
+      "retried": true,
       "status": "VERIFIED",
       "approval_decision": "not_needed",
       "miner_models": [
@@ -20,9 +20,9 @@
         "mlx-community/Qwen3-8B-4bit"
       ],
       "request_ids": [
-        "chatcmpl-3594dda2-9970-49c0-84ea-3dd394b0188e",
-        "chatcmpl-5e7409b0-b979-4c4b-894a-1d3a6a15ac94",
-        "chatcmpl-9de3df09-618e-4443-81cf-a0b341f43c4e"
+        "chatcmpl-757032db-5be7-4c75-8156-e795ee83c1cf",
+        "chatcmpl-f6b82e8f-92ac-449a-bd3a-f343e50e059d",
+        "chatcmpl-ec5dee80-f10f-4197-b88c-7b48dc1b5350"
       ],
       "disagreement_reason": null
     },
@@ -30,8 +30,8 @@
       "call_index": 2,
       "claim_id": "cluster-cli_and_doctor",
       "cluster": "cli_and_doctor",
-      "agreement_score": 1.0,
-      "retried": false,
+      "agreement_score": 0.7569,
+      "retried": true,
       "status": "VERIFIED",
       "approval_decision": "not_needed",
       "miner_models": [
@@ -40,9 +40,9 @@
         "mlx-community/Qwen3-8B-4bit"
       ],
       "request_ids": [
-        "chatcmpl-4d4acb2a-4a16-4270-a8a2-fbbcbae81603",
-        "chatcmpl-a2b20c5e-e466-40ff-a1de-2a113b1e40f9",
-        "chatcmpl-be409a05-f30b-4009-99bc-5b8e1dc4b218"
+        "chatcmpl-64df93fc-312d-45c5-9a2b-319d1174e1d6",
+        "chatcmpl-bf79eebd-c79b-40cf-a5e8-209aae778d29",
+        "chatcmpl-d309b912-fb1c-4904-a878-82cc29b21b1b"
       ],
       "disagreement_reason": null
     },
@@ -50,7 +50,7 @@
       "call_index": 3,
       "claim_id": "cluster-config_and_storage",
       "cluster": "config_and_storage",
-      "agreement_score": 0.9783,
+      "agreement_score": 0.6728,
       "retried": false,
       "status": "VERIFIED",
       "approval_decision": "not_needed",
@@ -60,9 +60,9 @@
         "mlx-community/Qwen3-8B-4bit"
       ],
       "request_ids": [
-        "chatcmpl-abd2fc0e-b6a1-433f-bd02-15c4c86d17ed",
-        "chatcmpl-6d78bb98-93b0-4d3a-88e5-06209bbcfffb",
-        "chatcmpl-119df266-212a-423a-a3e1-b23ffa50bb65"
+        "chatcmpl-f5556eea-fc24-46c1-9cc6-603afd9e26bd",
+        "chatcmpl-7233a721-eb46-4628-a31e-62162d5e9601",
+        "chatcmpl-6d5d41cd-6a03-406d-b704-0282b545cb1e"
       ],
       "disagreement_reason": null
     },
@@ -70,27 +70,27 @@
       "call_index": 4,
       "claim_id": "cluster-tools_and_security",
       "cluster": "tools_and_security",
-      "agreement_score": 0.9605,
-      "retried": false,
-      "status": "VERIFIED",
-      "approval_decision": "not_needed",
+      "agreement_score": 0.336,
+      "retried": true,
+      "status": "UNVERIFIED",
+      "approval_decision": "deny",
       "miner_models": [
         "mlx-community/Qwen2.5-VL-7B-Instruct-8bit",
         "mlx-community/gemma-4-e4b-it-8bit",
         "mlx-community/Qwen3-8B-4bit"
       ],
       "request_ids": [
-        "chatcmpl-3fa9961c-0355-4d9d-82ad-8208f768e173",
-        "chatcmpl-8c1aad99-558a-4318-bff3-cf2c4858c193",
-        "chatcmpl-f6406edb-6e28-4786-b0b0-544b0e6fa53f"
+        "chatcmpl-8223efd1-57b5-4abb-8d70-19ef01696b60",
+        "chatcmpl-f391cdd5-2279-4b44-b8cc-49521ea5685d",
+        "chatcmpl-a8708381-f83b-428a-8459-acaa5cbc7375"
       ],
-      "disagreement_reason": null
+      "disagreement_reason": "miner decision split (score=0.34 < threshold=0.67; majority label=tools_and_security; dissenting=local-standin-m1=no decision, local-standin-m3 same label, priority P1 vs P2)"
     },
     {
       "call_index": 5,
       "claim_id": "cluster-memory_and_runtime",
       "cluster": "memory_and_runtime",
-      "agreement_score": 1.0,
+      "agreement_score": 0.972,
       "retried": false,
       "status": "VERIFIED",
       "approval_decision": "not_needed",
@@ -100,9 +100,9 @@
         "mlx-community/Qwen3-8B-4bit"
       ],
       "request_ids": [
-        "chatcmpl-08ed4cbe-2420-4ed2-9f96-7b786596f723",
-        "chatcmpl-40502d8a-1b1c-472b-b1ca-85016ed86e85",
-        "chatcmpl-972e701b-ee91-48e9-9eed-633a9794c98c"
+        "chatcmpl-9257e39e-dfc7-4ba0-8550-0c793d08b2fc",
+        "chatcmpl-c5604679-298f-42ec-b316-b2e11e221b01",
+        "chatcmpl-d697c754-1676-4a61-bdf1-ccd0d2f876ab"
       ],
       "disagreement_reason": null
     },
@@ -110,7 +110,7 @@
       "call_index": 6,
       "claim_id": "cluster-ci_and_release",
       "cluster": "ci_and_release",
-      "agreement_score": 1.0,
+      "agreement_score": 0.74,
       "retried": false,
       "status": "VERIFIED",
       "approval_decision": "not_needed",
@@ -120,9 +120,9 @@
         "mlx-community/Qwen3-8B-4bit"
       ],
       "request_ids": [
-        "chatcmpl-abfe0457-e6d6-4309-b5a3-00eea214a9b3",
-        "chatcmpl-9db1d722-d6d5-4654-8c1b-60215781311e",
-        "chatcmpl-c4ef1cda-6d8d-4862-ab71-bfa09ec9ac49"
+        "chatcmpl-191b91ce-5de8-4fe0-8967-3b1914658b8c",
+        "chatcmpl-e2f2e3d4-40ad-4a68-88dd-2b715423be87",
+        "chatcmpl-590edc8d-dfe3-46ba-9e19-3bf9e7a1b0cc"
       ],
       "disagreement_reason": null
     },
@@ -140,9 +140,9 @@
         "mlx-community/Qwen3-8B-4bit"
       ],
       "request_ids": [
-        "chatcmpl-8bcfc183-f588-4f50-9066-3ed57e2fa51c",
-        "chatcmpl-3f4e5b9e-0a63-401b-976a-27320a7f2e68-split",
-        "chatcmpl-5299c601-622e-4488-8ecb-6a202575de54-split"
+        "chatcmpl-f2fb9485-a50c-4f56-be1e-f1810788d54f",
+        "chatcmpl-ccacae29-6d27-48a1-88e1-0c1875ab2042-split",
+        "chatcmpl-c2350622-0306-42b3-a522-8467fd4d595d-split"
       ],
       "disagreement_reason": "miner decision split (score=0.20 < threshold=0.67; majority label=docs_and_dx; dissenting=local-standin-m2-injected=ci_and_release, local-standin-m3-injected=tools_and_security)"
     },
@@ -150,7 +150,7 @@
       "call_index": 8,
       "claim_id": "issue-1087",
       "cluster": "providers_and_llm",
-      "agreement_score": 0.9703,
+      "agreement_score": 0.8,
       "retried": false,
       "status": "VERIFIED",
       "approval_decision": "not_needed",
@@ -160,9 +160,9 @@
         "mlx-community/Qwen3-8B-4bit"
       ],
       "request_ids": [
-        "chatcmpl-a36c350f-94d7-42b3-a8b2-2c4e3b08e220",
-        "chatcmpl-242bb3fe-cdcd-46cb-bdc9-8ad2683e51bc",
-        "chatcmpl-682dbef3-95b3-44b9-ab6f-160d0c8cbaff"
+        "chatcmpl-ffbd983a-5761-4267-b19b-a5629a06b3ac",
+        "chatcmpl-558cd766-6655-4c39-9716-6efe42e0fb8c",
+        "chatcmpl-3580bb62-8813-4dba-894d-731a5c8575c7"
       ],
       "disagreement_reason": null
     },
@@ -170,7 +170,7 @@
       "call_index": 9,
       "claim_id": "issue-1081",
       "cluster": "providers_and_llm",
-      "agreement_score": 0.973,
+      "agreement_score": 0.7581,
       "retried": false,
       "status": "VERIFIED",
       "approval_decision": "not_needed",
@@ -180,9 +180,9 @@
         "mlx-community/Qwen3-8B-4bit"
       ],
       "request_ids": [
-        "chatcmpl-f31179ab-fabb-44dc-b881-5d26aff15535",
-        "chatcmpl-b2768c82-c506-4d3c-b081-d3ee59a27c43",
-        "chatcmpl-23b16f78-dc26-4f36-8191-9701921e777c"
+        "chatcmpl-beae2492-b3df-42c6-9b18-fdf837c61fd4",
+        "chatcmpl-e01336b8-3f46-4b36-bfca-a27f02d2b26c",
+        "chatcmpl-90e13a0b-0038-4565-8acd-05284ce03490"
       ],
       "disagreement_reason": null
     },
@@ -190,21 +190,21 @@
       "call_index": 10,
       "claim_id": "issue-1074",
       "cluster": "providers_and_llm",
-      "agreement_score": 0.6,
-      "retried": true,
-      "status": "UNVERIFIED",
-      "approval_decision": "deny",
+      "agreement_score": 0.8,
+      "retried": false,
+      "status": "VERIFIED",
+      "approval_decision": "not_needed",
       "miner_models": [
         "mlx-community/Qwen2.5-VL-7B-Instruct-8bit",
         "mlx-community/gemma-4-e4b-it-8bit",
         "mlx-community/Qwen3-8B-4bit"
       ],
       "request_ids": [
-        "chatcmpl-2dfea52b-18a5-46f3-ba96-34da17332563",
-        "chatcmpl-44e21f47-3cfb-4b69-811a-e0c9e52c048f",
-        "chatcmpl-f2f806a5-b176-4064-b7aa-c3b5157f80c1"
+        "chatcmpl-c680b649-96c0-433f-a11f-623821f3cabf",
+        "chatcmpl-fcb38512-9023-41f4-8cd0-000414a1aa26",
+        "chatcmpl-bd339861-bf15-4d9c-9350-5ae823d877bd"
       ],
-      "disagreement_reason": "miner decision split (score=0.60 < threshold=0.67; majority label=providers_and_llm; dissenting=local-standin-m3=memory_and_runtime)"
+      "disagreement_reason": null
     }
   ]
 }

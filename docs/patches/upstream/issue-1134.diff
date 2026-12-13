@@ -1,0 +1,70 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 13c167e5..afaaa194 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -7,6 +7,10 @@ This file tracks package-facing release notes for `openminion`.
+ 
+ ## Unreleased
+ 
++- `APIRuntime` is now a context manager: `with APIRuntime.from_config_path(...)
++  as runtime:` returns the runtime and calls `close()` on exit, including when
++  the block raises. The exception is not swallowed and explicit `close()` calls
++  are unchanged (Refs #1134).
+ - Documented how `runtime.mcp_publish` selects tools: an omitted or empty
+   `include_tools` behaves like `["*"]` and publishes every eligible runtime
+   tool, `exclude_tools` wins over `include_tools`, and nothing is published
+diff --git a/src/openminion/api/runtime.py b/src/openminion/api/runtime.py
+index 86ffd724..12e16e09 100644
+--- a/src/openminion/api/runtime.py
++++ b/src/openminion/api/runtime.py
+@@ -44,6 +44,12 @@ class APIRuntime(RuntimeBootstrapMixin, RuntimeProfilesMixin, RuntimeToolExposur
+             tool_exposure_event_sink=self._emit_tool_exposure_event,
+         )
+ 
++    def __enter__(self) -> "APIRuntime":
++        return self
++
++    def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
++        self.close()
++
+     @property
+     def llm(self) -> RuntimeLLMHandle:
+         return self.llm_runtime
+diff --git a/tests/test_api_runtime.py b/tests/test_api_runtime.py
+index 5888ee57..2abb8962 100644
+--- a/tests/test_api_runtime.py
++++ b/tests/test_api_runtime.py
+@@ -149,6 +149,33 @@ class APIRuntimeTests(unittest.TestCase):
+ 
+         self.assertEqual(close_calls, ["ops_service.close"])
+ 
++    def test_runtime_context_manager_closes_on_exit(self) -> None:
++        with tempfile.TemporaryDirectory() as tmp:
++            config_path = _write_echo_config(Path(tmp))
++            with APIRuntime.from_config_path(str(config_path)) as runtime:
++                self.assertIsInstance(runtime, APIRuntime)
++                self.assertFalse(runtime._closed)
++            self.assertTrue(runtime._closed)
++
++    def test_runtime_context_manager_closes_and_reraises_on_error(self) -> None:
++        runtime = object.__new__(APIRuntime)
++        close_calls: list[str] = []
++
++        class FakeOpsService:
++            def close(self) -> None:
++                close_calls.append("ops_service.close")
++
++        runtime._closed = False
++        runtime.ops_service = FakeOpsService()
++
++        with self.assertRaisesRegex(RuntimeError, "boom"):
++            with runtime as entered:
++                self.assertIs(entered, runtime)
++                raise RuntimeError("boom")
++
++        self.assertTrue(runtime._closed)
++        self.assertEqual(close_calls, ["ops_service.close"])
++
+     def test_runtime_close_shuts_down_manager_before_lifecycle_bridge(self) -> None:
+         runtime = object.__new__(APIRuntime)
+         order: list[str] = []

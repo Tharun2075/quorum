@@ -36,7 +36,7 @@ def test_cluster_prompts_carry_issue_body_excerpts():
     clusters = _clusters()
     tasks = [t for t in _build_claim_tasks(clusters) if t["claim_id"].startswith("cluster-")]
     for t in tasks:
-        assert "(excerpt: " in t["prompt"]
+        assert "from these reports:" in t["prompt"]
     providers = next(t for t in tasks if t["cluster_name"] == "providers_and_llm")
     first = clusters["providers_and_llm"][0]
     assert " ".join(first.body.split())[:40] in providers["prompt"]

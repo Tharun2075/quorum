@@ -95,10 +95,16 @@ def test_a_digest_write_denied_leaves_no_digest(tmp_path: Path) -> None:
         srv.server_close()
     assert not (tmp_path / "digest.md").exists()
     assert not (tmp_path / "workbench.html").exists()
-    assert res["digest_written"] == {"digest.md": False, "digest.json": False, "workbench.html": False}
+    # action_retries.json goes through the same gate whenever a next_action was retried.
+    written = res["digest_written"]
+    assert {"digest.md", "digest.json", "workbench.html"} <= set(written)
+    assert set(written) <= {"digest.md", "digest.json", "workbench.html", "action_retries.json"}
+    assert not any(written.values())
     events = json.loads((tmp_path / "sdk_events.json").read_text(encoding="utf-8"))["events"]
     denied = [e for e in events if e["event"] == "digest.write_denied"]
-    assert {e["filename"] for e in denied} == {"digest.md", "digest.json", "workbench.html"}
+    names = {e["filename"] for e in denied}
+    assert {"digest.md", "digest.json", "workbench.html"} <= names
+    assert names <= {"digest.md", "digest.json", "workbench.html", "action_retries.json"}
     assert all(e["file_written"] is False for e in denied)
 
 
@@ -112,7 +118,9 @@ def test_a_digest_write_allowed_goes_through_gate(tmp_path: Path) -> None:
     assert (tmp_path / "digest.md").exists()
     events = json.loads((tmp_path / "sdk_events.json").read_text(encoding="utf-8"))["events"]
     allowed = [e for e in events if e["event"] == "digest.write_allowed"]
-    assert {e["filename"] for e in allowed} == {"digest.md", "digest.json", "workbench.html"}
+    names = {e["filename"] for e in allowed}
+    assert {"digest.md", "digest.json", "workbench.html"} <= names
+    assert names <= {"digest.md", "digest.json", "workbench.html", "action_retries.json"}
     assert all(e["initial_policy_decision"] == "REQUIRE_CONFIRM" and e["grant_id"] for e in allowed)
     assert res["digest_written"]["digest.md"] is True
 

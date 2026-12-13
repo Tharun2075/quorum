@@ -3,7 +3,7 @@ from the written evidence rule, so two different clusters get different prioriti
 
 from __future__ import annotations
 
-from quorum.agent import _build_maintainer_triage_rows, _priority_from_evidence
+from quorum.agent import ACTION_RETRY_ATTEMPTS, _build_maintainer_triage_rows, _priority_from_evidence
 from quorum.consensus import grounded_in
 from quorum.github_issues import GitHubIssue, cluster_issues, fetch_issues
 
@@ -32,7 +32,7 @@ def test_grounding_needs_a_name_from_the_issue_text():
     assert grounded_in("Review the model config", text, {1075}) == ""
 
 
-def test_ungrounded_action_is_retried_once_then_labelled():
+def test_ungrounded_action_is_retried_then_labelled():
     issues, _ = fetch_issues(repo="openminion/openminion", limit=30, offline=True)
     clusters = cluster_issues(issues)
     calls = []
@@ -42,6 +42,9 @@ def test_ungrounded_action_is_retried_once_then_labelled():
         return ("Guard ClosureJudgment.final_answer against None", "m3") if cname == "providers_and_llm" else ("", "")
 
     rows = {r["cluster"]: r["action"] for r in _build_maintainer_triage_rows(clusters, [], action_retry=retry)}
-    assert sorted(calls) == sorted(clusters)
+    # The grounded answer is taken on its first try; every other cluster uses all its attempts.
+    assert calls.count("providers_and_llm") == 1
+    assert all(calls.count(c) == ACTION_RETRY_ATTEMPTS for c in clusters if c != "providers_and_llm")
     assert "ClosureJudgment.final_answer" in rows["providers_and_llm"]
-    assert rows["docs_and_dx"].startswith("No grounded action") and "(retried once)" in rows["docs_and_dx"]
+    assert rows["docs_and_dx"].startswith("No grounded action")
+    assert f"(retried {ACTION_RETRY_ATTEMPTS} times)" in rows["docs_and_dx"]

@@ -31,7 +31,13 @@ from openminion.services.health.probes import probe_runtime_bootstrap
 from openminion.modules.tool.base import ToolExecutionContext
 from openminion.modules.tool.contracts.provider_types import ProviderToolCall
 
-from quorum.consensus import evidence_names, grounded_in, is_specific_action
+from quorum.consensus import (
+    action_rejection_reason,
+    evidence_names,
+    grounded_in,
+    is_specific_action,
+    issue_body_text,
+)
 from quorum.cortensor_adapter import (
     AdapterConfig,
     CortensorConsensusClient,
@@ -123,17 +129,18 @@ def _build_claim_tasks(
     # First: one cluster-level synthesis claim per cluster.
     for cluster_name, items in clusters.items():
         issue_nums = [i.number for i in items[:5]]
-        # Title plus a body excerpt, so the miners see the traceback, file or flag the reporter named.
-        snippets = "; ".join(
-            f"#{i.number}: {i.title} (excerpt: {' '.join(i.body.split())[:160]})" for i in items[:5]
-        )
+        # Title plus the full body (capped per issue), so the miners see the traceback, file or flag
+        # the reporter named, however deep in the report it sits.
+        snippets = "\n".join(f"#{i.number}: {i.title}\n{issue_body_text(i.body)}" for i in items[:5])
         tasks.append({
             "claim_id": f"cluster-{cluster_name}",
             "cluster_name": cluster_name,
             "issue_numbers": issue_nums,
             "prompt": (
                 f"Summarize the OpenMinion SDK issue cluster '{cluster_name}' in one crisp "
-                f"factual sentence naming the affected subsystem and issue numbers: {snippets}"
+                f"factual sentence naming the affected subsystem and issue numbers. Judge the priority from "
+                f"what the reports say (a crash, data loss or security hole is P1), and make next_action "
+                f"one step that names a file, function, config key or command from these reports:\n{snippets}"
             ),
         })
 
@@ -281,7 +288,7 @@ def _priority_evidence(items: list[GitHubIssue]) -> list[tuple[int, int, str]]:
     """(weight, issue number, matched word) per issue with severity words, the most severe first."""
     found: list[tuple[int, int, str]] = []
     for iss in items:
-        text = f"{iss.title} {iss.body[:600]}"
+        text = f"{iss.title} {issue_body_text(iss.body)}"
         for weight, pattern in _SEVERITY_EVIDENCE:
             m = pattern.search(text)
             if m:
@@ -319,6 +326,8 @@ def _priority_from_evidence(cname: str, items: list[GitHubIssue], voted: str = "
 
 
 ActionRetry = Callable[[str, list[GitHubIssue], list[str]], tuple[str, str]]
+# A rejected action is retried at most this many times, each time by the next miner in the roster.
+ACTION_RETRY_ATTEMPTS = 3
 
 
 def _build_maintainer_triage_rows(
@@ -331,9 +340,10 @@ def _build_maintainer_triage_rows(
 
     Priority is the evidence score of ``_priority_from_evidence`` (the miners' vote is one input) and
     the row lists every point. The action must name a file, function, command or issue number taken
-    from the cluster's own issue text: the voted next_action, else the subagent's recommended_action,
-    else the miners' agreed text, else one retry through ``action_retry`` (a real model call told
-    which names the issues use), else an honest note. A model answer is never rewritten.
+    from the cluster's own issue text and pass ``action_rejection_reason`` (no summary restated, no
+    bare path, no "no action"): the voted next_action, else the subagent's recommended_action, else
+    up to ``ACTION_RETRY_ATTEMPTS`` retries through ``action_retry`` (real model calls told which
+    names the issues use), else an honest note. A model answer is never rewritten.
     """
     subsystem_paths = {
         "providers_and_llm": "openminion/modules/llm/providers/",
@@ -368,29 +378,37 @@ def _build_maintainer_triage_rows(
         evidence_text = " ".join(f"{i.title} {i.body}" for i in items)
         numbers = {i.number for i in items}
         summary = (cluster_summaries or {}).get(cname) or {}
+        names = evidence_names([f"{i.title} {i.body}" for i in items])[:12]
+        # The cluster's summary sentences: an action made of their words tells a maintainer nothing new.
+        summaries = [r.agreed_text or "" for r in crecs] + [str(summary.get("summary") or "")]
+
+        def _accept(text: str) -> str:
+            if action_rejection_reason(text, summaries=summaries, names=names):
+                return ""
+            return grounded_in(text, evidence_text, numbers) if is_specific_action(text) or "#" in text else ""
+
         candidates = [(r.next_action, "miner vote") for r in voted]
         candidates.append((str(summary.get("recommended_action") or ""), "cluster_worker"))
-        if crecs:
-            candidates.append((crecs[0].agreed_text or "", "miner consensus"))
         action, source = "", ""
         for text, src in candidates:
-            anchor = grounded_in(text, evidence_text, numbers) if is_specific_action(text) or "#" in text else ""
+            anchor = _accept(text)
             if anchor:
                 action, source = text, f"{src}; names `{anchor}` from the issues"
                 break
-        if not action and action_retry is not None:
-            names = evidence_names([f"{i.title} {i.body}" for i in items])[:12]
+        attempts = 0
+        while not action and action_retry is not None and attempts < ACTION_RETRY_ATTEMPTS:
+            attempts += 1
             retry_text, retry_model = action_retry(cname, items, names)
-            anchor = grounded_in(retry_text, evidence_text, numbers)
+            anchor = _accept(retry_text)
             if anchor:
                 action, source = retry_text, f"retry by {retry_model}; names `{anchor}` from the issues"
         if action:
             action = f"({source}) {action}"
         else:
-            # Nothing named in the issue text: say so and point at the code, never a stock fix.
-            tried = " (retried once)" if action_retry is not None else ""
+            # Nothing usable named in the issue text: say so and point at the code, never a stock fix.
+            tried = f" (retried {attempts} times)" if attempts else ""
             action = (f"No grounded action: no miner answer named a file, function, command or issue of this "
-                      f"cluster{tried}; start at `{subsys}`.")
+                      f"cluster as a step to take{tried}; start at `{subsys}`.")
 
         # The disposition follows the cluster's own claim; split per-issue claims are listed beside it
         # so one disputed issue never turns a verified cluster into HOLD.
@@ -1337,12 +1355,17 @@ def run_digest(
             # retry (prompt, raw answer, model, request id) is written to action_retries.json.
             action_retries: list[dict[str, Any]] = []
 
+            retry_counts: dict[str, int] = {}
+
             def _retry_action(cname: str, items: list[GitHubIssue], names: list[str]) -> tuple[str, str]:
+                # Each retry of a cluster asks the next miner, so one model's habit does not repeat.
+                retry_counts[cname] = retry_counts.get(cname, 0) + 1
                 entry = client.retry_grounded_action(
                     cluster_name=cname,
-                    issues=[(i.number, i.title, i.body) for i in items],
+                    issues=[(i.number, i.title, i.body) for i in items[:6]],
                     names=names,
                     timeout_s=max(60.0, adapter_config.timeout_s),
+                    miner_slot=retry_counts[cname],
                 )
                 action_retries.append(entry)
                 return entry.get("next_action", ""), entry.get("model", "")
