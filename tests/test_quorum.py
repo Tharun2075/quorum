@@ -524,4 +524,4 @@ def test_maintainer_triage_row_uses_issue_content_for_1080() -> None:
     bare = _build_maintainer_triage_rows(clusters, [])
     for row in bare:
         assert "targeted unit regression tests" not in row["action"]
-    assert "Pending cluster_worker synthesis" in next(r for r in bare if r["cluster"] == "memory_and_runtime")["action"]
+    assert "No specific action from the miners" in next(r for r in bare if r["cluster"] == "memory_and_runtime")["action"]

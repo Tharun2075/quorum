@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import uuid
 from contextlib import ExitStack
 from datetime import datetime, timezone
@@ -26,9 +27,11 @@ from openminion.modules.memory.portability import (
     load_bundle,
     save_bundle,
 )
+from openminion.services.health.probes import probe_runtime_bootstrap
 from openminion.modules.tool.base import ToolExecutionContext
 from openminion.modules.tool.contracts.provider_types import ProviderToolCall
 
+from quorum.consensus import is_specific_action
 from quorum.cortensor_adapter import (
     AdapterConfig,
     CortensorConsensusClient,
@@ -120,7 +123,10 @@ def _build_claim_tasks(
     # First: one cluster-level synthesis claim per cluster.
     for cluster_name, items in clusters.items():
         issue_nums = [i.number for i in items[:5]]
-        snippets = "; ".join(f"#{i.number}: {i.title}" for i in items[:5])
+        # Title plus a body excerpt, so the miners see the traceback, file or flag the reporter named.
+        snippets = "; ".join(
+            f"#{i.number}: {i.title} (excerpt: {' '.join(i.body.split())[:160]})" for i in items[:5]
+        )
         tasks.append({
             "claim_id": f"cluster-{cluster_name}",
             "cluster_name": cluster_name,
@@ -250,6 +256,30 @@ def _write_disagreement_artifacts(
     return md_path, json_path
 
 
+# Words in an issue title or body that set a priority by the DECISION_INSTRUCTION scale: P1 = crash,
+# data loss or security hole; P2 = wrong behaviour (a silent drop or ignored setting) with a workaround.
+# Matched words are quoted in the triage row, so every priority shows its evidence.
+_SEVERITY_EVIDENCE = (
+    ("P1", re.compile(
+        r"\b(crash(?:es|ed)?|traceback|data loss|security-relevant|security hole|bypass(?:es)?|overwrites?"
+        r"|corrupt\w*|leaks?|\w*(?:Operational|Provider|JSONDecode|Attribute)Error)\b", re.IGNORECASE)),
+    ("P2", re.compile(r"\b(silently|silent|dropped|drops|ignored|ignores|wrong|mismatch\w*)\b", re.IGNORECASE)),
+)
+
+
+def _priority_evidence(items: list[GitHubIssue]) -> list[tuple[str, int, str]]:
+    """(level, issue number, matched word) per issue, the most severe level first."""
+    found: list[tuple[str, int, str]] = []
+    for iss in items:
+        text = f"{iss.title} {iss.body[:600]}"
+        for level, pattern in _SEVERITY_EVIDENCE:
+            m = pattern.search(text)
+            if m:
+                found.append((level, iss.number, m.group(1)))
+                break
+    return sorted(found, key=lambda f: f[0])
+
+
 def _build_maintainer_triage_rows(
     clusters: dict[str, list[GitHubIssue]] | None,
     records: list[ConsensusResult],
@@ -277,9 +307,7 @@ def _build_maintainer_triage_rows(
 
     rows: list[dict[str, str]] = []
     source_clusters = clusters or {}
-    high_kw = ("crash", "error", "fail", "broken", "bom", "dropped", "ignored", "413", "security", "overwrites", "bypass")
     for cname, items in source_clusters.items():
-        combined_text = " ".join(f"{i.title} {i.body[:120]}" for i in items).lower()
         subsys = subsystem_paths.get(cname, f"openminion/{cname}")
         top_links = ", ".join(f"[#{i.number}]({i.url})" for i in items[:4])
         crecs = rec_by_cluster.get(cname, [])
@@ -289,21 +317,33 @@ def _build_maintainer_triage_rows(
             (r for r in crecs if r.priority),
             key=lambda r: (r is not crecs[0], r.status not in ("VERIFIED", "FALLBACK")),
         )
+        evidence = _priority_evidence(items)
+        level = evidence[0][0] if evidence else ""
+        cite = ", ".join([f"#{n} says '{w}'" for lv, n, w in evidence if lv == level][:2])
         if voted:
-            prio = f"{voted[0].priority} (voted {voted[0].priority_votes or '?'})"
+            vp = voted[0].priority
+            prio = f"{vp} (voted {voted[0].priority_votes or '?'})"
+            if level and level < vp:
+                # The issue text outranks the vote: a crash is P1 whatever the miners said.
+                prio = f"{level} (raised from voted {vp}: {cite})"
+            elif level == vp:
+                prio = f"{vp} (voted {voted[0].priority_votes or '?'}; {cite})"
+        elif level:
+            prio = f"{level} (issue text: {cite}; not voted)"
         else:
-            prio = ("P1" if any(k in combined_text for k in high_kw) else "P2") + " (keyword guess, not voted)"
-        voted_action = next((r.next_action for r in voted if r.next_action), "")
+            prio = "P3 (no crash, data-loss or wrong-behaviour words in the issue text; not voted)"
+        voted_action = next((r.next_action for r in voted if is_specific_action(r.next_action)), "")
 
         summary = (cluster_summaries or {}).get(cname) or {}
         if voted_action:
             action = f"(miner vote) {voted_action}"
-        elif summary.get("recommended_action"):
+        elif is_specific_action(str(summary.get("recommended_action") or "")):
             action = str(summary["recommended_action"])
-        elif crecs and crecs[0].agreed_text:
+        elif crecs and is_specific_action(crecs[0].agreed_text or ""):
             action = f"(miner consensus) {crecs[0].agreed_text}"
         else:
-            action = "Pending cluster_worker synthesis (no subagent output for this cluster in this run)."
+            # No miner named a file, function or command: say so and point at the code, never a stock fix.
+            action = f"No specific action from the miners (none named a file, function or command); start at `{subsys}`."
 
         # The disposition follows the cluster's own claim; split per-issue claims are listed beside it
         # so one disputed issue never turns a verified cluster into HOLD.
@@ -343,6 +383,17 @@ def _vote_summary(r: ConsensusResult) -> str:
     return f"{len(r.miners)} miners{route}, score={r.agreement_score:.2f}, retried={r.retried}"
 
 
+def status_changes(prior_claims: dict[str, str], records: list[ConsensusResult]) -> str:
+    """Compare this run's claim statuses with the ones recalled from the MemoryBundle."""
+    changed = [f"`{r.claim_id}` {prior_claims[r.claim_id]} -> {r.status}"
+               for r in records if r.claim_id in prior_claims and prior_claims[r.claim_id] != r.status]
+    new = [f"`{r.claim_id}`" for r in records if r.claim_id not in prior_claims]
+    parts = ["; ".join(changed) if changed else f"no claim changed status ({len(records) - len(new)} compared)"]
+    if new:
+        parts.append(f"new claims: {', '.join(new)}")
+    return ". ".join(parts) + "."
+
+
 def _build_digest_report(
     *,
     repo: str,
@@ -350,6 +401,8 @@ def _build_digest_report(
     records: list[ConsensusResult],
     out_dir: Path,
     prior_memory_note: str | None = None,
+    prior_claims: dict[str, str] | None = None,
+    prior_session: str | None = None,
     cluster_summaries: dict[str, dict[str, Any]] | None = None,
     clusters: dict[str, list[GitHubIssue]] | None = None,
 ) -> tuple[IssueDigestReport, dict[str, str]]:
@@ -452,6 +505,8 @@ def _build_digest_report(
         md_lines.append(f"- **FALLBACK NOTICE:** Cortensor router unreachable ({fb_reason}); local open models used across miner slots and every fallback line stamped `FALLBACK`.")
     if prior_memory_note:
         md_lines.append(f"- **Recalled from OpenMinion MemoryBundle:** {prior_memory_note}")
+    if prior_claims:
+        md_lines.append(f"- **Changed since last run (`{prior_session}`):** " + status_changes(prior_claims, records))
     if cluster_summaries:
         md_lines.extend([
             "",
@@ -940,15 +995,28 @@ def run_digest(
     # 1. Load prior digest memory via OpenMinion MemoryBundle
     memory_path = out_dir / "memory_bundle.json"
     prior_memory_note: str | None = None
+    prior_claims: dict[str, str] = {}
+    prior_session: str | None = None
+    memory_events: list[dict[str, Any]] = []
     if memory_path.exists():
         prior_bundle = load_bundle(memory_path)
         import_summary = import_bundle(prior_bundle, trust_mode="direct")
         if prior_bundle.items:
             last_item = prior_bundle.items[-1]
+            prior_session = str(last_item.get("session_id", "unknown"))
+            prior_claims = {str(k): str(v) for k, v in (last_item.get("claims") or {}).items()}
             prior_memory_note = (
-                f"Prior session `{last_item.get('session_id', 'unknown')}` checked "
+                f"Prior session `{prior_session}` checked "
                 f"{last_item.get('total_claims', 0)} claims (bundle items={import_summary['item_count']})."
             )
+        memory_events.append({
+            "event": "memory.loaded",
+            "bundle": memory_path.name,
+            "item_count": import_summary["item_count"],
+            "prior_session": prior_session,
+            "prior_claim_statuses": len(prior_claims),
+            "timestamp": _utc_now(),
+        })
 
     # 2. Fetch & cluster issues (read-only), or restore exact session plan if resuming
     plan_path = session_dir / "plan.json"
@@ -1009,7 +1077,26 @@ def run_digest(
     }
     cluster_summaries: dict[str, dict[str, Any]] = {}
 
-    runtime = APIRuntime.from_config_path(str(runtime_cfg), logging_mode="interactive")
+    sdk_events.extend(memory_events)
+    # OpenMinion's doctor probe guards the boot: a broken runtime config stops the run with its remediation.
+    booted: dict[str, Any] = {}
+
+    def _boot() -> dict[str, Any]:
+        booted["runtime"] = APIRuntime.from_config_path(str(runtime_cfg), logging_mode="interactive")
+        return {"tools": len(booted["runtime"].tool_inventory_report())}
+
+    probe = probe_runtime_bootstrap(
+        bootstrap_fn=_boot,
+        success_message="Quorum APIRuntime booted",
+        failure_remediation="Check the provider block in the generated runtime config.",
+    )
+    sdk_events.append({"event": "diagnostics.probe", "id": probe.id, "status": probe.status,
+                       "message": probe.message, "details": probe.details, "timestamp": _utc_now()})
+    if probe.status != "ok":
+        (out_dir / "sdk_events.json").write_text(
+            json.dumps({"summary": sdk_turn_summary, "events": sdk_events}, indent=2), encoding="utf-8")
+        raise RuntimeError(f"{probe.message}. {probe.remediation}")
+    runtime = booted["runtime"]
     try:
         sdk_events.append({"event": "apiruntime.booted", "timestamp": _utc_now()})
         sdk_turn_summary["apiruntime_booted"] = True
@@ -1196,6 +1283,8 @@ def run_digest(
                 records=records,
                 out_dir=out_dir,
                 prior_memory_note=prior_memory_note,
+                prior_claims=prior_claims,
+                prior_session=prior_session,
                 cluster_summaries=cluster_summaries,
                 clusters=clusters,
             )
@@ -1225,12 +1314,20 @@ def run_digest(
             "verified": sum(1 for r in records if r.status == "VERIFIED"),
             "unverified": sum(1 for r in records if r.status == "UNVERIFIED"),
             "fallback": sum(1 for r in records if r.status == "FALLBACK"),
+            "claims": {r.claim_id: r.status for r in records},
         })
         bundle = export_bundle(
             existing_items[-10:],
             metadata={"app": "quorum", "openminion_version": "0.1.26"},
         )
         save_bundle(bundle, memory_path)
+        sdk_events.append({
+            "event": "memory.saved",
+            "bundle": memory_path.name,
+            "item_count": len(bundle.items),
+            "claim_statuses": len(records),
+            "timestamp": _utc_now(),
+        })
     finally:
         runtime.close()
 

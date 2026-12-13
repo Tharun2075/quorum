@@ -89,7 +89,7 @@ def test_priority_mismatch_breaks_agreement():
 def test_next_action_overlap_counts_in_similarity():
     from quorum.consensus import parse_decision, decision_similarity
     a = parse_decision(_dec_json(action="Fix retry loop in providers/openai.py"))
-    b = parse_decision(_dec_json(action="Update the README badge colours"))
+    b = parse_decision(_dec_json(action="Update the badge colours in README.md"))
     c = parse_decision(_dec_json(action="Fix retry loop in providers/openai.py"))
     assert decision_similarity(a, c) == 1.0
     assert decision_similarity(a, b) < decision_similarity(a, c)

@@ -135,6 +135,25 @@ def _parse_priority(raw: object) -> str:
     return f"P{m.group(1)}" if m else ""
 
 
+# A next_action is kept only when it names something a maintainer can open or run: a path or file,
+# a function call, a dotted or snake_case / CamelCase identifier, a backtick span or a command.
+_SPECIFIC_ACTION = re.compile(
+    r"[\w.-]+/[\w./-]+"                       # a path: src/x, modules/tool/
+    r"|\b[\w-]+\.(?:py|toml|json|ya?ml|md|cfg|ini|txt|sh)\b"  # a file name
+    r"|\b\w+\(\)"                              # a function: resolve_tool()
+    r"|\b[A-Za-z_]\w+\.[A-Za-z_]\w+\b"            # a dotted name: config.load (not e.g.)
+    r"|\b[a-z][a-z0-9]*_[a-z0-9_]+\b"            # snake_case: forced_tools
+    r"|\b[A-Z][a-z0-9]+[A-Z]\w*\b"               # CamelCase: ToolRegistry
+    r"|`[^`]+`"                                 # a backtick span
+    r"|\b(?:pytest|pip|git|openminion|quorum|python|make|uv)\s+[\w-]",  # a command
+)
+
+
+def is_specific_action(text: str) -> bool:
+    """True when the action names a path, file, function, identifier or command to change or run."""
+    return bool(_SPECIFIC_ACTION.search(text or ""))
+
+
 def parse_decision(text: str) -> Decision | None:
     """Parse a miner answer into a Decision; None when it is not a valid decision object."""
     match = re.search(r"\{.*\}", text or "", re.DOTALL)
@@ -166,6 +185,9 @@ def parse_decision(text: str) -> Decision | None:
         return None
     next_action = unicodedata.normalize("NFKC", str(data.get("next_action") or "")).strip()
     if any(len(n) > 9 or int(n) not in issues for n in re.findall(r"#\s*(\d+)", next_action)):
+        next_action = ""
+    # A vague step ("investigate and fix the bug") is rejected: it names no path, function or command.
+    if not is_specific_action(next_action):
         next_action = ""
     return Decision(
         label=label,
