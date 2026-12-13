@@ -11,8 +11,8 @@ OpenMinion SDK: `openminion==0.1.26` on Python `3.11.13` · Submission target: *
   - `APIRuntime` booted (`106` tools, `runtime_mode: "brain"`).
   - `subagent.run()` executed cleanly inside isolated `SubagentRunContext` returning typed `IssueClusterSummary` embedded in [evidence/digest.md](evidence/digest.md).
   - `ToolRegistry.execute_calls()` executed `fetch_openminion_issues` + all `10` `quorum_consensus_call` claims (`tools_executed_count: 11`).
-  - `PolicyCtl` enforced `REQUIRE_CONFIRM` on `WRITE_SAFE + dangerous=True` `write_issue_digest`: `deny` blocked disk write (`Denied by policy: operation requires explicit confirmation`, `file_written: false`), while `tests/test_quorum.py` proves `allow_once` grants and executes the write.
-  - `resume_digest()` restores `APIRuntime`, `plan.json`, `run.jsonl`, and `MemoryBundle`, then executes remaining claims `6–10` cleanly with `0` duplicates (`sdk_session_restored: True`).
+  - `PolicyCtl` enforced `REQUIRE_CONFIRM` on `WRITE_SAFE + dangerous=True` `write_issue_digest`: `deny` blocked disk write (live run: `approval_records` entry `decision: rejected`, `file_written: false`), while `tests/test_quorum.py` proves `allow_once` grants and executes the write.
+  - `resume_digest()` restores `APIRuntime`, `plan.json`, `run.jsonl`, and `MemoryBundle`, then executes remaining claims `6–10` with `0` duplicates. Tested offline only (`pytest -k "resume"`: `tests/test_a_sdk.py::test_a_resume_goes_through_sdk_session`, `tests/test_quorum.py::test_t5_and_t6_session_resume_and_offline_replay`); the recorded live run did not resume (`session_resumed: false`).
 - **Cortensor Route Probes ([evidence/probe-history.jsonl](evidence/probe-history.jsonl)):**
   - Probed `9` times from `2026-12-12T10:55:24Z` through `2026-12-12T11:34:32Z`:
     - `https://router1-t0.cortensor.app` -> `HTTP 502` on `/api/v1/ping`, `/mcp`, `/api/v1/delegate`, `/api/v1/validate`; `HTTP 404` on `/api/v3/delegate`.
