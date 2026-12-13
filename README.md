@@ -6,40 +6,40 @@
 
 **Film (2:28):** [youtu.be/yJ-eaM9W1Js](https://youtu.be/yJ-eaM9W1Js)
 
-## Call 10: split -> retry -> deny -> UNVERIFIED
+## Call 7: split -> retry -> deny -> UNVERIFIED
 
-From the recorded local run `quorum-5d609e7797` on 2026-12-13 ([evidence/run.jsonl](evidence/run.jsonl), [evidence/sdk_events.json](evidence/sdk_events.json), [evidence/digest.md](evidence/digest.md)): 3 local miners on 3 different model families, 10 claims, `6` VERIFIED, `4` UNVERIFIED, `0` FALLBACK, `0` TIMEOUT. Call 10 (`issue-1074`) split on its own (the miners disagreed; no injection was needed).
+From the recorded local run `quorum-8b935c55f9` on 2026-12-13 ([evidence/run.jsonl](evidence/run.jsonl), [evidence/sdk_events.json](evidence/sdk_events.json), [evidence/digest.md](evidence/digest.md)): 3 local miners on 3 different model families, 10 claims, `0` VERIFIED, `1` UNVERIFIED, `9` FALLBACK, `0` TIMEOUT. Call 7 (`cluster-docs_and_dx`) split on its own (the miners disagreed; no injection was needed).
 
 <!-- gen:split -->
 
 | Step | What happened | Evidence |
 |---|---|---|
-| 1. Ask 3 miners | `mlx-community/Qwen2.5-VL-7B-Instruct-8bit` and `mlx-community/gemma-4-e4b-it-8bit` label the claim `providers_and_llm`; `mlx-community/Qwen3-8B-4bit` labels the claim `memory_and_runtime` | `run.jsonl` call 10 `miners` |
-| 2. Split | `miner decision split (score=0.57 < threshold=0.67; majority label=providers_and_llm; dissenting=local-fallback-m3=memory_and_runtime)` | `disagreement_reason` |
+| 1. Ask 3 miners | `mlx-community/Qwen2.5-VL-7B-Instruct-8bit` labels the claim `docs_and_dx`; `mlx-community/gemma-4-e4b-it-8bit` labels the claim `ci_and_release`; `mlx-community/Qwen3-8B-4bit` labels the claim `tools_and_security` | `run.jsonl` call 7 `miners` |
+| 2. Split | `miner decision split (score=0.20 < threshold=0.67; majority label=docs_and_dx; dissenting=local-standin-m2-injected=ci_and_release, local-standin-m3-injected=tools_and_security)` | `disagreement_reason` |
 | 3. Retry once | asked all 3 miners again; still below threshold | `retried: true`, `retry_miners` |
-| 4. Deny | OpenMinion PolicyCtl says `REQUIRE_CONFIRM`; operator answer `deny`; only the gated `gated_verified_digest.md` write (`write_issue_digest`, `WRITE_SAFE`) is blocked; `digest.md` is still written with this claim stamped `UNVERIFIED` | `approval_decision: deny`, `approval_id: apr-issue-1074-c8e31f` |
+| 4. Deny | OpenMinion PolicyCtl says `REQUIRE_CONFIRM`; operator answer `deny`; only the gated `gated_verified_digest.md` write (`write_issue_digest`, `WRITE_SAFE`) is blocked; `digest.md` is still written with this claim stamped `UNVERIFIED` | `approval_decision: deny`, `approval_id: apr-cluster-docs_and_dx-1430ea` |
 | 5. UNVERIFIED | claim published as `UNVERIFIED` with all 3 miner outputs attached; `digest.md` is still written, with this claim stamped `UNVERIFIED` | `status: UNVERIFIED`, [evidence/digest.md](evidence/digest.md) |
 
 <!-- /gen:split -->
 
 Only a claim whose status is `VERIFIED` may open the gated digest write; `TIMEOUT`, `FALLBACK`, errors and unknown statuses count as unverified. The claim summary itself runs through an OpenMinion `Agent(output_type=IssueClusterSummary, approval_callback=...)`: the SDK validates the structured output, and malformed output is rejected. The miner Decision now also carries two **voted** fields: `priority` (a priority mismatch lowers agreement, x0.4) and `next_action` (weight 0.15), so a maintainer sees `P2 3/3` or `P3 2/3` next to every claim.
 
-### Per-call table for the local run (`quorum-5d609e7797`)
+### Per-call table for the local run (`quorum-8b935c55f9`)
 
 <!-- gen:calls -->
 
 | Call | Claim | Status | Score | Priority (votes) | Retried | Approval |
 |---:|---|---|---:|---|---|---|
-| 1 | `cluster-providers_and_llm` | VERIFIED | 0.96 | P2 (3/3) | no | `not_needed` |
-| 2 | `cluster-cli_and_doctor` | VERIFIED | 0.96 | P2 (3/3) | no | `not_needed` |
-| 3 | `cluster-config_and_storage` | UNVERIFIED | 0.65 | P2 (2/3) | yes | `deny` |
-| 4 | `cluster-tools_and_security` | UNVERIFIED | 0.63 | P2 (2/3) | yes | `deny` |
-| 5 | `cluster-memory_and_runtime` | VERIFIED | 0.95 | P2 (3/3) | no | `not_needed` |
-| 6 | `cluster-ci_and_release` | VERIFIED | 0.95 | P2 (3/3) | no | `not_needed` |
-| 7 | `cluster-docs_and_dx` | UNVERIFIED | 0.20 | P3 (1/3) | yes | `deny` |
-| 8 | `issue-1087` | VERIFIED | 0.97 | P2 (3/3) | no | `not_needed` |
-| 9 | `issue-1081` | VERIFIED | 0.97 | P2 (3/3) | no | `not_needed` |
-| 10 | `issue-1074` | UNVERIFIED | 0.57 | P2 (3/3) | yes | `deny` |
+| 1 | `cluster-providers_and_llm` | FALLBACK | 0.99 | P2 (3/3) | no | `not_needed` |
+| 2 | `cluster-cli_and_doctor` | FALLBACK | 1.00 | P2 (3/3) | no | `not_needed` |
+| 3 | `cluster-config_and_storage` | FALLBACK | 0.98 | P2 (3/3) | no | `not_needed` |
+| 4 | `cluster-tools_and_security` | FALLBACK | 1.00 | P2 (3/3) | no | `not_needed` |
+| 5 | `cluster-memory_and_runtime` | FALLBACK | 0.99 | P2 (3/3) | no | `not_needed` |
+| 6 | `cluster-ci_and_release` | FALLBACK | 1.00 | P2 (3/3) | no | `not_needed` |
+| 7 | `cluster-docs_and_dx` | UNVERIFIED | 0.20 | P2 (1/3) | yes | `deny` |
+| 8 | `issue-1087` | FALLBACK | 1.00 | P2 (3/3) | no | `not_needed` |
+| 9 | `issue-1081` | FALLBACK | 1.00 | P2 (3/3) | no | `not_needed` |
+| 10 | `issue-1074` | FALLBACK | 1.00 | P2 (3/3) | no | `not_needed` |
 
 <!-- /gen:calls -->
 
@@ -54,9 +54,9 @@ Scores are rounded from `evidence/run.jsonl`; the threshold is `0.67`. The Maint
 
 [evidence/live-local-resume/](evidence/live-local-resume/) (session `quorum-b912d10d9d`): the digest was paused after 5 claims (`--stop-after 5`), then `quorum resume quorum-b912d10d9d --sdk-turn` finished it: `10` claims, `0` duplicate `claim_id`s, `6` VERIFIED, `4` UNVERIFIED, `sdk_events.json` summary `session_resumed: true`, 2 parent turns.
 
-### Handoff: `5` dispatched by the parent model
+### Handoff: `6` dispatched by the parent model
 
-The parent `Agent` (local `Qwen3-8B-4bit`, native tool calls) called the `delegate_cluster_summary` tool itself: `5` `handoff.dispatched` events in [evidence/sdk_events.json](evidence/sdk_events.json), each with the parent run id and the child run id (first one: parent `4509f9f9080d48b8bbdf11bde548af0f`, child `62690f066a014b51a323ee29f2cc55af`), and `0` `handoff.parent_direct`. The `Handoff` is gated: an `approval_callback` allows only `delegate_cluster_summary`; every other tool the parent tries is refused.
+The parent `Agent` (local `Qwen3-8B-4bit`, native tool calls) called the `delegate_cluster_summary` tool itself: `6` `handoff.dispatched` events in [evidence/sdk_events.json](evidence/sdk_events.json), each with the parent run id and the child run id (first one: parent `cd60870d9edf4f59a73cf51e24c9f669`, child `a2b4f69dde46442b95e9efca38f928f2`), and `0` `handoff.parent_direct`. The `Handoff` is gated: an `approval_callback` allows only `delegate_cluster_summary`; every other tool the parent tries is refused.
 
 **Demo workload: weekly triage of `openminion/openminion` issues** (OpenMinion 0.1 + Cortensor).
 
@@ -116,10 +116,10 @@ Quorum executes 7+ OpenMinion `0.1.26` building blocks directly in its runtime p
 
 <!-- gen:sdk -->
 
-| OpenMinion 0.1 Building Block | How It Drives the Digest Workflow | Exact Call-Site `file:line` & Evidence | Live event ([evidence/sdk_events.json](evidence/sdk_events.json), session `quorum-5d609e7797`) |
+| OpenMinion 0.1 Building Block | How It Drives the Digest Workflow | Exact Call-Site `file:line` & Evidence | Live event ([evidence/sdk_events.json](evidence/sdk_events.json), session `quorum-8b935c55f9`) |
 |---|---|---|---|
-| `APIRuntime` & `runtime_posture` | Boots SQLite, `PolicyCtl`, and 106-tool inventory (`runtime_mode: "brain"`) | [`src/quorum/agent.py#L1134-L1157`](src/quorum/agent.py#L1134-L1157) · [evidence/sdk_events.json](evidence/sdk_events.json) | `apiruntime.booted` at 2026-12-13T10:11:02Z (no run id on this event) |
-| `subagent` & `Handoff` execution | Executes `worker_subagent.run()` inside isolated `SubagentRunContext` to produce typed `IssueClusterSummary` embedded in `digest.md` | [`src/quorum/agent.py#L1181-L1223`](src/quorum/agent.py#L1181-L1223) · [evidence/digest.md](evidence/digest.md) | `5` `handoff.dispatched` (parent + child run ids), `0` `handoff.parent_direct` |
+| `APIRuntime` & `runtime_posture` | Boots SQLite, `PolicyCtl`, and 106-tool inventory (`runtime_mode: "brain"`) | [`src/quorum/agent.py#L1134-L1157`](src/quorum/agent.py#L1134-L1157) · [evidence/sdk_events.json](evidence/sdk_events.json) | `apiruntime.booted` at 2026-12-13T12:46:05Z (no run id on this event) |
+| `subagent` & `Handoff` execution | Executes `worker_subagent.run()` inside isolated `SubagentRunContext` to produce typed `IssueClusterSummary` embedded in `digest.md` | [`src/quorum/agent.py#L1181-L1223`](src/quorum/agent.py#L1181-L1223) · [evidence/digest.md](evidence/digest.md) | `6` `handoff.dispatched` (parent + child run ids), `0` `handoff.parent_direct` |
 | `ToolRegistry.execute_calls` (`READ_ONLY`) | Drives `fetch_openminion_issues` + all 10 `quorum_consensus_call` calls (`tools_executed_count: 11`) through OpenMinion's `ToolRegistry` | [`src/quorum/tools.py#L27-L67`](src/quorum/tools.py#L27-L67), [`src/quorum/agent.py#L1239-L1250`](src/quorum/agent.py#L1239-L1250) | `tool.executed` (11 events) |
 | `PolicyCtl` approval gate, refused (`WRITE_SAFE + dangerous`) | Checks `write_issue_digest`; only the gated `gated_verified_digest.md` write needs every claim VERIFIED. Here 4 VERIFIED and 2 UNVERIFIED, so it refuses that file; `digest.md` is still written, with the unverified claims stamped `UNVERIFIED` | [`src/quorum/tools.py#L69-L76`](src/quorum/tools.py#L69-L76), [`src/quorum/agent.py#L644-L738`](src/quorum/agent.py#L644-L738) | [evidence/live-local-gated/](evidence/live-local-gated/): `gated_write_permitted: false`, no `gated_verified_digest.md`; per-claim deny record `decision: rejected`, `file_written: false` |
 | `PolicyCtl` approval gate, allowed | Same check with 4/4 VERIFIED claims: `REQUIRE_CONFIRM` becomes `ALLOW` and the gated file is written | same call sites | [evidence/live-local-gated-write/](evidence/live-local-gated-write/): event `tool.approval_allowed_and_written`, grant `bcf075cb…`, [gated_verified_digest.md](evidence/live-local-gated-write/gated_verified_digest.md), `gated_write_permitted: true` |
@@ -161,7 +161,7 @@ That single command creates `.venv` (`Python >= 3.11`, pinned `openminion==0.1.2
 
 Clean-clone timing: `./scripts/verify.sh` took 34.19 s wall time on a fresh clone with Python 3.11.17, exit 0 ([evidence/clean-clone-timing.txt](evidence/clean-clone-timing.txt)); that is the offline router/local path. `--backend portal` was not timed on a clean clone.
 
-The film says 'twenty-two tests': that is the 22-check Cortensor router stub contract ([evidence/cortensor_stub_run.txt](evidence/cortensor_stub_run.txt)); the full suite is now 107 tests.
+The film says 'twenty-two tests': that is the 22-check Cortensor router stub contract ([evidence/cortensor_stub_run.txt](evidence/cortensor_stub_run.txt)); the full suite is now 123 tests.
 
 ### Run Live With 3 Distinct Local Open Models (Ollama or MLX) or Cortensor Portal Key
 M1 (MLX, port `8082`) is Hugging Face `mlx-community/Qwen2.5-VL-7B-Instruct-8bit`, the id `.openminion/agents.json` uses. Download it once with `huggingface-cli download mlx-community/Qwen2.5-VL-7B-Instruct-8bit`, then either use that id or point `QUORUM_M1_MODEL` at a local copy (the launcher default is that same Hugging Face id). M2/M3 are `mlx-community/gemma-4-e4b-it-8bit` and `mlx-community/Qwen3-8B-4bit`; the Ollama path pulls `qwen2.5:7b`, `gemma3:4b`, `qwen3:8b`.
