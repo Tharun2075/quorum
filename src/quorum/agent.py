@@ -373,6 +373,8 @@ def _build_maintainer_triage_rows(
         vp = voted[0].priority if voted else ""
         level, score, reasons = _priority_from_evidence(cname, items, vp)
         vote_note = f"; voted {vp} {voted[0].priority_votes or '?'}" if voted else "; not voted"
+        if voted and voted[0].priority_disputed:
+            vote_note += f", priority disputed: {voted[0].priority_breakdown}"
         prio = f"{level} (evidence score {score}: {', '.join(reasons) or 'no severity words'}{vote_note})"
 
         evidence_text = " ".join(f"{i.title} {i.body}" for i in items)
@@ -738,10 +740,15 @@ def _gate_rows(records: list[ConsensusResult]) -> tuple[list[ConsensusResult], l
     return written, held
 
 
+def _priority_flag(r: ConsensusResult) -> str:
+    """Visible note when the miners agreed on the claim but not on its priority."""
+    return f" [priority disputed: {r.priority_breakdown}]" if r.priority_disputed else ""
+
+
 def _gated_row(r: ConsensusResult) -> str:
     if r.status == "OVERRIDDEN":
-        return f"- [OVERRIDDEN: operator allow_once, not consensus-verified] {r.claim_id}: {r.agreed_text}"
-    return f"- [VERIFIED] {r.claim_id}: {r.agreed_text}"
+        return f"- [OVERRIDDEN: operator allow_once, not consensus-verified] {r.claim_id}{_priority_flag(r)}: {r.agreed_text}"
+    return f"- [VERIFIED] {r.claim_id}{_priority_flag(r)}: {r.agreed_text}"
 
 
 def _gated_content(records: list[ConsensusResult]) -> str:
@@ -765,7 +772,7 @@ def _write_held_claims(out_dir: Path, records: list[ConsensusResult]) -> int:
         nums = ", ".join(f"#{n}" for n in (r.issue_numbers or []))
         cmp = "<" if r.agreement_score < r.threshold else ">="
         why = f"; held because {r.disagreement_reason}" if r.disagreement_reason else ""
-        lines.append(f"- [{r.status}: held] {r.claim_id} ({nums}) score {r.agreement_score:.2f} "
+        lines.append(f"- [{r.status}: held] {r.claim_id}{_priority_flag(r)} ({nums}) score {r.agreement_score:.2f} "
                      f"{cmp} threshold {r.threshold:.2f}{why}: {r.agreed_text}")
     target.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return len(held)

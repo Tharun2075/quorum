@@ -47,7 +47,7 @@ def test_issue_1131_tool_decorator_on_instance_method_never_binds_self() -> None
 
 
 def test_issue_1132_import_bundle_reports_items_but_stores_nothing() -> None:
-    """#1132: import_bundle() returns a success-shaped result, takes no store, accepts any version."""
+    """#1132: import_bundle() returns a success-shaped result, takes no store, and its docs never say so."""
     from openminion import MemoryBundle
     from openminion.modules.memory.portability import import_bundle
 
@@ -55,7 +55,8 @@ def test_issue_1132_import_bundle_reports_items_but_stores_nothing() -> None:
     result = import_bundle(bundle)
     assert result["item_count"] == 1
     assert result["bundle_version"] == "999-unknown"  # unknown version accepted
-    assert "imported" not in result  # nothing says the items were not stored
+    # Nothing tells the caller that items were not stored or where the applying path is.
+    assert "import_bundle_snapshot" not in (import_bundle.__doc__ or "")
 
 
 def _registry(*specs):

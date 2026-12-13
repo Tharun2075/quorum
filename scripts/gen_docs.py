@@ -145,7 +145,7 @@ def block_calls(main) -> str:
             "|---:|---|---|---:|---|---|---|"]
     for r in main["recs"]:
         rows.append(f"| {r['call_index']} | `{r['claim_id']}` | {r['status']} | {r['agreement_score']:.2f} | "
-                    f"{r.get('priority')} ({r.get('priority_votes')}) | {'yes' if r.get('retried') else 'no'} | "
+                    f"{r.get('priority')} ({r.get('priority_votes')}){', disputed' if r.get('priority_disputed') else ''} | {'yes' if r.get('retried') else 'no'} | "
                     f"`{r.get('approval_decision')}` |")
     return "\n".join(rows)
 

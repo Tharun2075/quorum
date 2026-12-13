@@ -1018,6 +1018,8 @@ class CortensorConsensusClient:
                 agreed_text=final_eval.agreed_text,
                 priority=final_eval.agreed_priority,
                 priority_votes=_priority_votes(final_votes, final_eval.agreed_priority),
+                priority_disputed=final_eval.priority_disputed,
+                priority_breakdown=final_eval.priority_breakdown,
                 next_action=final_eval.agreed_action,
                 validate_verdict=validate_verdict,
                 validate_confidence=validate_conf,
@@ -1058,6 +1060,8 @@ class CortensorConsensusClient:
             agreed_text=final_eval.agreed_text,
             priority=final_eval.agreed_priority,
             priority_votes=_priority_votes(final_votes, final_eval.agreed_priority),
+            priority_disputed=final_eval.priority_disputed,
+            priority_breakdown=final_eval.priority_breakdown,
             next_action=final_eval.agreed_action,
             validate_verdict=validate_verdict,
             validate_confidence=validate_conf,
@@ -1229,6 +1233,8 @@ def replay_consensus_record(record: dict[str, Any]) -> ConsensusResult:
             "agreed_text": reeval.agreed_text,
             "disagreement_reason": reeval.disagreement_reason,
             "status": replayed_status,
+            "priority_disputed": reeval.priority_disputed,
+            "priority_breakdown": reeval.priority_breakdown,
         }
     )
 

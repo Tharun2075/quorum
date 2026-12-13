@@ -56,9 +56,9 @@ check(3, "stream() uses default timeout_s",
       h.stream.call_args.kwargs.get("timeout_s"), 15.0)
 cfg = OpenMinionConfig()
 probe = probe_provider_session(cfg, "cortensor")
-check(4, "session_id default 0 and probe not ok",
+check(4, "session_id default stays 1 and the probe reports it not configured",
       (cfg.providers.cortensor.session_id, probe is not None and probe.status != "ok"),
-      (0, True))
+      (1, True))
 check(5, "APIRuntime is a context manager",
       (hasattr(APIRuntime, "__enter__"), hasattr(APIRuntime, "__exit__")), (True, True))
 sys.exit(0 if all(results) and len(results) == 4 else 1)

@@ -64,6 +64,8 @@ class ConsensusResult(BaseModel):
     agreed_text: str = ""
     priority: str = ""  # voted by the miners (P1/P2/P3); "" when the votes gave none
     priority_votes: str = ""  # e.g. "3/3": miners whose vote gave the agreed priority
+    priority_disputed: bool = False  # the agreeing miners gave more than one priority (claim still settles)
+    priority_breakdown: str = ""  # e.g. "P2 2/3, P3 1/3 (m3)" when disputed
     next_action: str = ""  # the medoid miner's next maintainer step
     validate_verdict: str | None = None
     validate_confidence: float | None = None

@@ -77,13 +77,13 @@ def test_next_action_citing_foreign_issue_is_dropped():
     assert d is not None and d.next_action == ""
 
 
-def test_priority_mismatch_breaks_agreement():
+def test_priority_is_not_part_of_claim_similarity():
     from quorum.consensus import parse_decision, decision_similarity
     a = parse_decision(_dec_json(prio="P1"))
     b = parse_decision(_dec_json(prio="P3"))
     same = parse_decision(_dec_json(prio="P1", action="Fix retry in providers/openai.py for #12 now"))
     assert decision_similarity(a, same) >= 0.9
-    assert decision_similarity(a, b) < 0.55
+    assert decision_similarity(a, b) == 1.0
 
 
 def test_next_action_overlap_counts_in_similarity():
@@ -104,6 +104,8 @@ def test_priority_vote_two_of_three_and_dissent():
     ]
     ev = score_miner_votes(votes, threshold=0.67)
     assert ev.agreed_priority == "P1"
-    assert ev.dissenting_indices == (2,)
+    assert ev.dissenting_indices == ()
+    assert ev.priority_disputed
+    assert ev.priority_breakdown == "P1 2/3, P3 1/3 (m2)"
     assert not ev.is_split
     assert "providers/openai.py" in ev.agreed_action

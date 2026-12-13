@@ -21,10 +21,11 @@ def test_apply_patches_fixes_all_four_findings() -> None:
 
 def test_patch_has_a_hunk_for_every_finding() -> None:
     patch = (ROOT / "docs" / "patches" / "openminion-0.1.26-fixes.patch").read_text()
+    assert "+    session_id: int = 0" not in patch  # F4 keeps the default 1 (maintainer, #1133)
     for marker in (
         '+            normalized = normalized[: -len("/api/v2")] + "/v1"',  # F2 chat URL
         "+        effective_timeout = self.timeout_s if timeout_s is None else timeout_s",  # F3
-        "+    session_id: int = 0",  # F4
+        "+    session_id_explicit: bool = field(default=False, compare=False, repr=False)",  # F4
         '+    def __enter__(self) -> "APIRuntime":',  # F5
     ):
         assert marker in patch, marker

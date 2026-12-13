@@ -33,9 +33,9 @@ DECISION_INSTRUCTION = (
 )
 
 PRIORITIES = ("P1", "P2", "P3")
-# Votes that disagree on priority are far apart even with the same issue set:
-# 1.0 * 0.4 stays under the 0.55 agree cut-off, so the odd one out dissents.
-PRIORITY_MISMATCH_FACTOR = 0.4
+# The claim is the label plus the cited issue set; that is what VERIFIED settles. Priority is a separate
+# field with its own vote: a priority-only dissent does not hold the claim, it marks it "priority disputed"
+# and the k/n vote is shown beside it (see AgreementEvaluation.priority_disputed).
 NEXT_ACTION_WEIGHT = 0.15
 
 _STOPWORDS = frozenset({
@@ -292,11 +292,11 @@ def parse_decision(text: str) -> Decision | None:
 
 
 def decision_similarity(a: Decision, b: Decision) -> float:
-    """0 when the labels differ, else Jaccard of the cited issue sets, scaled by the priority vote.
+    """0 when the labels differ, else Jaccard of the cited issue sets.
 
-    A priority mismatch multiplies by PRIORITY_MISMATCH_FACTOR, so two votes with the same issues but
-    a different priority do not agree. When both votes give a next action, its word overlap counts
-    for NEXT_ACTION_WEIGHT. A vote with no priority (older miners) is not penalised.
+    Priority is not part of this score: it is voted on its own and reported as disputed when the
+    agreeing votes differ (see _score_decisions). When both votes give a next action, its word overlap
+    counts for NEXT_ACTION_WEIGHT.
     """
     if a.label != b.label:
         return 0.0
@@ -304,8 +304,6 @@ def decision_similarity(a: Decision, b: Decision) -> float:
         base = 1.0
     else:
         base = len(a.issues & b.issues) / len(a.issues | b.issues)
-    if a.priority and b.priority and a.priority != b.priority:
-        base *= PRIORITY_MISMATCH_FACTOR
     if a.next_action and b.next_action:
         base = (1 - NEXT_ACTION_WEIGHT) * base + NEXT_ACTION_WEIGHT * pairwise_similarity(
             a.next_action, b.next_action
@@ -325,6 +323,8 @@ class AgreementEvaluation:
     disagreement_reason: str | None
     agreed_priority: str = ""
     agreed_action: str = ""
+    priority_disputed: bool = False  # the agreeing votes gave more than one priority
+    priority_breakdown: str = ""  # e.g. "P2 2/3, P3 1/3 (m3)" when disputed
 
 
 def score_miner_votes(
@@ -497,6 +497,7 @@ def _score_decisions(
     score = round(min(1.0, 0.6 * cluster_ratio + 0.4 * best_avg), 4)
     is_split = score < threshold or len(dissent_idxs) > 0 and len(agree_idxs) <= len(votes) // 2
     medoid = decisions[medoid_idx]
+    breakdown = _priority_breakdown(votes, decisions, agree_idxs)
 
     reason = None
     gaps = [
@@ -522,7 +523,24 @@ def _score_decisions(
         disagreement_reason=reason,
         agreed_priority=_majority_priority([decisions[i] for i in agree_idxs]),
         agreed_action=medoid.next_action,
+        priority_disputed=bool(breakdown),
+        priority_breakdown=breakdown,
     )
+
+
+def _priority_breakdown(votes: list[MinerVote], decisions: dict[int, Decision], agree_idxs: list[int]) -> str:
+    """"" when the agreeing votes gave one priority; else each priority's k/n, naming the minority miners."""
+    by_prio: dict[str, list[str]] = {}
+    for i in agree_idxs:
+        if decisions[i].priority:
+            by_prio.setdefault(decisions[i].priority, []).append(votes[i].miner_id)
+    if len(by_prio) < 2:
+        return ""
+    order = sorted(by_prio, key=lambda p: (-len(by_prio[p]), p))
+    n = len(votes)
+    parts = [f"{order[0]} {len(by_prio[order[0]])}/{n}"]
+    parts += [f"{p} {len(by_prio[p])}/{n} ({', '.join(by_prio[p])})" for p in order[1:]]
+    return ", ".join(parts)
 
 
 def _majority_priority(agreeing: list[Decision]) -> str:
