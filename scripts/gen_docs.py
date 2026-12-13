@@ -151,6 +151,12 @@ def block_calls(main) -> str:
 
 
 def block_sdk(main, gated, write, resume, ranges) -> str:
+    two = _run(EV / "live-local-tworun" / "run2")
+    evs = two["sdk"]["events"]
+    mem_loaded = next(e for e in evs if e.get("event") == "memory.loaded")
+    probe = next(e for e in evs if e.get("event") == "diagnostics.probe")
+    line = next(l for l in (EV / "live-local-tworun" / "run2" / "digest.md").read_text().splitlines() if "Changed since last run" in l)
+    changed = line.count(" -> ")
     s = main["summary"]
     boot = next(e for e in main["sdk"]["events"] if e.get("event", e.get("type")) == "apiruntime.booted")
     boot_ts = boot["timestamp"][:19] + "Z"
@@ -168,8 +174,8 @@ def block_sdk(main, gated, write, resume, ranges) -> str:
         f"| `PolicyCtl` approval gate, refused (`WRITE_SAFE + dangerous`) | Checks `write_issue_digest`; only the gated `gated_verified_digest.md` write needs every claim VERIFIED. Here {gated['V']} VERIFIED and {gated['U']} UNVERIFIED, so it refuses that file; `digest.md` is still written, with the unverified claims stamped `UNVERIFIED` | {_cite(ranges['policy'])} | [evidence/live-local-gated/](evidence/live-local-gated/): `gated_write_permitted: {str(gated['summary']['gated_write_permitted']).lower()}`, {'a' if gated_file else 'no'} `gated_verified_digest.md`; per-claim deny record `decision: rejected`, `file_written: false` |",
         f"| `PolicyCtl` approval gate, allowed | Same check with {write['V']}/{write['n']} VERIFIED claims: `REQUIRE_CONFIRM` becomes `ALLOW` and the gated file is written | same call sites | [evidence/live-local-gated-write/](evidence/live-local-gated-write/): event `tool.approval_allowed_and_written`, grant `{grant[:8]}…`, [gated_verified_digest.md](evidence/live-local-gated-write/gated_verified_digest.md), `gated_write_permitted: {str(write['summary']['gated_write_permitted']).lower()}` |",
         f"| Durable Sessions & `quorum resume` | Restores `APIRuntime`, `plan.json`, `run.jsonl`, and `MemoryBundle`, then finishes claims `k+1..N` via `ToolRegistry.execute_calls` without duplication | {_cite(ranges['resume'])} | **Live:** [evidence/live-local-resume/](evidence/live-local-resume/), session `{resume['sid']}`, paused after 5 claims then `quorum resume --sdk-turn`: `session_resumed: {str(resume['summary']['session_resumed']).lower()}`, {resume['n']} claims, `{resume['dupes']}` duplicate `claim_id`s |",
-        f"| `MemoryBundle` (`load_bundle`, `export_bundle`, `save_bundle`, `import_bundle`) | Persists weekly digest counts across sessions and recalls prior run metadata | {_cite(ranges['memory'])} | test only; bundle written to [evidence/memory_bundle.json](evidence/memory_bundle.json) |",
-        f"| Diagnostics & Error Contracts (`ProviderError`, `TurnTimeoutError`, `doctor --check-turn --json`) | Bounds router outages (`FALLBACK`) and turn timeouts (`TIMEOUT`), backed by committed `openminion doctor` output (`27` checks) | {_cite(ranges['diag'])} · [evidence/doctor_check_turn.json](evidence/doctor_check_turn.json) | test only (doctor output: [evidence/doctor_check_turn.json](evidence/doctor_check_turn.json)) |",
+        f"| `MemoryBundle` (`load_bundle`, `export_bundle`, `save_bundle`, `import_bundle`) | Persists weekly digest counts across sessions and recalls prior run metadata | {_cite(ranges['memory'])} | **Local run** (stand-ins, not the live router): [evidence/live-local-tworun/](evidence/live-local-tworun/), run 1 `memory.saved`, run 2 session `{two['sid']}` `memory.loaded` (run 1's {mem_loaded['prior_claim_statuses']} claim statuses) then `memory.saved`; its digest lists {changed} cluster(s) whose status changed |",
+        f"| Diagnostics & Error Contracts (`ProviderError`, `TurnTimeoutError`, `doctor --check-turn --json`) | Bounds router outages (`FALLBACK`) and turn timeouts (`TIMEOUT`), backed by committed `openminion doctor` output (`27` checks) | {_cite(ranges['diag'])} · [evidence/doctor_check_turn.json](evidence/doctor_check_turn.json) | **Local run:** `diagnostics.probe` `{probe['id']}` = `{probe['status']}` in both runs of [evidence/live-local-tworun/](evidence/live-local-tworun/); doctor output: [evidence/doctor_check_turn.json](evidence/doctor_check_turn.json) |",
     ]
     return "\n".join(rows)
 

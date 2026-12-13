@@ -1,0 +1,508 @@
+{
+  "summary": {
+    "apiruntime_booted": true,
+    "subagent_delegated": true,
+    "subagent_executed": true,
+    "tools_executed_count": 11,
+    "approval_gate_exercised": true,
+    "gated_write_permitted": false,
+    "tool_inventory_count": 106,
+    "runtime_posture": {
+      "runtime_mode": "brain",
+      "agent_id": "quorum"
+    },
+    "approval_records": [
+      {
+        "tool_name": "write_issue_digest",
+        "initial_policy_decision": "REQUIRE_CONFIRM",
+        "decision": "rejected",
+        "callback_decisions": [],
+        "file_written": false
+      },
+      {
+        "tool_name": "write_issue_digest",
+        "filename": "digest.md",
+        "initial_policy_decision": "REQUIRE_CONFIRM",
+        "decision": "allow_once",
+        "grant_id": "30c378dc-f15f-4ac0-8834-249103ba984b",
+        "tool_ok": true,
+        "blocked_error": null,
+        "file_written": true
+      },
+      {
+        "tool_name": "write_issue_digest",
+        "filename": "digest.json",
+        "initial_policy_decision": "REQUIRE_CONFIRM",
+        "decision": "allow_once",
+        "grant_id": "74d69b0b-9591-4009-8d1d-d39c5a466e4a",
+        "tool_ok": true,
+        "blocked_error": null,
+        "file_written": true
+      },
+      {
+        "tool_name": "write_issue_digest",
+        "filename": "workbench.html",
+        "initial_policy_decision": "REQUIRE_CONFIRM",
+        "decision": "allow_once",
+        "grant_id": "6b885741-8b42-4340-86fe-5ad21d2327b1",
+        "tool_ok": true,
+        "blocked_error": null,
+        "file_written": true
+      }
+    ],
+    "parent_turns": 5,
+    "handoffs_dispatched": 5,
+    "clusters_summarised": 5,
+    "clusters_total": 7,
+    "session_resumed": false,
+    "subagent_output": {
+      "cli_and_doctor": {
+        "cluster_name": "cli_and_doctor",
+        "issue_numbers": [
+          1103,
+          1098,
+          1097,
+          1089,
+          1088,
+          1082
+        ],
+        "headline": "Various CLI and doctor commands issues in openminion",
+        "key_theme": "Command behavior and error handling",
+        "recommended_action": "Investigate and address the reported issues with CLI commands and doctor functionality, focusing on error handling, data consistency, and user experience improvements.",
+        "via": "handoff"
+      },
+      "config_and_storage": {
+        "cluster_name": "config_and_storage",
+        "issue_numbers": [
+          1075,
+          1066,
+          1055
+        ],
+        "headline": "Configuration and storage issues related to agent model keys and JSON decoding",
+        "key_theme": "Configuration parsing and storage handling",
+        "recommended_action": "Review and update configuration handling to address deprecated keys, validate input formats, and ensure compatibility across platforms.",
+        "via": "handoff"
+      },
+      "tools_and_security": {
+        "cluster_name": "tools_and_security",
+        "issue_numbers": [
+          1116,
+          1105,
+          1104,
+          1086
+        ],
+        "headline": "Tool and security issues related to argument coercion, scope validation, typo handling, and dangerous command detection",
+        "key_theme": "Tool argument validation, security risk classification, and command detection improvements",
+        "recommended_action": "Address the issues by improving argument coercion logic, validating scope strings, handling typos explicitly, and enhancing the dangerous command detector to account for common variants.",
+        "via": "handoff"
+      },
+      "memory_and_runtime": {
+        "cluster_name": "memory_and_runtime",
+        "issue_numbers": [
+          1084,
+          1080,
+          1054,
+          1046
+        ],
+        "headline": "Memory and runtime issues in the system",
+        "key_theme": "Memory management and daemon behavior",
+        "recommended_action": "Investigate and address memory retention issues, ensure proper daemon lifecycle management, and validate HTTP request handling for stability.",
+        "via": "handoff"
+      },
+      "ci_and_release": {
+        "cluster_name": "ci_and_release",
+        "issue_numbers": [
+          1077,
+          1052,
+          1051
+        ],
+        "headline": "Issues related to CI/CD and release processes",
+        "key_theme": "Continuous Integration and Release Management",
+        "recommended_action": "Investigate and address the issues related to automatic runtime packaging, test-configs directory inclusion, and context management in the test suite.",
+        "via": "handoff"
+      }
+    },
+    "registered_tools": [
+      "fetch_openminion_issues",
+      "quorum_consensus_call",
+      "write_issue_digest"
+    ],
+    "digest_written": {
+      "digest.md": true,
+      "digest.json": true,
+      "workbench.html": true
+    }
+  },
+  "events": [
+    {
+      "event": "diagnostics.probe",
+      "id": "runtime.bootstrap",
+      "status": "ok",
+      "message": "Quorum APIRuntime booted",
+      "details": {
+        "tools": 106
+      },
+      "timestamp": "2026-12-13T11:00:52.847446+00:00"
+    },
+    {
+      "event": "apiruntime.booted",
+      "timestamp": "2026-12-13T11:00:52.847452+00:00"
+    },
+    {
+      "event": "subagent.configured",
+      "child_agent": "cluster_worker",
+      "handoff": "delegate_cluster_summary",
+      "coordinator": "quorum_coordinator",
+      "tool_allowlist": []
+    },
+    {
+      "event": "subagent.bounded_error",
+      "cluster": "providers_and_llm",
+      "error": "ProviderError: EMPTY_PROVIDER_RESPONSE: Provider returned no usable entry response after configured retries"
+    },
+    {
+      "event": "handoff.approval",
+      "tool": "delegate_cluster_summary",
+      "approval_id": "b65b8471-6304-428d-9736-2bbc39736692",
+      "decision": "allow_once"
+    },
+    {
+      "event": "session.turn",
+      "cluster": "cli_and_doctor",
+      "run_id": "2ec7550020334fb38978758133719c47",
+      "session_id": "quorum-ced4495f35",
+      "thread_id": "quorum-ced4495f35:cf980c6d05494e94a8386b70131ceab1",
+      "run_state": "completed",
+      "resume": false
+    },
+    {
+      "event": "handoff.dispatched",
+      "handoff": "delegate_cluster_summary",
+      "cluster": "cli_and_doctor",
+      "parent_run_id": "2ec7550020334fb38978758133719c47",
+      "child_run_id": "d8cfa2527bfe4472a4242e680a89a2bb",
+      "output": {
+        "cluster_name": "cli_and_doctor",
+        "issue_numbers": [
+          1103,
+          1098,
+          1097,
+          1089,
+          1088,
+          1082
+        ],
+        "headline": "Various CLI and doctor commands issues in openminion",
+        "key_theme": "Command behavior and error handling",
+        "recommended_action": "Investigate and address the reported issues with CLI commands and doctor functionality, focusing on error handling, data consistency, and user experience improvements.",
+        "via": "handoff"
+      }
+    },
+    {
+      "event": "handoff.approval",
+      "tool": "delegate_cluster_summary",
+      "approval_id": "61bb6f32-a00f-4411-870d-3374c92223c3",
+      "decision": "allow_once"
+    },
+    {
+      "event": "session.turn",
+      "cluster": "config_and_storage",
+      "run_id": "a6621871ba8941d49000d139fd0014e3",
+      "session_id": "quorum-ced4495f35",
+      "thread_id": "quorum-ced4495f35:4c1846d416344d2cb79d26f64f530947",
+      "run_state": "completed",
+      "resume": false
+    },
+    {
+      "event": "handoff.dispatched",
+      "handoff": "delegate_cluster_summary",
+      "cluster": "config_and_storage",
+      "parent_run_id": "a6621871ba8941d49000d139fd0014e3",
+      "child_run_id": "4a9e94fcfaaf4079a851301b9138c547",
+      "output": {
+        "cluster_name": "config_and_storage",
+        "issue_numbers": [
+          1075,
+          1066,
+          1055
+        ],
+        "headline": "Configuration and storage issues related to agent model keys and JSON decoding",
+        "key_theme": "Configuration parsing and storage handling",
+        "recommended_action": "Review and update configuration handling to address deprecated keys, validate input formats, and ensure compatibility across platforms.",
+        "via": "handoff"
+      }
+    },
+    {
+      "event": "handoff.approval",
+      "tool": "delegate_cluster_summary",
+      "approval_id": "ba4f5846-6961-4578-87e9-fcdac6200f3a",
+      "decision": "allow_once"
+    },
+    {
+      "event": "session.turn",
+      "cluster": "tools_and_security",
+      "run_id": "131716807d2f45a1b7446e62cf88e84b",
+      "session_id": "quorum-ced4495f35",
+      "thread_id": "quorum-ced4495f35:3bc1d2201cc848b4b14de47f599114c3",
+      "run_state": "completed",
+      "resume": false
+    },
+    {
+      "event": "handoff.dispatched",
+      "handoff": "delegate_cluster_summary",
+      "cluster": "tools_and_security",
+      "parent_run_id": "131716807d2f45a1b7446e62cf88e84b",
+      "child_run_id": "fe98b0517a6b425f9276897e6e4813ee",
+      "output": {
+        "cluster_name": "tools_and_security",
+        "issue_numbers": [
+          1116,
+          1105,
+          1104,
+          1086
+        ],
+        "headline": "Tool and security issues related to argument coercion, scope validation, typo handling, and dangerous command detection",
+        "key_theme": "Tool argument validation, security risk classification, and command detection improvements",
+        "recommended_action": "Address the issues by improving argument coercion logic, validating scope strings, handling typos explicitly, and enhancing the dangerous command detector to account for common variants.",
+        "via": "handoff"
+      }
+    },
+    {
+      "event": "handoff.approval",
+      "tool": "delegate_cluster_summary",
+      "approval_id": "63174e4e-b019-4692-8e0b-316ee2db5c18",
+      "decision": "allow_once"
+    },
+    {
+      "event": "session.turn",
+      "cluster": "memory_and_runtime",
+      "run_id": "7e001015d4954a5cbe60562d0f9aad07",
+      "session_id": "quorum-ced4495f35",
+      "thread_id": "quorum-ced4495f35:235100ad5603480e8c669a3d563b0ed6",
+      "run_state": "completed",
+      "resume": false
+    },
+    {
+      "event": "handoff.dispatched",
+      "handoff": "delegate_cluster_summary",
+      "cluster": "memory_and_runtime",
+      "parent_run_id": "7e001015d4954a5cbe60562d0f9aad07",
+      "child_run_id": "fc7aa0089443490a927c5130c53b5a20",
+      "output": {
+        "cluster_name": "memory_and_runtime",
+        "issue_numbers": [
+          1084,
+          1080,
+          1054,
+          1046
+        ],
+        "headline": "Memory and runtime issues in the system",
+        "key_theme": "Memory management and daemon behavior",
+        "recommended_action": "Investigate and address memory retention issues, ensure proper daemon lifecycle management, and validate HTTP request handling for stability.",
+        "via": "handoff"
+      }
+    },
+    {
+      "event": "handoff.approval",
+      "tool": "delegate_cluster_summary",
+      "approval_id": "4a95a90d-cebc-4851-b0f4-664bd74702b5",
+      "decision": "allow_once"
+    },
+    {
+      "event": "session.turn",
+      "cluster": "ci_and_release",
+      "run_id": "b4ab8956dd404f0c911de43aec53fb56",
+      "session_id": "quorum-ced4495f35",
+      "thread_id": "quorum-ced4495f35:1e7cac44249049419a47a042565ea8c1",
+      "run_state": "completed",
+      "resume": false
+    },
+    {
+      "event": "handoff.dispatched",
+      "handoff": "delegate_cluster_summary",
+      "cluster": "ci_and_release",
+      "parent_run_id": "b4ab8956dd404f0c911de43aec53fb56",
+      "child_run_id": "a884f8e2ea714ecf944a02c8927aba02",
+      "output": {
+        "cluster_name": "ci_and_release",
+        "issue_numbers": [
+          1077,
+          1052,
+          1051
+        ],
+        "headline": "Issues related to CI/CD and release processes",
+        "key_theme": "Continuous Integration and Release Management",
+        "recommended_action": "Investigate and address the issues related to automatic runtime packaging, test-configs directory inclusion, and context management in the test suite.",
+        "via": "handoff"
+      }
+    },
+    {
+      "event": "handoff.approval",
+      "tool": "delegate_cluster_summary",
+      "approval_id": "6645366f-a1fb-4955-b7f0-dbdc7f85306b",
+      "decision": "allow_once"
+    },
+    {
+      "event": "subagent.bounded_error",
+      "cluster": "docs_and_dx",
+      "error": "TurnTimeoutError: Turn execution timed out after 60.00 seconds."
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "fetch_openminion_issues",
+      "scope": "READ_ONLY",
+      "call_id": "call-fetch-quorum-ced4495f35",
+      "ok": true
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-1",
+      "claim_id": "cluster-providers_and_llm",
+      "status": "FALLBACK",
+      "score": 0.9721,
+      "ok": true
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-2",
+      "claim_id": "cluster-cli_and_doctor",
+      "status": "FALLBACK",
+      "score": 1.0,
+      "ok": true
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-3",
+      "claim_id": "cluster-config_and_storage",
+      "status": "FALLBACK",
+      "score": 0.9782,
+      "ok": true
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-4",
+      "claim_id": "cluster-tools_and_security",
+      "status": "FALLBACK",
+      "score": 0.9609,
+      "ok": true
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-5",
+      "claim_id": "cluster-memory_and_runtime",
+      "status": "FALLBACK",
+      "score": 1.0,
+      "ok": true
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-6",
+      "claim_id": "cluster-ci_and_release",
+      "status": "FALLBACK",
+      "score": 1.0,
+      "ok": true
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-7",
+      "claim_id": "cluster-docs_and_dx",
+      "status": "UNVERIFIED",
+      "score": 0.2,
+      "ok": true
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-8",
+      "claim_id": "issue-1087",
+      "status": "FALLBACK",
+      "score": 0.9703,
+      "ok": true
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-9",
+      "claim_id": "issue-1081",
+      "status": "FALLBACK",
+      "score": 0.9739,
+      "ok": true
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-10",
+      "claim_id": "issue-1074",
+      "status": "UNVERIFIED",
+      "score": 0.6,
+      "ok": true
+    },
+    {
+      "event": "claim_summary.turn",
+      "agent": "claim_summary",
+      "session_id": "quorum-ced4495f35"
+    },
+    {
+      "event": "claim_summary.rejected",
+      "agent": "claim_summary",
+      "reason": "ProviderError: EMPTY_PROVIDER_RESPONSE: Provider returned no usable entry response after configured retries",
+      "file_written": false
+    },
+    {
+      "event": "digest.write_allowed",
+      "tool_name": "write_issue_digest",
+      "filename": "digest.md",
+      "initial_policy_decision": "REQUIRE_CONFIRM",
+      "decision": "allow_once",
+      "grant_id": "30c378dc-f15f-4ac0-8834-249103ba984b",
+      "tool_ok": true,
+      "blocked_error": null,
+      "file_written": true
+    },
+    {
+      "event": "digest.write_allowed",
+      "tool_name": "write_issue_digest",
+      "filename": "digest.json",
+      "initial_policy_decision": "REQUIRE_CONFIRM",
+      "decision": "allow_once",
+      "grant_id": "74d69b0b-9591-4009-8d1d-d39c5a466e4a",
+      "tool_ok": true,
+      "blocked_error": null,
+      "file_written": true
+    },
+    {
+      "event": "digest.write_allowed",
+      "tool_name": "write_issue_digest",
+      "filename": "workbench.html",
+      "initial_policy_decision": "REQUIRE_CONFIRM",
+      "decision": "allow_once",
+      "grant_id": "6b885741-8b42-4340-86fe-5ad21d2327b1",
+      "tool_ok": true,
+      "blocked_error": null,
+      "file_written": true
+    },
+    {
+      "event": "memory.saved",
+      "bundle": "memory_bundle.json",
+      "item_count": 1,
+      "claim_statuses": 10,
+      "timestamp": "2026-12-13T11:08:13.303029+00:00"
+    }
+  ]
+}
