@@ -25,8 +25,17 @@ DECISION_INSTRUCTION = (
     "Reply with ONLY one JSON object, no prose and no code fence: "
     '{"label": "<one of: ' + ", ".join(DECISION_LABELS) + '>", '
     '"issues": [<every issue number you cite, as integers>], '
-    '"summary": "<your one factual sentence answering the request, citing the issue numbers>"}'
+    '"summary": "<your one factual sentence answering the request, citing the issue numbers>", '
+    '"priority": "<P1|P2|P3: P1 = crash, data loss or security hole; P2 = wrong behaviour with a workaround; '
+    'P3 = docs, polish or feature request>", '
+    '"next_action": "<one concrete maintainer step for these issues, naming the file, function or command to change>"}'
 )
+
+PRIORITIES = ("P1", "P2", "P3")
+# Votes that disagree on priority are far apart even with the same issue set:
+# 1.0 * 0.4 stays under the 0.55 agree cut-off, so the odd one out dissents.
+PRIORITY_MISMATCH_FACTOR = 0.4
+NEXT_ACTION_WEIGHT = 0.15
 
 _STOPWORDS = frozenset({
     "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "has",
@@ -112,11 +121,18 @@ def issue_id_mismatch(votes: list[MinerVote], indices: list[int]) -> str | None:
 
 @dataclass(frozen=True)
 class Decision:
-    """The structured answer a miner commits to: subsystem label + issue set."""
+    """The structured answer a miner commits to: subsystem label + issue set + priority + next action."""
 
     label: str
     issues: frozenset[int]
     summary: str
+    priority: str = ""
+    next_action: str = ""
+
+
+def _parse_priority(raw: object) -> str:
+    m = re.search(r"\bP\s*([123])\b", str(raw or "").upper())
+    return f"P{m.group(1)}" if m else ""
 
 
 def parse_decision(text: str) -> Decision | None:
@@ -148,16 +164,38 @@ def parse_decision(text: str) -> Decision | None:
     # The summary is what gets published: it may not cite an issue the vote did not decide on.
     if any(len(n) > 9 or int(n) not in issues for n in re.findall(r"#\s*(\d+)", summary)):
         return None
-    return Decision(label=label, issues=frozenset(issues), summary=summary)
+    next_action = unicodedata.normalize("NFKC", str(data.get("next_action") or "")).strip()
+    if any(len(n) > 9 or int(n) not in issues for n in re.findall(r"#\s*(\d+)", next_action)):
+        next_action = ""
+    return Decision(
+        label=label,
+        issues=frozenset(issues),
+        summary=summary,
+        priority=_parse_priority(data.get("priority")),
+        next_action=next_action[:300],
+    )
 
 
 def decision_similarity(a: Decision, b: Decision) -> float:
-    """0 when the labels differ, else Jaccard of the cited issue sets (1.0 when equal)."""
+    """0 when the labels differ, else Jaccard of the cited issue sets, scaled by the priority vote.
+
+    A priority mismatch multiplies by PRIORITY_MISMATCH_FACTOR, so two votes with the same issues but
+    a different priority do not agree. When both votes give a next action, its word overlap counts
+    for NEXT_ACTION_WEIGHT. A vote with no priority (older miners) is not penalised.
+    """
     if a.label != b.label:
         return 0.0
     if not a.issues and not b.issues:
-        return 1.0
-    return round(len(a.issues & b.issues) / len(a.issues | b.issues), 4)
+        base = 1.0
+    else:
+        base = len(a.issues & b.issues) / len(a.issues | b.issues)
+    if a.priority and b.priority and a.priority != b.priority:
+        base *= PRIORITY_MISMATCH_FACTOR
+    if a.next_action and b.next_action:
+        base = (1 - NEXT_ACTION_WEIGHT) * base + NEXT_ACTION_WEIGHT * pairwise_similarity(
+            a.next_action, b.next_action
+        )
+    return round(base, 4)
 
 
 @dataclass(frozen=True)
@@ -170,6 +208,8 @@ class AgreementEvaluation:
     majority_indices: tuple[int, ...]
     dissenting_indices: tuple[int, ...]
     disagreement_reason: str | None
+    agreed_priority: str = ""
+    agreed_action: str = ""
 
 
 def score_miner_votes(
@@ -354,4 +394,17 @@ def _score_decisions(
         majority_indices=tuple(sorted(agree_idxs)),
         dissenting_indices=tuple(sorted(dissent_idxs)),
         disagreement_reason=reason,
+        agreed_priority=_majority_priority([decisions[i] for i in agree_idxs]),
+        agreed_action=medoid.next_action,
     )
+
+
+def _majority_priority(agreeing: list[Decision]) -> str:
+    """Priority most of the agreeing votes gave (ties go to the more urgent one)."""
+    counts: dict[str, int] = {}
+    for d in agreeing:
+        if d.priority:
+            counts[d.priority] = counts.get(d.priority, 0) + 1
+    if not counts:
+        return ""
+    return sorted(counts, key=lambda p: (-counts[p], p))[0]

@@ -4,6 +4,19 @@
 > Verified against PyPI **`openminion==0.1.26`** and audited on **`2026-12-12`** against open issues & PRs and re-audited on **`2026-12-13`** against all open and closed issues & PRs and each finding names its nearest upstream issue.  
 > Downloadable unified patch bundle covering all 4 findings: [docs/patches/openminion-0.1.26-fixes.patch](patches/openminion-0.1.26-fixes.patch).
 
+## Issues filed upstream (`openminion/openminion`, state read via `gh` on 2026-12-13)
+
+| # | Title | URL | State |
+|---|---|---|---|
+| 1131 | `@tool` on an instance method fails on every call: self is never bound | https://github.com/openminion/openminion/issues/1131 | open |
+| 1132 | memory import_bundle() returns a success-shaped result but stores nothing, and accepts any bundle version | https://github.com/openminion/openminion/issues/1132 | open |
+| 1133 | Cortensor provider: default session_id=1 makes the doctor session probe pass on an unconfigured config | https://github.com/openminion/openminion/issues/1133 | open |
+| 1134 | APIRuntime has close() but does not support "with" (Agent does) | https://github.com/openminion/openminion/issues/1134 | open |
+| 1137 | tools: ToolSpec execution loses two failure paths (watch-target denial raises out of execute_calls; a handler's failed ToolExecutionResult is reported as ok) | https://github.com/openminion/openminion/issues/1137 | open |
+| 1138 | memory(portability): bundle import with conflict_mode="supersede" leaves both versions active, and a full export (scopes=[]) drops all candidates | https://github.com/openminion/openminion/issues/1138 | open |
+
+Maintainer responses and per-issue repro commands are in [BUILDING_BLOCKS_TESTED.md](../BUILDING_BLOCKS_TESTED.md).
+
 ## Upstream Deduplication Table (`2026-12-12`)
 
 | Existing Issue / PR | Topic Covered Upstream | Classification in Quorum |

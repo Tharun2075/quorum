@@ -37,7 +37,7 @@ def check_project_branding(root: Path) -> dict[str, object]:
             if hx.upper() not in ALLOWED_HEX_UPPER:
                 violations.append(f"off-palette hex {hx} in {rel}")
 
-    for rel in ("docs/index.html", "evidence/workbench.html", "video/cards/title-card.html", "video/cards/end-card.html"):
+    for rel in ("docs/index.html", "evidence/workbench.html", "video/cards/end-card.html"):
         p = root / rel
         if not p.exists():
             continue

@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Quorum — openminion/openminion Consensus Workbench</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+<style>
+  :root, [data-theme="light"] {
+    --bg: #FAF8F3;
+    --surface: #FFFFFF;
+    --ink: #1B1F26;
+    --muted: #5C6470;
+    --line: #D9D5CC;
+    --accent: #26416B;
+    --tint: #E3EAF4;
+    --highlight: #D98E04;
+    --success: #2E7D4F;
+    --warn: #B7791F;
+    --error: #B3261E;
+    --status-fallback: #8C4A8F;
+  }
+  [data-theme="dark"] {
+    --bg: #13110E;
+    --surface: #1E1C19;
+    --ink: #F2EFE8;
+    --muted: #A39E94;
+    --line: #3A3630;
+    --accent: #8FB3E6;
+    --tint: #22314A;
+    --highlight: #F2B544;
+    --success: #6FCF97;
+    --warn: #E0B45A;
+    --error: #F28B82;
+    --status-fallback: #DF97E1;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    line-height: 1.5;
+    font-size: 14px;
+  }
+  .container { max-width: 1180px; margin: 0 auto; padding: 24px 20px 56px; }
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 18px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  h1 {
+    margin: 0;
+    font-family: "Space Grotesk", "Inter", sans-serif;
+    font-size: 1.45rem;
+    letter-spacing: -0.02em;
+  }
+  .subtitle { margin: 2px 0 0; color: var(--muted); font-size: 0.88rem; }
+  .controls { display: flex; align-items: center; gap: 10px; }
+  button {
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    padding: 7px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary {
+    background: var(--accent);
+    color: var(--surface);
+    border-color: var(--accent);
+  }
+  .fallback-banner {
+    background: var(--error);
+    color: var(--bg);
+    padding: 12px 16px;
+    border-radius: 6px;
+    margin-bottom: 16px;
+    font-size: 0.88rem;
+  }
+  .fallback-banner code {
+    background: color-mix(in srgb, var(--bg) 18%, transparent);
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-family: "JetBrains Mono", monospace;
+  }
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .metric {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .metric-label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+  }
+  .metric-val {
+    font-family: "Space Grotesk", "Inter", sans-serif;
+    font-size: 1.35rem;
+    font-weight: 700;
+    margin-top: 2px;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 18px;
+    align-items: start;
+  }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .panel-head {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--tint);
+  }
+  .panel-head h2 {
+    margin: 0;
+    font-family: "Space Grotesk", "Inter", sans-serif;
+    font-size: 0.96rem;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+  th, td {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+  }
+  th {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  tr.claim-row { cursor: pointer; }
+  tr.claim-row:hover { background: var(--tint); }
+  tr.claim-row.active { background: var(--tint); }
+  .mono {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font-size: 0.78rem;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 0.71rem;
+    font-weight: 700;
+    font-family: "JetBrains Mono", monospace;
+    border: 1px solid currentColor;
+  }
+  .badge-VERIFIED { color: var(--success); }
+  .badge-UNVERIFIED { color: var(--highlight); }
+  .badge-FALLBACK { color: var(--status-fallback); }
+  .badge-TIMEOUT { color: var(--error); }
+  .inspector { padding: 16px; }
+  .inspector-block { margin-bottom: 14px; }
+  .inspector-label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  pre.prompt-box {
+    margin: 0;
+    padding: 10px 12px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    white-space: pre-wrap;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.78rem;
+  }
+  .vote-item {
+    border-top: 1px solid var(--line);
+    padding: 10px 0;
+  }
+  .vote-item:first-child { border-top: none; }
+  .vote-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .tally-wrap { display: inline-flex; align-items: center; gap: 6px; }
+  .roster-bar {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-bottom: 18px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .roster-label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    margin-right: 4px;
+  }
+  .roster-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 5px;
+    border: 1px solid var(--line);
+    background: var(--tint);
+    font-size: 0.76rem;
+    color: var(--ink);
+  }
+  .footer {
+    margin-top: 24px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    font-size: 0.78rem;
+    color: var(--muted);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 10px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header class="topbar">
+    <div class="brand">
+      <!-- Quorum mark: three overlapping circles sharing one filled centre (accent + highlight only) -->
+      <svg width="36" height="36" viewBox="0 0 36 36" aria-label="Quorum mark">
+        <circle cx="15" cy="14" r="9" fill="none" stroke="var(--accent)" stroke-width="2.2" />
+        <circle cx="21" cy="14" r="9" fill="none" stroke="var(--accent)" stroke-width="2.2" />
+        <circle cx="18" cy="20" r="9" fill="none" stroke="var(--accent)" stroke-width="2.2" />
+        <circle cx="18" cy="16" r="3.4" fill="var(--highlight)" />
+      </svg>
+      <div>
+        <h1>Quorum — openminion/openminion Issue Digest</h1>
+        <p class="subtitle">
+          Consensus-gated OpenMinion 0.1.26 agent · Session <span class="mono">quorum-af68e79906</span>
+        </p>
+      </div>
+    </div>
+    <div class="controls">
+      <button type="button" id="themeBtn">Toggle Dark/Light</button>
+    </div>
+  </header>
+
+  
+
+  <section class="roster-bar" aria-label="Miner Roster and Models">
+    <span class="roster-label">Miner Roster (3 Distinct Models)</span>
+    <span class="roster-pill"><span class="mono">local-fallback-m1</span><span>mlx-qwen2.5-vl-7b-instruct-8bit</span></span><span class="roster-pill"><span class="mono">local-fallback-m2</span><span>mlx-community/gemma-4-e4b-it-8bit</span></span><span class="roster-pill"><span class="mono">local-fallback-m3</span><span>mlx-community/Qwen3-8B-4bit</span></span>
+  </section>
+
+  <section class="metrics" aria-label="Run summary">
+    <div class="metric">
+      <div class="metric-label">Claims Processed</div>
+      <div class="metric-val">4</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Verified</div>
+      <div class="metric-val" style="color: var(--success);">4</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Unverified (Split)</div>
+      <div class="metric-val" style="color: var(--highlight);">0</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Fallback</div>
+      <div class="metric-val" style="color: var(--status-fallback);">0</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Timeout</div>
+      <div class="metric-val" style="color: var(--error);">0</div>
+    </div>
+  </section>
+
+  <main class="layout">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Digest Claims &amp; Miner Tally Rings</h2>
+        <span class="mono">click any row to inspect or replay</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Tally</th>
+            <th>Claim &amp; Statement</th>
+            <th>Status</th>
+            <th>Score</th>
+          </tr>
+        </thead>
+        <tbody id="claimsBody"></tbody>
+      </table>
+    </section>
+
+    <aside class="panel">
+      <div class="panel-head">
+        <h2 id="inspectorTitle">Call Inspector</h2>
+        <button type="button" class="primary" id="replayBtn">Replay Call</button>
+      </div>
+      <div class="inspector" id="inspectorBody"></div>
+    </aside>
+  </main>
+
+  <footer class="footer">
+    <span>AI-generated issue digest; not professional, security, or legal advice. Verify critical claims against upstream source records.</span>
+    <span>Built on OpenMinion 0.1.26 (Apache-2.0) &amp; Cortensor /delegate + /validate (plain-text attribution; no endorsement implied).</span>
+  </footer>
+</div>
+
+<script id="quorum-data" type="application/json">{"report": {"repo": "openminion/openminion", "session_id": "quorum-af68e79906", "generated_at": "2026-12-13T09:41:19.579822+00:00", "notice": "AI-generated issue digest; not professional, security, or legal advice. Verify critical claims against upstream source records.", "used_fallback": false, "fallback_reason": null, "total_claims": 4, "verified_count": 4, "unverified_count": 0, "fallback_count": 0, "timeout_count": 0, "split_rate": 0.0, "claims": [{"claim_id": "cluster-providers_and_llm", "call_index": 1, "cluster_name": "providers_and_llm", "issue_numbers": [1141, 1133], "statement": "Issues #1141 and #1133 in the OpenMinion SDK relate to the LLM and provider subsystems, where Gemma 4 text tool calls are incorrectly returned as the reply in subagent runs and the Cortensor provider's default session_id=1 causes the doctor session probe to pass on an unconfigured config.", "status": "VERIFIED", "agreement_score": 0.966, "miner_vote_summary": "3 miners, score=0.97, retried=False", "request_ids": ["chatcmpl-bd268156-47a4-4b1b-97d7-0541eabc83f3", "chatcmpl-5e6e93c8-d81b-46b3-8613-18b842a1a274", "chatcmpl-29e40a00-0b3b-4c67-90c0-4476f68d9393"], "approval_decision": "not_needed", "validate_verdict": null, "validate_request_id": null, "attached_miner_outputs": []}, {"claim_id": "cluster-cli_and_doctor", "call_index": 2, "cluster_name": "cli_and_doctor", "issue_numbers": [1121, 1103, 1098, 1097, 1089], "statement": "The 'cli_and_doctor' subsystem has multiple issues related to command-line interface functionality and database operations, including error handling and migration.", "status": "VERIFIED", "agreement_score": 0.96, "miner_vote_summary": "3 miners, score=0.96, retried=False", "request_ids": ["chatcmpl-787089ef-1ae4-4747-84d0-7594e8ded67e", "chatcmpl-503654b5-432a-414c-a0a2-20c53ef03a85", "chatcmpl-9cb73964-e816-41f6-8a4e-989dcefc5180"], "approval_decision": "not_needed", "validate_verdict": null, "validate_request_id": null, "attached_miner_outputs": []}, {"claim_id": "cluster-config_and_storage", "call_index": 3, "cluster_name": "config_and_storage", "issue_numbers": [1125], "statement": "The storage subsystem continuously snapshots policy.db and authored_tools/store.sqlite even at schema head, causing .bak/ to grow without bound (1125).", "status": "VERIFIED", "agreement_score": 0.9656, "miner_vote_summary": "3 miners, score=0.97, retried=False", "request_ids": ["chatcmpl-4f768ae2-a949-499e-8484-e4c8cffaf3b6", "chatcmpl-0e4cabb6-1552-4185-8dd5-0178f96ff47b", "chatcmpl-72f3a7e0-a470-45d6-a15b-fed6b1cb9891"], "approval_decision": "not_needed", "validate_verdict": null, "validate_request_id": null, "attached_miner_outputs": []}, {"claim_id": "cluster-tools_and_security", "call_index": 4, "cluster_name": "tools_and_security", "issue_numbers": [1137, 1131, 1124, 1116, 1105], "statement": "The tools subsystem exhibits issues related to incomplete failure path handling, incorrect method binding, improper scope validation, JSON coercion failures, and silent risk reclassification based on tool definitions (1137, 1131, 1124, 1116, 1105).", "status": "VERIFIED", "agreement_score": 0.9735, "miner_vote_summary": "3 miners, score=0.97, retried=False", "request_ids": ["chatcmpl-5c3e2e12-f4e0-49fa-b226-49ded4264e35", "chatcmpl-b853846d-6ffd-44ca-b29d-81c92bb39d02", "chatcmpl-3c3eabdf-cbda-47cb-9415-74bc7473cca8"], "approval_decision": "not_needed", "validate_verdict": null, "validate_request_id": null, "attached_miner_outputs": []}], "markdown_path": "evidence/live-local-gated-write/digest.md", "workbench_path": "evidence/live-local-gated-write/workbench.html"}, "records": [{"call_index": 1, "claim_id": "cluster-providers_and_llm", "cluster_name": "providers_and_llm", "issue_numbers": [1141, 1133], "prompt": "Summarize the OpenMinion SDK issue cluster 'providers_and_llm' in one crisp factual sentence naming the affected subsystem and issue numbers: #1141: llm: Gemma 4 text tool calls (`<|tool_call>call:respond{...}<tool_call|>`) are returned as the reply in subagent runs; #1133: Cortensor provider: default session_id=1 makes the doctor session probe pass on an unconfigured config", "miners": [{"miner_id": "local-fallback-m1", "model": "mlx-qwen2.5-vl-7b-instruct-8bit", "output": "{\"label\": \"providers_and_llm\", \"issues\": [1141, 1133], \"summary\": \"Issues #1141 and #1133 in the OpenMinion SDK relate to the LLM and provider subsystems, where Gemma 4 text tool calls are incorrectly returned as the reply in subagent runs and the Cortensor provider's default session_id=1 causes the doctor session probe to pass on an unconfigured config.\", \"priority\": \"P2\", \"next_action\": \"Review and update the Gemma 4 text tool call handling in subagent runs and adjust the default session_id in the Cortensor provider configuration.\"}", "normalized_output": "label providers and llm issues 1141 1133 summary issues #1141 and #1133 in the openminion sdk relate to the llm and provider subsystems where gemma 4 text tool calls are incorrectly returned as the reply in subagent runs and the cortensor provider s default session id 1 causes the doctor session probe to pass on an unconfigured config priority p2 next action review and update the gemma 4 text tool call handling in subagent runs and adjust the default session id in the cortensor provider configuration", "request_id": "chatcmpl-bd268156-47a4-4b1b-97d7-0541eabc83f3", "latency_ms": 2288.6, "source": "local_fallback", "is_fallback": true, "error": null, "fallback_reason": null}, {"miner_id": "local-fallback-m2", "model": "mlx-community/gemma-4-e4b-it-8bit", "output": "{\"label\": \"providers_and_llm\", \"issues\": [1141, 1133], \"summary\": \"The providers and LLM subsystem exhibits issues where Gemma 4 tool calls are returned as replies in subagent runs (#1141) and the Cortensor provider passes session probes with a default session ID on unconfigured settings (#1133).\", \"priority\": \"P2\", \"next_action\": \"Review the logic in the subagent execution flow to prevent tool call objects from being returned as final replies (#1141).\"}", "normalized_output": "label providers and llm issues 1141 1133 summary the providers and llm subsystem exhibits issues where gemma 4 tool calls are returned as replies in subagent runs #1141 and the cortensor provider passes session probes with a default session id on unconfigured settings #1133 priority p2 next action review the logic in the subagent execution flow to prevent tool call objects from being returned as final replies #1141", "request_id": "chatcmpl-5e6e93c8-d81b-46b3-8613-18b842a1a274", "latency_ms": 2057.5, "source": "local_fallback", "is_fallback": true, "error": null, "fallback_reason": null}, {"miner_id": "local-fallback-m3", "model": "mlx-community/Qwen3-8B-4bit", "output": "{\"label\": \"providers_and_llm\", \"issues\": [1133, 1141], \"summary\": \"The providers_and_llm subsystem has issues with the Cortensor provider's default session_id and Gemma 4 text tool calls in subagent runs.\", \"priority\": \"P2\", \"next_action\": \"Review and adjust the Cortensor provider's session_id handling in the provider configuration and fix the Gemma 4 text tool call parsing logic in the LLM response handler.\"}", "normalized_output": "label providers and llm issues 1133 1141 summary the providers and llm subsystem has issues with the cortensor provider s default session id and gemma 4 text tool calls in subagent runs priority p2 next action review and adjust the cortensor provider s session id handling in the provider configuration and fix the gemma 4 text tool call parsing logic in the llm response handler", "request_id": "chatcmpl-29e40a00-0b3b-4c67-90c0-4476f68d9393", "latency_ms": 1404.6, "source": "local_fallback", "is_fallback": true, "error": null, "fallback_reason": null}], "agreement_score": 0.966, "threshold": 0.67, "status": "VERIFIED", "retried": false, "retry_miners": [], "approval_decision": "not_needed", "approval_id": null, "agreed_text": "Issues #1141 and #1133 in the OpenMinion SDK relate to the LLM and provider subsystems, where Gemma 4 text tool calls are incorrectly returned as the reply in subagent runs and the Cortensor provider's default session_id=1 causes the doctor session probe to pass on an unconfigured config.", "priority": "P2", "priority_votes": "3/3", "next_action": "Review and update the Gemma 4 text tool call handling in subagent runs and adjust the default session_id in the Cortensor provider configuration.", "validate_verdict": null, "validate_confidence": null, "validate_request_id": null, "request_ids": ["chatcmpl-bd268156-47a4-4b1b-97d7-0541eabc83f3", "chatcmpl-5e6e93c8-d81b-46b3-8613-18b842a1a274", "chatcmpl-29e40a00-0b3b-4c67-90c0-4476f68d9393"], "disagreement_reason": null, "fallback_reason": null, "timestamp": "2026-12-13T09:41:02.106110+00:00", "replay_inputs": {"threshold": 0.67, "miners": 3, "backend": "local", "portal_votes": 0, "fallback_votes": 3, "injected_split": false, "used_fallback": false}}, {"call_index": 2, "claim_id": "cluster-cli_and_doctor", "cluster_name": "cli_and_doctor", "issue_numbers": [1121, 1103, 1098, 1097, 1089], "prompt": "Summarize the OpenMinion SDK issue cluster 'cli_and_doctor' in one crisp factual sentence naming the affected subsystem and issue numbers: #1121: cli: add an openminion import claude-code dry-run planner; #1103: openminion agent list exits 1 on a fresh config: OperationalError: no such table: daemon_registry; #1098: cli: storage verify and migrate without --sqlite use a file named \":memory:\" instead of the home; #1097: cli: storage verify reports a failed quick_check as passed and exits 0; #1089: cli: add an offline openminion models view (list, show, compare)", "miners": [{"miner_id": "local-fallback-m1", "model": "mlx-qwen2.5-vl-7b-instruct-8bit", "output": "{\n  \"label\": \"cli_and_doctor\",\n  \"issues\": [1121, 1103, 1098, 1097, 1089],\n  \"summary\": \"CLI commands for storage verification, model management, and agent listing are experiencing operational errors and incorrect behavior.\",\n  \"priority\": \"P2\",\n  \"next_action\": \"Update the storage verification logic and fix the agent listing command to properly handle fresh configurations.\"\n}", "normalized_output": "label cli and doctor issues 1121 1103 1098 1097 1089 summary cli commands for storage verification model management and agent listing are experiencing operational errors and incorrect behavior priority p2 next action update the storage verification logic and fix the agent listing command to properly handle fresh configurations", "request_id": "chatcmpl-787089ef-1ae4-4747-84d0-7594e8ded67e", "latency_ms": 1805.5, "source": "local_fallback", "is_fallback": true, "error": null, "fallback_reason": null}, {"miner_id": "local-fallback-m2", "model": "mlx-community/gemma-4-e4b-it-8bit", "output": "{\"label\": \"cli_and_doctor\", \"issues\": [1121, 1103, 1098, 1097, 1089], \"summary\": \"The CLI subsystem has issues related to agent listing failures, storage verification logic, and missing offline model views (1103, 1097, 1098, 1089).\", \"priority\": \"P2\", \"next_action\": \"Review the error handling in the `agent_list` function to correctly handle missing database tables (1103).\"}", "normalized_output": "label cli and doctor issues 1121 1103 1098 1097 1089 summary the cli subsystem has issues related to agent listing failures storage verification logic and missing offline model views 1103 1097 1098 1089 priority p2 next action review the error handling in the agent list function to correctly handle missing database tables 1103", "request_id": "chatcmpl-503654b5-432a-414c-a0a2-20c53ef03a85", "latency_ms": 2179.8, "source": "local_fallback", "is_fallback": true, "error": null, "fallback_reason": null}, {"miner_id": "local-fallback-m3", "model": "mlx-community/Qwen3-8B-4bit", "output": "{\"label\": \"cli_and_doctor\", \"issues\": [1089, 1097, 1098, 1103, 1121], \"summary\": \"The 'cli_and_doctor' subsystem has multiple issues related to command-line interface functionality and database operations, including error handling and migration.\", \"priority\": \"P2\", \"next_action\": \"Review and fix the database schema and CLI error handling in the openminion agent and storage verify commands.\"}", "normalized_output": "label cli and doctor issues 1089 1097 1098 1103 1121 summary the cli and doctor subsystem has multiple issues related to command line interface functionality and database operations including error handling and migration priority p2 next action review and fix the database schema and cli error handling in the openminion agent and storage verify commands", "request_id": "chatcmpl-9cb73964-e816-41f6-8a4e-989dcefc5180", "latency_ms": 1484.9, "source": "local_fallback", "is_fallback": true, "error": null, "fallback_reason": null}], "agreement_score": 0.96, "threshold": 0.67, "status": "VERIFIED", "retried": false, "retry_miners": [], "approval_decision": "not_needed", "approval_id": null, "agreed_text": "The 'cli_and_doctor' subsystem has multiple issues related to command-line interface functionality and database operations, including error handling and migration.", "priority": "P2", "priority_votes": "3/3", "next_action": "Review and fix the database schema and CLI error handling in the openminion agent and storage verify commands.", "validate_verdict": null, "validate_confidence": null, "validate_request_id": null, "request_ids": ["chatcmpl-787089ef-1ae4-4747-84d0-7594e8ded67e", "chatcmpl-503654b5-432a-414c-a0a2-20c53ef03a85", "chatcmpl-9cb73964-e816-41f6-8a4e-989dcefc5180"], "disagreement_reason": null, "fallback_reason": null, "timestamp": "2026-12-13T09:41:08.174765+00:00", "replay_inputs": {"threshold": 0.67, "miners": 3, "backend": "local", "portal_votes": 0, "fallback_votes": 3, "injected_split": false, "used_fallback": false}}, {"call_index": 3, "claim_id": "cluster-config_and_storage", "cluster_name": "config_and_storage", "issue_numbers": [1125], "prompt": "Summarize the OpenMinion SDK issue cluster 'config_and_storage' in one crisp factual sentence naming the affected subsystem and issue numbers: #1125: storage: every Agent run snapshots policy.db and authored_tools/store.sqlite even at schema head, so .bak/ grows without bound", "miners": [{"miner_id": "local-fallback-m1", "model": "mlx-qwen2.5-vl-7b-instruct-8bit", "output": "{\"label\": \"config_and_storage\", \"issues\": [1125], \"summary\": \"The OpenMinion SDK's storage subsystem (#1125) retains snapshots of policy.db and authored_tools/store.sqlite even when the schema is at its latest version, causing the .bak/ directory to grow indefinitely.\", \"priority\": \"P2\", \"next_action\": \"Update the snapshot retention logic in the storage subsystem to only retain snapshots when the schema is not at its latest version.\"}", "normalized_output": "label config and storage issues 1125 summary the openminion sdk s storage subsystem #1125 retains snapshots of policy db and authored tools store sqlite even when the schema is at its latest version causing the bak directory to grow indefinitely priority p2 next action update the snapshot retention logic in the storage subsystem to only retain snapshots when the schema is not at its latest version", "request_id": "chatcmpl-4f768ae2-a949-499e-8484-e4c8cffaf3b6", "latency_ms": 1744.3, "source": "local_fallback", "is_fallback": true, "error": null, "fallback_reason": null}, {"miner_id": "local-fallback-m2", "model": "mlx-community/gemma-4-e4b-it-8bit", "output": "{\"label\": \"config_and_storage\", \"issues\": [1125], \"summary\": \"The storage subsystem continuously snapshots policy.db and authored_tools/store.sqlite even at schema head, causing .bak/ to grow without bound (1125).\", \"priority\": \"P2\", \"next_action\": \"Review the snapshot logic in the storage module to conditionally skip snapshots when the schema is at its head.\"}", "normalized_output": "label config and storage issues 1125 summary the storage subsystem continuously snapshots policy db and authored tools store sqlite even at schema head causing bak to grow without bound 1125 priority p2 next action review the snapshot logic in the storage module to conditionally skip snapshots when the schema is at its head", "request_id": "chatcmpl-0e4cabb6-1552-4185-8dd5-0178f96ff47b", "latency_ms": 1565.8, "source": "local_fallback", "is_fallback": true, "error": null, "fallback_reason": null}, {"miner_id": "local-fallback-m3", "model": "mlx-community/Qwen3-8B-4bit", "output": "{\"label\": \"config_and_storage\", \"issues\": [1125], \"summary\": \"The config_and_storage subsystem has an issue where every Agent run snapshots policy.db and authored_tools/store.sqlite, leading to unbounded .bak/ directory growth.\", \"priority\": \"P2\", \"next_action\": \"Review the storage snapshot logic in the Agent's run process to prevent redundant backups.\"}", "normalized_output": "label config and storage issues 1125 summary the config and storage subsystem has an issue where every agent run snapshots policy db and authored tools store sqlite leading to unbounded bak directory growth priority p2 next action review the storage snapshot logic in the agent s run process to prevent redundant backups", "request_id": "chatcmpl-72f3a7e0-a470-45d6-a15b-fed6b1cb9891", "latency_ms": 1093.2, "source": "local_fallback", "is_fallback": true, "error": null, "fallback_reason": null}], "agreement_score": 0.9656, "threshold": 0.67, "status": "VERIFIED", "retried": false, "retry_miners": [], "approval_decision": "not_needed", "approval_id": null, "agreed_text": "The storage subsystem continuously snapshots policy.db and authored_tools/store.sqlite even at schema head, causing .bak/ to grow without bound (1125).", "priority": "P2", "priority_votes": "3/3", "next_action": "Review the snapshot logic in the storage module to conditionally skip snapshots when the schema is at its head.", "validate_verdict": null, "validate_confidence": null, "validate_request_id": null, "request_ids": ["chatcmpl-4f768ae2-a949-499e-8484-e4c8cffaf3b6", "chatcmpl-0e4cabb6-1552-4185-8dd5-0178f96ff47b", "chatcmpl-72f3a7e0-a470-45d6-a15b-fed6b1cb9891"], "disagreement_reason": null, "fallback_reason": null, "timestamp": "2026-12-13T09:41:13.111757+00:00", "replay_inputs": {"threshold": 0.67, "miners": 3, "backend": "local", "portal_votes": 0, "fallback_votes": 3, "injected_split": false, "used_fallback": false}}, {"call_index": 4, "claim_id": "cluster-tools_and_security", "cluster_name": "tools_and_security", "issue_numbers": [1137, 1131, 1124, 1116, 1105], "prompt": "Summarize the OpenMinion SDK issue cluster 'tools_and_security' in one crisp factual sentence naming the affected subsystem and issue numbers: #1137: tools: ToolSpec execution loses two failure paths (watch-target denial raises out of execute_calls; a handler's failed ToolExecutionResult is reported as ok); #1131: `@tool` on an instance method fails on every call: self is never bound; #1124: bug(tools): @tool(min_scope=...) accepts unvalidated lowercase strings (e.g. \"read\") and silently escalates to WRITE_SAFE / UNKNOWN_REVERSIBILITY; #1116: bug(tool): Optional/Union container & aliased @tool arguments fail stringified-JSON coercion; #1105: tools: @tool(min_scope=...) accepts any string; a casing-correct typo (READ_ONLYY) silently reclassifies the tool's risk", "miners": [{"miner_id": "local-fallback-m1", "model": "mlx-qwen2.5-vl-7b-instruct-8bit", "output": "{\n  \"label\": \"tools_and_security\",\n  \"issues\": [1137, 1131, 1124, 1116, 1105],\n  \"summary\": \"The OpenMinion SDK's tool execution subsystem has several issues including loss of failure paths, self binding failure, unvalidated string inputs, and incorrect stringified-JSON coercion.\",\n  \"priority\": \"P2\",\n  \"next_action\": \"Review and update the tool execution logic to ensure proper handling of failure paths, self binding, string validation, and JSON coercion.\"\n}", "normalized_output": "label tools and security issues 1137 1131 1124 1116 1105 summary the openminion sdk s tool execution subsystem has several issues including loss of failure paths self binding failure unvalidated string inputs and incorrect stringified json coercion priority p2 next action review and update the tool execution logic to ensure proper handling of failure paths self binding string validation and json coercion", "request_id": "chatcmpl-5c3e2e12-f4e0-49fa-b226-49ded4264e35", "latency_ms": 2105.5, "source": "local_fallback", "is_fallback": true, "error": null, "fallback_reason": null}, {"miner_id": "local-fallback-m2", "model": "mlx-community/gemma-4-e4b-it-8bit", "output": "{\"label\": \"tools_and_security\", \"issues\": [1137, 1131, 1124, 1116, 1105], \"summary\": \"The tools subsystem exhibits issues related to incomplete failure path handling, incorrect method binding, improper scope validation, JSON coercion failures, and silent risk reclassification based on tool definitions (1137, 1131, 1124, 1116, 1105).\", \"priority\": \"P2\", \"next_action\": \"Review the validation logic in the tool decorator implementation for scope and string inputs.\"}", "normalized_output": "label tools and security issues 1137 1131 1124 1116 1105 summary the tools subsystem exhibits issues related to incomplete failure path handling incorrect method binding improper scope validation json coercion failures and silent risk reclassification based on tool definitions 1137 1131 1124 1116 1105 priority p2 next action review the validation logic in the tool decorator implementation for scope and string inputs", "request_id": "chatcmpl-b853846d-6ffd-44ca-b29d-81c92bb39d02", "latency_ms": 2305.1, "source": "local_fallback", "is_fallback": true, "error": null, "fallback_reason": null}, {"miner_id": "local-fallback-m3", "model": "mlx-community/Qwen3-8B-4bit", "output": "{\"label\": \"tools_and_security\", \"issues\": [1105, 1116, 1124, 1131, 1137], \"summary\": \"The tools_and_security subsystem has multiple issues related to tool execution, scoping, and validation, including incorrect failure handling and scope misclassification.\", \"priority\": \"P2\", \"next_action\": \"Review and fix the @tool decorator's scope validation logic in the tools module.\"}", "normalized_output": "label tools and security issues 1105 1116 1124 1131 1137 summary the tools and security subsystem has multiple issues related to tool execution scoping and validation including incorrect failure handling and scope misclassification priority p2 next action review and fix the tool decorator s scope validation logic in the tools module", "request_id": "chatcmpl-3c3eabdf-cbda-47cb-9415-74bc7473cca8", "latency_ms": 1504.2, "source": "local_fallback", "is_fallback": true, "error": null, "fallback_reason": null}], "agreement_score": 0.9735, "threshold": 0.67, "status": "VERIFIED", "retried": false, "retry_miners": [], "approval_decision": "not_needed", "approval_id": null, "agreed_text": "The tools subsystem exhibits issues related to incomplete failure path handling, incorrect method binding, improper scope validation, JSON coercion failures, and silent risk reclassification based on tool definitions (1137, 1131, 1124, 1116, 1105).", "priority": "P2", "priority_votes": "3/3", "next_action": "Review the validation logic in the tool decorator implementation for scope and string inputs.", "validate_verdict": null, "validate_confidence": null, "validate_request_id": null, "request_ids": ["chatcmpl-5c3e2e12-f4e0-49fa-b226-49ded4264e35", "chatcmpl-b853846d-6ffd-44ca-b29d-81c92bb39d02", "chatcmpl-3c3eabdf-cbda-47cb-9415-74bc7473cca8"], "disagreement_reason": null, "fallback_reason": null, "timestamp": "2026-12-13T09:41:19.573803+00:00", "replay_inputs": {"threshold": 0.67, "miners": 3, "backend": "local", "portal_votes": 0, "fallback_votes": 3, "injected_split": false, "used_fallback": false}}]}</script>
+<script>
+(() => {
+  const data = JSON.parse(document.getElementById("quorum-data").textContent);
+  const records = data.records || [];
+  let selectedIdx = records.length ? 0 : -1;
+
+  function renderTallyRing(rec, filledCount) {
+    const total = Math.max(rec.miners.length, 3);
+    const isSplit = rec.status === "UNVERIFIED" || rec.status === "TIMEOUT";
+    const r = 10;
+    const c = 2 * Math.PI * r;
+    const segLen = c / total;
+    const gap = 3;
+    let arcs = "";
+    for (let i = 0; i < total; i++) {
+      const offset = -(i * segLen);
+      const isFilled = !isSplit && i < filledCount;
+      const stroke = isSplit
+        ? "var(--highlight)"
+        : (rec.status === "FALLBACK" ? "var(--status-fallback)" : "var(--accent)");
+      const dash = isFilled ? `${Math.max(1, segLen - gap)} ${c}` : `0 ${c}`;
+      arcs += `<circle cx="14" cy="14" r="${r}" fill="none" stroke="${stroke}" stroke-width="3.2" stroke-dasharray="${dash}" stroke-dashoffset="${offset}" transform="rotate(-90 14 14)" />`;
+    }
+    return `<svg width="28" height="28" viewBox="0 0 28 28" aria-label="Tally ring">
+      <circle cx="14" cy="14" r="${r}" fill="none" stroke="var(--line)" stroke-width="2.5" />
+      ${arcs}
+    </svg>`;
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById("claimsBody");
+    tbody.innerHTML = "";
+    records.forEach((rec, idx) => {
+      const tr = document.createElement("tr");
+      tr.className = "claim-row" + (idx === selectedIdx ? " active" : "");
+      const summary = rec.agreed_text || rec.disagreement_reason || "";
+      tr.innerHTML = `
+        <td class="mono">${rec.call_index}</td>
+        <td><div class="tally-wrap">${renderTallyRing(rec, rec.miners.length)}</div></td>
+        <td>
+          <div class="mono" style="color: var(--muted);">${rec.claim_id} · ${rec.cluster_name}</div>
+          <div>${escapeHtml(summary.slice(0, 140))}</div>
+        </td>
+        <td><span class="badge badge-${rec.status}">${rec.status}</span></td>
+        <td class="mono">${rec.agreement_score.toFixed(2)}</td>
+      `;
+      tr.addEventListener("click", () => {
+        selectedIdx = idx;
+        renderTable();
+        renderInspector(rec, rec.miners.length);
+      });
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderInspector(rec, visibleVotes) {
+    const title = document.getElementById("inspectorTitle");
+    const body = document.getElementById("inspectorBody");
+    if (!rec) {
+      title.textContent = "Call Inspector";
+      body.innerHTML = "<p>No calls recorded.</p>";
+      return;
+    }
+    title.textContent = `Call #${rec.call_index} · ${rec.claim_id}`;
+    const rids = (rec.request_ids || []).map(x => `<code>${escapeHtml(x)}</code>`).join(", ") || "none";
+    const shownVotes = rec.miners.slice(0, visibleVotes);
+    const votesHtml = shownVotes.map(m => `
+      <div class="vote-item">
+        <div class="vote-meta">
+          <span>${escapeHtml(m.miner_id)} · <strong>${escapeHtml(m.model)}</strong> (${escapeHtml(m.source)})</span>
+          <span>${escapeHtml(m.request_id)} · ${m.latency_ms} ms</span>
+        </div>
+        <div>${escapeHtml(m.output)}</div>
+      </div>
+    `).join("") || "<p class='mono'>No miner outputs.</p>";
+
+    body.innerHTML = `
+      <div class="inspector-block">
+        <div class="inspector-label">Tally &amp; Gate Decision</div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          ${renderTallyRing(rec, visibleVotes)}
+          <span class="badge badge-${rec.status}">${rec.status}</span>
+          <span class="mono">score=${rec.agreement_score.toFixed(2)} (threshold=${rec.threshold.toFixed(2)})</span>
+          <span class="mono">retried=${rec.retried} · approval=${rec.approval_decision}</span>
+        </div>
+      </div>
+      <div class="inspector-block">
+        <div class="inspector-label">Prompt</div>
+        <pre class="prompt-box">${escapeHtml(rec.prompt)}</pre>
+      </div>
+      <div class="inspector-block">
+        <div class="inspector-label">Request IDs</div>
+        <div class="mono">${rids}</div>
+      </div>
+      <div class="inspector-block">
+        <div class="inspector-label">Miner Votes (${shownVotes.length} / ${rec.miners.length})</div>
+        ${votesHtml}
+      </div>
+    `;
+  }
+
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  document.getElementById("replayBtn").addEventListener("click", () => {
+    if (selectedIdx < 0 || !records[selectedIdx]) return;
+    const rec = records[selectedIdx];
+    let step = 0;
+    const total = Math.max(1, rec.miners.length);
+    renderInspector(rec, 0);
+    const timer = setInterval(() => {
+      step += 1;
+      renderInspector(rec, Math.min(step, rec.miners.length));
+      if (step >= total) clearInterval(timer);
+    }, 350);
+  });
+
+  document.getElementById("themeBtn").addEventListener("click", () => {
+    const root = document.documentElement;
+    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+  });
+
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("theme") === "dark") {
+    document.documentElement.dataset.theme = "dark";
+  }
+  const callParam = parseInt(params.get("call") || "", 10);
+  if (!Number.isNaN(callParam)) {
+    const found = records.findIndex(r => r.call_index === callParam);
+    if (found >= 0) selectedIdx = found;
+  }
+
+  renderTable();
+  if (selectedIdx >= 0) renderInspector(records[selectedIdx], records[selectedIdx].miners.length);
+})();
+</script>
+</body>
+</html>

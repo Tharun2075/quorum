@@ -51,3 +51,59 @@ def test_fix1_real_call1_answer_replays_unverified():
     replayed = replay_consensus_record(record)
     assert replayed.status == "UNVERIFIED"
     assert "local-fallback-m3 omitted #1089" in (replayed.disagreement_reason or "")
+
+
+# --- voted priority + next action (Decision fields) ---
+
+def _dec_json(label="providers_and_llm", issues=(12, 14), prio="P1", action="Fix retry in providers/openai.py for #12"):
+    import json as _json
+    return _json.dumps({"label": label, "issues": list(issues), "summary": "Crash in #12 and #14.",
+                        "priority": prio, "next_action": action})
+
+
+def test_parse_decision_reads_priority_and_next_action():
+    from quorum.consensus import parse_decision
+    d = parse_decision(_dec_json(prio="p1 - crash"))
+    assert d is not None and d.priority == "P1"
+    assert "providers/openai.py" in d.next_action
+    # older miners without the new fields still parse
+    old = parse_decision('{"label": "docs_and_dx", "issues": [3], "summary": "Docs gap #3."}')
+    assert old is not None and old.priority == "" and old.next_action == ""
+
+
+def test_next_action_citing_foreign_issue_is_dropped():
+    from quorum.consensus import parse_decision
+    d = parse_decision(_dec_json(action="Close #999 as duplicate"))
+    assert d is not None and d.next_action == ""
+
+
+def test_priority_mismatch_breaks_agreement():
+    from quorum.consensus import parse_decision, decision_similarity
+    a = parse_decision(_dec_json(prio="P1"))
+    b = parse_decision(_dec_json(prio="P3"))
+    same = parse_decision(_dec_json(prio="P1", action="Fix retry in providers/openai.py for #12 now"))
+    assert decision_similarity(a, same) >= 0.9
+    assert decision_similarity(a, b) < 0.55
+
+
+def test_next_action_overlap_counts_in_similarity():
+    from quorum.consensus import parse_decision, decision_similarity
+    a = parse_decision(_dec_json(action="Fix retry loop in providers/openai.py"))
+    b = parse_decision(_dec_json(action="Update the README badge colours"))
+    c = parse_decision(_dec_json(action="Fix retry loop in providers/openai.py"))
+    assert decision_similarity(a, c) == 1.0
+    assert decision_similarity(a, b) < decision_similarity(a, c)
+
+
+def test_priority_vote_two_of_three_and_dissent():
+    from quorum.consensus import score_miner_votes
+    from quorum.models import MinerVote
+    votes = [
+        MinerVote(miner_id=f"m{i}", model="t", output=_dec_json(prio=p), normalized_output="", request_id=f"r{i}")
+        for i, p in enumerate(["P1", "P1", "P3"])
+    ]
+    ev = score_miner_votes(votes, threshold=0.67)
+    assert ev.agreed_priority == "P1"
+    assert ev.dissenting_indices == (2,)
+    assert not ev.is_split
+    assert "providers/openai.py" in ev.agreed_action

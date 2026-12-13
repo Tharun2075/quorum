@@ -50,6 +50,9 @@ class ConsensusResult(BaseModel):
     approval_decision: ApprovalDecision = "not_needed"
     approval_id: str | None = None
     agreed_text: str = ""
+    priority: str = ""  # voted by the miners (P1/P2/P3); "" when the votes gave none
+    priority_votes: str = ""  # e.g. "3/3": miners whose vote gave the agreed priority
+    next_action: str = ""  # the medoid miner's next maintainer step
     validate_verdict: str | None = None
     validate_confidence: float | None = None
     validate_request_id: str | None = None

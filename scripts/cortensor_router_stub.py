@@ -6,17 +6,25 @@ so anyone can prove offline that Quorum's adapter speaks the router's request
 and response shapes; the public routers answered HTTP 502/404 during the
 hackathon window (evidence/probe-history.jsonl).
 
-Contract sources. Field names come from the files listed below (no published
-Cortensor spec was available); required/optional and types are inferred from
-what the adapter sends (main call path and probe_endpoints) and are
-unconfirmed against a live router:
-  * Endpoint paths: NOTICE section 2 (/api/v1|v2|v3/delegate, /validate, /mcp).
+Contract sources. Checked 2026-12-13 against the public Cortensor docs (read
+only). Two pages are cited per field below:
+  V3 = https://docs.cortensor.network/community-and-ecosystem/products-and-agents/corgent/delegate-and-validate-v3-spec-explicit-redundancy-and-consensus.md
+  VER = https://docs.cortensor.network/community-and-ecosystem/products-and-agents/corgent/delegate-and-validate-versions.md
+The docs name the endpoint families and the v3 `consensus` block, but they do
+not publish a full field-level schema ("shape, not final schema" in V3). Fields
+the docs do not define are marked "not in public docs (checked <url>)" and are
+inferred from what the adapter sends; their required/optional flags and types
+are unconfirmed against a live router.
+  * Endpoint paths: NOTICE section 2 (/api/v1|v2|v3/delegate, /validate, /mcp);
+    the versions page VER lists the v1, v2 and v3 families.
   * v3 delegate/validate request fields: src/quorum/cortensor_adapter.py
     (_call_cortensor_delegate_once, _call_cortensor_validate, probe_endpoints).
   * v1 delegate shape: the adapter. Its four fields session_id / prompt /
     max_tokens / temperature are a subset of what the openminion Cortensor
     provider sends to /api/v2/completions
     (openminion/modules/llm/providers/cortensor/adapter.py, completion payload).
+    VER describes v1 only as prompt-oriented (task_request_input,
+    task_result_output); those names differ from the stub's v1 fields.
   * Response fields read by the adapter: request_id|task_id, miner_id, model,
     content|result|choices[0], verdict|is_valid, confidence (model and
     miner_id are optional for the adapter). The values are stub-made, and
@@ -44,35 +52,60 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 # field -> (type or tuple of types, required). Nested dicts use a sub-schema.
+# Doc citations (V3 / VER are defined in the module docstring):
+#   documented    = named on the cited page, type and required flag still inferred
+#   not in public docs = field absent from the pages checked
 _NUM = (int, float)
 SCHEMAS: dict[str, dict[str, Any]] = {
     "/api/v3/delegate": {
-        "request_id": (str, False),  # probe_endpoints omits it
+        # request_id: not in public docs (checked V3 and VER); probe_endpoints omits it
+        "request_id": (str, False),
+        # objective: documented in VER (v2 delegate payload "objective/input/execution/policy")
+        # and V3 section 2 ("same core contract as v2")
         "objective": (str, True),
+        # input: documented as a field name in VER/V3; its sub-fields kind and payload are
+        # not in public docs (checked V3 and VER)
         "input": ({"kind": (str, True), "payload": (str, True)}, True),
-        # aggregation + disagreement_policy: v3 explicit-redundancy spec; the stub
-        # answers one result per delegate, so the adapter tops up the other slots.
+        # consensus: documented in V3 section 3. replicas = 1, 3 or 5; aggregation =
+        # "majority" initially; disagreement_policy = return_all | fail_hard | best_effort.
+        # The stub answers one result per delegate, so the adapter tops up the other slots.
         "consensus": ({"replicas": (int, True), "aggregation": (str, False),
                        "disagreement_policy": (str, False)}, True),
+        # policy: documented in VER (v2 "tier ... latency/timeout bounds"); tier names there are
+        # fast, balanced, safe, oracle. policy.timeout (int) is not in public docs (checked VER)
         "policy": ({"tier": (str, True), "timeout": (int, False)}, True),
+        # model_policy: not in public docs (checked V3 and VER); VER puts model choice and
+        # limits under "execution". max_tokens/temperature are mirrored from the v1 stub shape.
         "model_policy": ({"max_tokens": (int, False), "temperature": (_NUM, False)}, False),
+        # session_id: documented in V3/VER as the router-side session identifier
         "session_id": (int, False),
     },
     "/api/v3/validate": {
+        # request_id: not in public docs (checked V3 and VER)
         "request_id": (str, True),
+        # claim: documented in VER/V3 as the v2 validate field ("claim/policy/context");
+        # its sub-fields type, description and output are not in public docs (checked V3 and VER)
         "claim": ({"type": (str, True), "description": (str, True), "output": (str, True)}, True),
+        # consensus.replicas: documented in V3 section 3 (1, 3 or 5)
         "consensus": ({"replicas": (int, True)}, True),
+        # policy.tier: documented in VER; policy.rules (list): not in public docs
+        # (checked V3 and VER; V3 mentions "safety rules" only in prose)
         "policy": ({"tier": (str, True), "rules": (list, False)}, True),
     },
     "/api/v1/delegate": {
+        # All four v1 fields: not in public docs (checked VER, which names the v1 prompt
+        # fields task_request_input / task_result_output instead). They follow the
+        # openminion provider payload noted in the module docstring.
         "session_id": (int, True),
         "prompt": (str, True),
         "max_tokens": (int, False),
         "temperature": (_NUM, False),
     },
     "/api/v1/validate": {
+        # session_id, task_id, result_data, miner_address: not in public docs
+        # (checked VER). task_id may be int or str because probe_endpoints sends int 1.
         "session_id": (int, True),
-        "task_id": ((str, int), True),  # probe_endpoints sends int 1
+        "task_id": ((str, int), True),
         "result_data": (str, True),
         "miner_address": (str, False),
     },

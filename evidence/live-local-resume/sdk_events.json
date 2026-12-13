@@ -1,0 +1,267 @@
+{
+  "summary": {
+    "apiruntime_booted": true,
+    "subagent_delegated": true,
+    "subagent_executed": true,
+    "tools_executed_count": 6,
+    "approval_gate_exercised": true,
+    "gated_write_permitted": false,
+    "tool_inventory_count": 106,
+    "runtime_posture": {
+      "runtime_mode": "brain",
+      "agent_id": "quorum"
+    },
+    "approval_records": [
+      {
+        "tool_name": "write_issue_digest",
+        "initial_policy_decision": "REQUIRE_CONFIRM",
+        "decision": "rejected",
+        "callback_decisions": [],
+        "file_written": false
+      },
+      {
+        "tool_name": "write_issue_digest",
+        "filename": "digest.md",
+        "initial_policy_decision": "REQUIRE_CONFIRM",
+        "decision": "allow_once",
+        "grant_id": "e420eaf9-1115-4f90-9516-d6144c5ddcfc",
+        "tool_ok": true,
+        "blocked_error": null,
+        "file_written": true
+      },
+      {
+        "tool_name": "write_issue_digest",
+        "filename": "digest.json",
+        "initial_policy_decision": "REQUIRE_CONFIRM",
+        "decision": "allow_once",
+        "grant_id": "344d7611-f9b3-41fa-8775-4f7dee526510",
+        "tool_ok": true,
+        "blocked_error": null,
+        "file_written": true
+      },
+      {
+        "tool_name": "write_issue_digest",
+        "filename": "workbench.html",
+        "initial_policy_decision": "REQUIRE_CONFIRM",
+        "decision": "allow_once",
+        "grant_id": "3ba5ae37-d729-4e7b-902f-01b57374221c",
+        "tool_ok": true,
+        "blocked_error": null,
+        "file_written": true
+      }
+    ],
+    "parent_turns": 2,
+    "handoffs_dispatched": 0,
+    "clusters_summarised": 1,
+    "clusters_total": 6,
+    "session_resumed": true,
+    "subagent_output": {
+      "providers_and_llm": {
+        "cluster_name": "providers_and_llm",
+        "issue_numbers": [
+          1141,
+          1133
+        ],
+        "headline": "LLM Tool Call Handling and Session Configuration Issues",
+        "key_theme": "LLM Integration and Session Management",
+        "recommended_action": "Review and adjust the handling of Gemma 4 text tool calls and the default session_id configuration for the Cortensor provider.",
+        "via": "direct_fallback"
+      }
+    },
+    "registered_tools": [
+      "fetch_openminion_issues",
+      "quorum_consensus_call",
+      "write_issue_digest"
+    ],
+    "digest_written": {
+      "digest.md": true,
+      "digest.json": true,
+      "workbench.html": true
+    }
+  },
+  "events": [
+    {
+      "event": "apiruntime.booted",
+      "timestamp": "2026-12-13T09:45:28.993874+00:00"
+    },
+    {
+      "event": "subagent.configured",
+      "child_agent": "cluster_worker",
+      "handoff": "delegate_cluster_summary",
+      "coordinator": "quorum_coordinator",
+      "tool_allowlist": []
+    },
+    {
+      "event": "session.turn",
+      "cluster": "providers_and_llm",
+      "run_id": "f2dc27d9f1bf4d10bed05e1d45103a3d",
+      "session_id": "quorum-b912d10d9d",
+      "thread_id": "quorum-b912d10d9d:34369b62701d4ac78983739894c2355c",
+      "run_state": "completed",
+      "resume": true
+    },
+    {
+      "event": "handoff.fallback_direct",
+      "cluster": "providers_and_llm",
+      "reason": "parent turn ended without calling delegate_cluster_summary"
+    },
+    {
+      "event": "subagent.executed",
+      "handoff": "delegate_cluster_summary",
+      "cluster": "providers_and_llm",
+      "parent_run_id": "f2dc27d9f1bf4d10bed05e1d45103a3d",
+      "child_run_id": "6c2a70364ec6401b918f96e5a183d293",
+      "output": {
+        "cluster_name": "providers_and_llm",
+        "issue_numbers": [
+          1141,
+          1133
+        ],
+        "headline": "LLM Tool Call Handling and Session Configuration Issues",
+        "key_theme": "LLM Integration and Session Management",
+        "recommended_action": "Review and adjust the handling of Gemma 4 text tool calls and the default session_id configuration for the Cortensor provider.",
+        "via": "direct_fallback"
+      }
+    },
+    {
+      "event": "subagent.bounded_error",
+      "cluster": "cli_and_doctor",
+      "error": "ProviderError: EMPTY_PROVIDER_RESPONSE: Provider returned no usable entry response after configured retries"
+    },
+    {
+      "event": "session.turn",
+      "cluster": "config_and_storage",
+      "run_id": "bff60bfc64644b99a1ac4d3d2860f866",
+      "session_id": "quorum-b912d10d9d",
+      "thread_id": "quorum-b912d10d9d:34369b62701d4ac78983739894c2355c",
+      "run_state": "completed",
+      "resume": true
+    },
+    {
+      "event": "handoff.fallback_direct",
+      "cluster": "config_and_storage",
+      "reason": "parent turn ended without calling delegate_cluster_summary"
+    },
+    {
+      "event": "subagent.bounded_error",
+      "cluster": "config_and_storage",
+      "error": "AgentOutputValidationError: Reply did not validate against IssueClusterSummary: 1 validation error for IssueClusterSummary\n  Invalid JSON: expected value at line 1 column 1 [type=json_invalid, input_value=\"quorum: I couldn't provi...rces and an exact date.\", input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/json_invalid"
+    },
+    {
+      "event": "subagent.bounded_error",
+      "cluster": "tools_and_security",
+      "error": "ProviderError: EMPTY_PROVIDER_RESPONSE: Provider returned no usable entry response after configured retries"
+    },
+    {
+      "event": "subagent.bounded_error",
+      "cluster": "memory_and_runtime",
+      "error": "ProviderError: EMPTY_PROVIDER_RESPONSE: Provider returned no usable entry response after configured retries"
+    },
+    {
+      "event": "subagent.bounded_error",
+      "cluster": "docs_and_dx",
+      "error": "ProviderError: EMPTY_PROVIDER_RESPONSE: Provider returned no usable entry response after configured retries"
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "fetch_openminion_issues",
+      "scope": "READ_ONLY",
+      "call_id": "call-fetch-quorum-b912d10d9d",
+      "ok": true
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-6",
+      "claim_id": "cluster-docs_and_dx",
+      "status": "UNVERIFIED",
+      "score": 0.6604,
+      "ok": true
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-7",
+      "claim_id": "issue-1141",
+      "status": "UNVERIFIED",
+      "score": 0.5807,
+      "ok": true
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-8",
+      "claim_id": "issue-1133",
+      "status": "VERIFIED",
+      "score": 0.9694,
+      "ok": true
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-9",
+      "claim_id": "issue-1121",
+      "status": "VERIFIED",
+      "score": 0.6701,
+      "ok": true
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-10",
+      "claim_id": "issue-1103",
+      "status": "UNVERIFIED",
+      "score": 0.5949,
+      "ok": true
+    },
+    {
+      "event": "claim_summary.turn",
+      "agent": "claim_summary",
+      "session_id": "quorum-b912d10d9d"
+    },
+    {
+      "event": "claim_summary.rejected",
+      "agent": "claim_summary",
+      "reason": "ProviderError: EMPTY_PROVIDER_RESPONSE: Provider returned no usable entry response after configured retries",
+      "file_written": false
+    },
+    {
+      "event": "digest.write_allowed",
+      "tool_name": "write_issue_digest",
+      "filename": "digest.md",
+      "initial_policy_decision": "REQUIRE_CONFIRM",
+      "decision": "allow_once",
+      "grant_id": "e420eaf9-1115-4f90-9516-d6144c5ddcfc",
+      "tool_ok": true,
+      "blocked_error": null,
+      "file_written": true
+    },
+    {
+      "event": "digest.write_allowed",
+      "tool_name": "write_issue_digest",
+      "filename": "digest.json",
+      "initial_policy_decision": "REQUIRE_CONFIRM",
+      "decision": "allow_once",
+      "grant_id": "344d7611-f9b3-41fa-8775-4f7dee526510",
+      "tool_ok": true,
+      "blocked_error": null,
+      "file_written": true
+    },
+    {
+      "event": "digest.write_allowed",
+      "tool_name": "write_issue_digest",
+      "filename": "workbench.html",
+      "initial_policy_decision": "REQUIRE_CONFIRM",
+      "decision": "allow_once",
+      "grant_id": "3ba5ae37-d729-4e7b-902f-01b57374221c",
+      "tool_ok": true,
+      "blocked_error": null,
+      "file_written": true
+    }
+  ]
+}

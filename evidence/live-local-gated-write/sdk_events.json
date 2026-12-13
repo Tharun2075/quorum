@@ -1,0 +1,170 @@
+{
+  "summary": {
+    "apiruntime_booted": true,
+    "subagent_delegated": true,
+    "subagent_executed": false,
+    "tools_executed_count": 6,
+    "approval_gate_exercised": true,
+    "gated_write_permitted": true,
+    "tool_inventory_count": 106,
+    "runtime_posture": {
+      "runtime_mode": "brain",
+      "agent_id": "quorum"
+    },
+    "approval_records": [
+      {
+        "tool_name": "write_issue_digest",
+        "initial_policy_decision": "REQUIRE_CONFIRM",
+        "final_policy_decision": "ALLOW",
+        "grant_id": "bcf075cb-44fd-4a06-b270-b70f771d2ea0",
+        "decision": "allow_once",
+        "file_written": true
+      },
+      {
+        "tool_name": "write_issue_digest",
+        "filename": "digest.md",
+        "initial_policy_decision": "REQUIRE_CONFIRM",
+        "decision": "allow_once",
+        "grant_id": "5d5af38a-8000-4a78-a69e-8ebd16751378",
+        "tool_ok": true,
+        "blocked_error": null,
+        "file_written": true
+      },
+      {
+        "tool_name": "write_issue_digest",
+        "filename": "digest.json",
+        "initial_policy_decision": "REQUIRE_CONFIRM",
+        "decision": "allow_once",
+        "grant_id": "bc779fd6-8b03-43bf-8832-778109e55073",
+        "tool_ok": true,
+        "blocked_error": null,
+        "file_written": true
+      },
+      {
+        "tool_name": "write_issue_digest",
+        "filename": "workbench.html",
+        "initial_policy_decision": "REQUIRE_CONFIRM",
+        "decision": "allow_once",
+        "grant_id": "4b2fb575-b493-4abe-adf2-7c19618f1c3c",
+        "tool_ok": true,
+        "blocked_error": null,
+        "file_written": true
+      }
+    ],
+    "session_resumed": false,
+    "registered_tools": [
+      "fetch_openminion_issues",
+      "quorum_consensus_call",
+      "write_issue_digest"
+    ],
+    "digest_written": {
+      "digest.md": true,
+      "digest.json": true,
+      "workbench.html": true
+    }
+  },
+  "events": [
+    {
+      "event": "apiruntime.booted",
+      "timestamp": "2026-12-13T09:40:54.941180+00:00"
+    },
+    {
+      "event": "subagent.configured",
+      "child_agent": "cluster_worker",
+      "handoff": "delegate_cluster_summary",
+      "coordinator": "quorum_coordinator",
+      "tool_allowlist": []
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "fetch_openminion_issues",
+      "scope": "READ_ONLY",
+      "call_id": "call-fetch-quorum-af68e79906",
+      "ok": true
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-1",
+      "claim_id": "cluster-providers_and_llm",
+      "status": "VERIFIED",
+      "score": 0.966,
+      "ok": true
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-2",
+      "claim_id": "cluster-cli_and_doctor",
+      "status": "VERIFIED",
+      "score": 0.96,
+      "ok": true
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-3",
+      "claim_id": "cluster-config_and_storage",
+      "status": "VERIFIED",
+      "score": 0.9656,
+      "ok": true
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-4",
+      "claim_id": "cluster-tools_and_security",
+      "status": "VERIFIED",
+      "score": 0.9735,
+      "ok": true
+    },
+    {
+      "event": "session.paused_for_resume",
+      "completed_claims": 4,
+      "total_planned": 6
+    },
+    {
+      "event": "tool.approval_allowed_and_written",
+      "tool_name": "write_issue_digest",
+      "grant_id": "bcf075cb-44fd-4a06-b270-b70f771d2ea0",
+      "written_path": "evidence/live-local-gated-write/gated_verified_digest.md"
+    },
+    {
+      "event": "digest.write_allowed",
+      "tool_name": "write_issue_digest",
+      "filename": "digest.md",
+      "initial_policy_decision": "REQUIRE_CONFIRM",
+      "decision": "allow_once",
+      "grant_id": "5d5af38a-8000-4a78-a69e-8ebd16751378",
+      "tool_ok": true,
+      "blocked_error": null,
+      "file_written": true
+    },
+    {
+      "event": "digest.write_allowed",
+      "tool_name": "write_issue_digest",
+      "filename": "digest.json",
+      "initial_policy_decision": "REQUIRE_CONFIRM",
+      "decision": "allow_once",
+      "grant_id": "bc779fd6-8b03-43bf-8832-778109e55073",
+      "tool_ok": true,
+      "blocked_error": null,
+      "file_written": true
+    },
+    {
+      "event": "digest.write_allowed",
+      "tool_name": "write_issue_digest",
+      "filename": "workbench.html",
+      "initial_policy_decision": "REQUIRE_CONFIRM",
+      "decision": "allow_once",
+      "grant_id": "4b2fb575-b493-4abe-adf2-7c19618f1c3c",
+      "tool_ok": true,
+      "blocked_error": null,
+      "file_written": true
+    }
+  ]
+}

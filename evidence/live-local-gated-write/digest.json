@@ -1,0 +1,111 @@
+{
+  "repo": "openminion/openminion",
+  "session_id": "quorum-af68e79906",
+  "generated_at": "2026-12-13T09:41:19.579822+00:00",
+  "notice": "AI-generated issue digest; not professional, security, or legal advice. Verify critical claims against upstream source records.",
+  "used_fallback": false,
+  "fallback_reason": null,
+  "total_claims": 4,
+  "verified_count": 4,
+  "unverified_count": 0,
+  "fallback_count": 0,
+  "timeout_count": 0,
+  "split_rate": 0.0,
+  "claims": [
+    {
+      "claim_id": "cluster-providers_and_llm",
+      "call_index": 1,
+      "cluster_name": "providers_and_llm",
+      "issue_numbers": [
+        1141,
+        1133
+      ],
+      "statement": "Issues #1141 and #1133 in the OpenMinion SDK relate to the LLM and provider subsystems, where Gemma 4 text tool calls are incorrectly returned as the reply in subagent runs and the Cortensor provider's default session_id=1 causes the doctor session probe to pass on an unconfigured config.",
+      "status": "VERIFIED",
+      "agreement_score": 0.966,
+      "miner_vote_summary": "3 miners, score=0.97, retried=False",
+      "request_ids": [
+        "chatcmpl-bd268156-47a4-4b1b-97d7-0541eabc83f3",
+        "chatcmpl-5e6e93c8-d81b-46b3-8613-18b842a1a274",
+        "chatcmpl-29e40a00-0b3b-4c67-90c0-4476f68d9393"
+      ],
+      "approval_decision": "not_needed",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": []
+    },
+    {
+      "claim_id": "cluster-cli_and_doctor",
+      "call_index": 2,
+      "cluster_name": "cli_and_doctor",
+      "issue_numbers": [
+        1121,
+        1103,
+        1098,
+        1097,
+        1089
+      ],
+      "statement": "The 'cli_and_doctor' subsystem has multiple issues related to command-line interface functionality and database operations, including error handling and migration.",
+      "status": "VERIFIED",
+      "agreement_score": 0.96,
+      "miner_vote_summary": "3 miners, score=0.96, retried=False",
+      "request_ids": [
+        "chatcmpl-787089ef-1ae4-4747-84d0-7594e8ded67e",
+        "chatcmpl-503654b5-432a-414c-a0a2-20c53ef03a85",
+        "chatcmpl-9cb73964-e816-41f6-8a4e-989dcefc5180"
+      ],
+      "approval_decision": "not_needed",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": []
+    },
+    {
+      "claim_id": "cluster-config_and_storage",
+      "call_index": 3,
+      "cluster_name": "config_and_storage",
+      "issue_numbers": [
+        1125
+      ],
+      "statement": "The storage subsystem continuously snapshots policy.db and authored_tools/store.sqlite even at schema head, causing .bak/ to grow without bound (1125).",
+      "status": "VERIFIED",
+      "agreement_score": 0.9656,
+      "miner_vote_summary": "3 miners, score=0.97, retried=False",
+      "request_ids": [
+        "chatcmpl-4f768ae2-a949-499e-8484-e4c8cffaf3b6",
+        "chatcmpl-0e4cabb6-1552-4185-8dd5-0178f96ff47b",
+        "chatcmpl-72f3a7e0-a470-45d6-a15b-fed6b1cb9891"
+      ],
+      "approval_decision": "not_needed",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": []
+    },
+    {
+      "claim_id": "cluster-tools_and_security",
+      "call_index": 4,
+      "cluster_name": "tools_and_security",
+      "issue_numbers": [
+        1137,
+        1131,
+        1124,
+        1116,
+        1105
+      ],
+      "statement": "The tools subsystem exhibits issues related to incomplete failure path handling, incorrect method binding, improper scope validation, JSON coercion failures, and silent risk reclassification based on tool definitions (1137, 1131, 1124, 1116, 1105).",
+      "status": "VERIFIED",
+      "agreement_score": 0.9735,
+      "miner_vote_summary": "3 miners, score=0.97, retried=False",
+      "request_ids": [
+        "chatcmpl-5c3e2e12-f4e0-49fa-b226-49ded4264e35",
+        "chatcmpl-b853846d-6ffd-44ca-b29d-81c92bb39d02",
+        "chatcmpl-3c3eabdf-cbda-47cb-9415-74bc7473cca8"
+      ],
+      "approval_decision": "not_needed",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": []
+    }
+  ],
+  "markdown_path": "evidence/live-local-gated-write/digest.md",
+  "workbench_path": "evidence/live-local-gated-write/workbench.html"
+}

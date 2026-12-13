@@ -134,3 +134,12 @@ def test_a_resume_goes_through_sdk_session(tmp_path: Path, fake_turns: list[dict
     parent_calls = [c for c in fake_turns if c["agent"] == "quorum_coordinator"]
     assert parent_calls and all(c["resume"] is True and c["session_id"] == "sess-a" for c in parent_calls)
     assert res["sdk_session_restored"] is True
+
+
+def test_think_off_only_for_qwen3(monkeypatch):
+    from quorum.agent import _think_off
+
+    monkeypatch.setenv("QUORUM_LOCAL_MODEL", "mlx-community/Qwen3-8B-4bit")
+    assert _think_off() == " /no_think"
+    monkeypatch.setenv("QUORUM_LOCAL_MODEL", "mlx-community/gemma-4-e4b-it-8bit")
+    assert _think_off() == ""

@@ -8,17 +8,47 @@
 
 ## Call 7: split -> retry -> deny -> UNVERIFIED
 
-From the recorded Portal run `quorum-cce24d766e` on 2026-12-13 ([evidence/run.jsonl](evidence/run.jsonl), [evidence/portal_calls.jsonl](evidence/portal_calls.jsonl), [evidence/sdk_events.json](evidence/sdk_events.json)). On Call 7 (`cluster-docs_and_dx`) a split was injected on purpose (`--inject-split-call 7`) to prove the gate; the models are real (Cortensor Portal `gemma4` plus local open models). Call 10 (`issue-1074`) split on its own, with no injection, and took the same path.
+From the recorded local run `quorum-1429f841b2` on 2026-12-13 ([evidence/run.jsonl](evidence/run.jsonl), [evidence/sdk_events.json](evidence/sdk_events.json), [evidence/digest.md](evidence/digest.md)): 3 local miners on 3 different model families, 10 claims, `6` VERIFIED, `4` UNVERIFIED, `0` FALLBACK, `0` TIMEOUT. On Call 7 (`issue-1141`) the miners split on their own: no split was injected in this run. Replay it offline with `quorum replay evidence/run.jsonl --call 7`.
 
 | Step | What happened | Evidence |
 |---|---|---|
-| 1. Ask 3 models | `FALLBACK-m1` (`mlx-qwen2.5-vl-7b-instruct-8bit`) labels the cluster `docs_and_dx`; `portal-m2-injected` (Portal `gemma4`, request `gw-47e4374f…`) and `FALLBACK-m3-injected` (`Qwen3-8B-4bit`) give dissenting labels | `run.jsonl` call 7 `miners` |
-| 2. Split | agreement `0.20 < 0.67` threshold, dissenting `ci_and_release`, `tools_and_security` | `disagreement_reason` |
-| 3. Retry once | asked all 3 again; still split | `retried: true`, `retry_miners` |
-| 4. Deny | OpenMinion PolicyCtl says `REQUIRE_CONFIRM`; operator answer `deny`; `write_issue_digest` (`WRITE_SAFE`) blocked, nothing written | `approval_decision: deny`, `approval_id`, event `tool.approval_denied_blocked` |
-| 5. UNVERIFIED | claim published as `UNVERIFIED` with all 3 model outputs attached; nothing written by the gated tool | `status: UNVERIFIED`, [evidence/digest.md](evidence/digest.md) |
+| 1. Ask 3 miners | `mlx-qwen2.5-vl-7b-instruct-8bit` and `mlx-community/Qwen3-8B-4bit` label the claim `tools_and_security`; `mlx-community/gemma-4-e4b-it-8bit` labels it `providers_and_llm` | `run.jsonl` call 7 `miners` |
+| 2. Split | agreement `0.58 < 0.67` threshold, dissenting miner `local-fallback-m2` (`providers_and_llm`) | `disagreement_reason` |
+| 3. Retry once | asked all 3 miners again; still below threshold | `retried: true`, `retry_miners` |
+| 4. Deny | OpenMinion PolicyCtl says `REQUIRE_CONFIRM`; operator answer `deny`; `write_issue_digest` (`WRITE_SAFE`) blocked, no digest write | `approval_decision: deny`, `approval_id: apr-issue-1141-ee01f7` |
+| 5. UNVERIFIED | claim published as `UNVERIFIED` with all 3 miner outputs attached; no digest write happened | `status: UNVERIFIED`, [evidence/digest.md](evidence/digest.md) |
 
-Only a claim whose status is `VERIFIED` may open the gated write; `TIMEOUT`, `FALLBACK`, errors and unknown statuses count as unverified. The claim summary itself runs through an OpenMinion `Agent(output_type=IssueClusterSummary, approval_callback=...)`: the SDK validates the structured output, and malformed output is rejected.
+Only a claim whose status is `VERIFIED` may open the gated digest write; `TIMEOUT`, `FALLBACK`, errors and unknown statuses count as unverified. The claim summary itself runs through an OpenMinion `Agent(output_type=IssueClusterSummary, approval_callback=...)`: the SDK validates the structured output, and malformed output is rejected. The miner Decision now also carries two **voted** fields: `priority` (a priority mismatch lowers agreement, x0.4) and `next_action` (weight 0.15), so a maintainer sees `P2 3/3` or `P3 2/3` next to every claim.
+
+### Per-call table for the local run (`quorum-1429f841b2`)
+
+| Call | Claim | Status | Score | Priority (votes) | Retried | Approval |
+|---:|---|---|---:|---|---|---|
+| 1 | `cluster-providers_and_llm` | VERIFIED | 0.96 | P2 (3/3) | no | `not_needed` |
+| 2 | `cluster-cli_and_doctor` | VERIFIED | 0.95 | P2 (3/3) | no | `not_needed` |
+| 3 | `cluster-config_and_storage` | VERIFIED | 0.97 | P2 (3/3) | no | `not_needed` |
+| 4 | `cluster-tools_and_security` | VERIFIED | 0.96 | P2 (3/3) | no | `not_needed` |
+| 5 | `cluster-memory_and_runtime` | UNVERIFIED | 0.62 | P2 (2/3) | yes | `deny` |
+| 6 | `cluster-docs_and_dx` | UNVERIFIED | 0.66 | P3 (2/3) | yes | `deny` |
+| 7 | `issue-1141` | UNVERIFIED | 0.58 | P2 (3/3) | yes | `deny` |
+| 8 | `issue-1133` | VERIFIED | 0.97 | P2 (3/3) | no | `not_needed` |
+| 9 | `issue-1121` | VERIFIED | 0.67 | P3 (2/3) | yes | `not_needed` |
+| 10 | `issue-1103` | UNVERIFIED | 0.59 | P1 (2/3) | yes | `deny` |
+
+Scores are rounded from `evidence/run.jsonl`; the threshold is `0.67`. Call 9 passed on the retry.
+
+### The gate, refused and allowed (live local runs)
+
+- **Refused:** [evidence/live-local-gated/](evidence/live-local-gated/) (6 claims, `4` VERIFIED, `2` UNVERIFIED): `gated_write_permitted: false` and no `gated_verified_digest.md`. That is the correct refusal, because not all claims are VERIFIED.
+- **Allowed:** [evidence/live-local-gated-write/](evidence/live-local-gated-write/) (4 claims, `4/4` VERIFIED, `--stop-after 4 --skip-sdk-turn`): event `tool.approval_allowed_and_written`, grant `bcf075cb-44fd-4a06-b270-b70f771d2ea0`, file [evidence/live-local-gated-write/gated_verified_digest.md](evidence/live-local-gated-write/gated_verified_digest.md), `gated_write_permitted: true`.
+
+### Resume, live
+
+[evidence/live-local-resume/](evidence/live-local-resume/) (session `quorum-b912d10d9d`): the digest was paused after 5 claims (`--stop-after 5`), then `quorum resume quorum-b912d10d9d --sdk-turn` finished it: `10` claims, `0` duplicate `claim_id`s, `6` VERIFIED, `4` UNVERIFIED, `sdk_events.json` summary `session_resumed: true`, 2 parent turns.
+
+### Handoff: 0 dispatched, and why
+
+`0` `handoff.dispatched` in every local run (native `tool_call_strategy`, set with `QUORUM_TOOL_CALL_STRATEGY`). The local `Qwen3-8B-4bit` agent model ends its turn without calling the `delegate_cluster_summary` tool, so Quorum falls back to running the child agent directly (`handoff.fallback_direct`, 6 in the main run). The fallback still executes the typed subagent: the resume run logged one `subagent.executed` with parent run `f2dc27d9f1bf4d10bed05e1d45103a3d` and child run `6c2a70364ec6401b918f96e5a183d293` (and 5 `subagent.bounded_error`); the main run logged 6 `subagent.executed`, all through the fallback. We report this as a fallback, not as a delegated handoff.
 
 **Demo workload: weekly triage of `openminion/openminion` issues** (OpenMinion 0.1 + Cortensor).
 
@@ -28,18 +58,18 @@ Only a claim whose status is `VERIFIED` may open the gated write; `TIMEOUT`, `FA
 
 ---
 
-## Hosted Route Status & Recorded Run (Session `quorum-cce24d766e`)
+## Earlier hosted Portal run (Session `quorum-cce24d766e`, archived in `evidence/portal-cce24d766e/`)
 
-Per official Cortensor Hackathon #5 rules: ***"Portal is optional for qualification while access and capacity are limited ... Participants without access will not be penalized."*** Quorum implements the full Cortensor `/delegate` + `/validate` multi-miner consensus contract (`tests/test_quorum.py`), can send each miner slot to the Cortensor Portal (see [Run on Cortensor Portal](#run-on-cortensor-portal)), and ships tested outage resilience as a first-class feature:
+The headline run above is local. This section keeps the **earlier hosted Portal run** (2026-12-13, session `quorum-cce24d766e`, files in [evidence/portal-cce24d766e/](evidence/portal-cce24d766e/)) unchanged, with its own numbers. Per official Cortensor Hackathon #5 rules: ***"Portal is optional for qualification while access and capacity are limited ... Participants without access will not be penalized."*** Quorum implements the full Cortensor `/delegate` + `/validate` multi-miner consensus contract (`tests/test_quorum.py`), can send each miner slot to the Cortensor Portal (see [Run on Cortensor Portal](#run-on-cortensor-portal)), and ships tested outage resilience as a first-class feature:
 
-- **Router outage ([evidence/probe-history.jsonl](evidence/probe-history.jsonl)):** across nine scheduled probes on 2026-12-12 (10:55Z-11:34Z) the public router endpoints (`router1-t0` `/api/v1/*` and `/mcp`, `router1-t1a` ping) returned `HTTP 502` in 9/9 rows (`router1-t0` `/api/v3/delegate`: 404), so the recorded run used the Portal API plus local fallback.
-- **Portal votes:** in the 2026-12-13 run, `7` final votes came from Cortensor Portal `gemma4` (each with its `gw-…` request id from `x-request-id`). Portal `oss-20b` timed out after 180 s, so its slots ran on local open models; two `gemma4` calls also timed out (Calls 1 and 4). Every fallback vote is stamped `FALLBACK` ([evidence/portal_calls.jsonl](evidence/portal_calls.jsonl)).
+- **Router outage ([evidence/probe-history.jsonl](evidence/probe-history.jsonl)):** across nine scheduled probes on 2026-12-12 (10:55Z-11:34Z) the public router endpoints (`router1-t0` `/api/v1/*` and `/mcp`, `router1-t1a` ping) returned `HTTP 502` in 9/9 rows (`router1-t0` `/api/v3/delegate`: 404), so the earlier hosted Portal run used the Portal API plus local fallback.
+- **Portal votes:** in the earlier hosted Portal run, `7` final votes came from Cortensor Portal `gemma4` (each with its `gw-…` request id from `x-request-id`). Portal `oss-20b` timed out after 180 s, so its slots ran on local open models; two `gemma4` calls also timed out (Calls 1 and 4). Every fallback vote is stamped `FALLBACK` ([evidence/portal_calls.jsonl](evidence/portal_calls.jsonl)).
 - **Local fallback models (three distinct architectures, not repeated samples):** `mlx-qwen2.5-vl-7b-instruct-8bit`, `mlx-community/gemma-4-e4b-it-8bit`, `mlx-community/Qwen3-8B-4bit`.
-- **Result:** `10` claims, `0` VERIFIED, `8` FALLBACK (all three votes agreed, but a fallback vote means never `VERIFIED`), `2` UNVERIFIED (Call 7 injected split, Call 10 natural split; both retried once, denied at the approval gate, nothing written). Mean agreement `0.840`.
+- **Result:** `10` claims, `0` VERIFIED, `8` FALLBACK (all three votes agreed, but a fallback vote means never `VERIFIED`), `2` UNVERIFIED (Call 7 injected split, Call 10 natural split; both retried once, denied at the approval gate, nothing written). Mean agreement `0.840`. Run files: [evidence/portal-cce24d766e/run.jsonl](evidence/portal-cce24d766e/run.jsonl) and [evidence/portal_calls.jsonl](evidence/portal_calls.jsonl) (the Portal slot log, which stays at the `evidence/` top level).
 
 ---
 
-## Per-Call Miner Disagreement Table (`quorum-cce24d766e`)
+## Per-Call Miner Disagreement Table (earlier hosted Portal run, `quorum-cce24d766e`)
 
 | Call | Claim | Cluster | Score | Retried | Status | Approval | Votes | Portal request IDs (excerpt) |
 |---:|---|---|---:|---|---|---|---|---|
@@ -54,7 +84,7 @@ Per official Cortensor Hackathon #5 rules: ***"Portal is optional for qualificat
 | 9 | `issue-1081` | `providers_and_llm` | 1.00 | no | **FALLBACK** | `not_needed` | 1 Portal + 2 local | `gw-083d5059-d6…` |
 | 10 | `issue-1074` | `providers_and_llm` | 0.20 | **yes** | **UNVERIFIED** | `deny` | 1 Portal + 2 local | `gw-41d6743c-d5…` |
 
-Full artifacts: [evidence/digest.md](evidence/digest.md) (with **Maintainer Triage Matrix**) · [evidence/disagreement_table.md](evidence/disagreement_table.md) · [evidence/sdk_events.json](evidence/sdk_events.json) · [evidence/workbench.html](evidence/workbench.html) / [docs/index.html](docs/index.html)
+Full artifacts of the earlier hosted Portal run: [evidence/portal-cce24d766e/digest.md](evidence/portal-cce24d766e/digest.md) · [evidence/portal-cce24d766e/disagreement_table.md](evidence/portal-cce24d766e/disagreement_table.md) · [evidence/portal-cce24d766e/sdk_events.json](evidence/portal-cce24d766e/sdk_events.json) · [evidence/portal-cce24d766e/workbench.html](evidence/portal-cce24d766e/workbench.html). Headline local run: [evidence/digest.md](evidence/digest.md) (with **Maintainer Triage Matrix**) · [evidence/disagreement_table.md](evidence/disagreement_table.md) · [evidence/sdk_events.json](evidence/sdk_events.json) · [evidence/workbench.html](evidence/workbench.html) / [docs/index.html](docs/index.html)
 
 ---
 
@@ -76,11 +106,21 @@ Locked palette (`#FAF8F3` / `#13110E`, `#26416B`, `#D98E04`), `Space Grotesk` / 
 
 Quorum executes 7+ OpenMinion `0.1.26` building blocks directly in its runtime pipeline ([evidence/sdk_events.json](evidence/sdk_events.json)):
 
-| OpenMinion 0.1 Building Block | How It Drives the Digest Workflow | Exact Call-Site `file:line` & Evidence | Live event ([evidence/sdk_events.json](evidence/sdk_events.json), session `quorum-cce24d766e`) |
+| OpenMinion 0.1 Building Block | How It Drives the Digest Workflow | Exact Call-Site `file:line` & Evidence | Live event ([evidence/sdk_events.json](evidence/sdk_events.json), session `quorum-1429f841b2`) |
 |---|---|---|---|
+| `APIRuntime` & `runtime_posture` | Boots SQLite, `PolicyCtl`, and 106-tool inventory (`runtime_mode: "brain"`) | [`src/quorum/agent.py#L558-L569`](src/quorum/agent.py#L558-L569) · [evidence/sdk_events.json](evidence/sdk_events.json) | `apiruntime.booted` at 2026-12-13T09:25:54Z (no run id on this event) |
+| `subagent` & `Handoff` execution | Executes `worker_subagent.run()` inside isolated `SubagentRunContext` to produce typed `IssueClusterSummary` embedded in `digest.md` | [`src/quorum/agent.py#L581-L664`](src/quorum/agent.py#L581-L664) · [evidence/digest.md](evidence/digest.md) | `0` `handoff.dispatched`: the local Qwen3-8B parent never calls `delegate_cluster_summary`, so every handoff logs `handoff.fallback_direct` (6 in the main run) and the child runs directly. One `subagent.executed` in [evidence/live-local-resume/sdk_events.json](evidence/live-local-resume/sdk_events.json): parent run `f2dc27d9…`, child run `6c2a7036…` (the main run logs 6 `subagent.executed`, all through the fallback) |
+| `ToolRegistry.execute_calls` (`READ_ONLY`) | Drives `fetch_openminion_issues` + all 10 `quorum_consensus_call` calls (`tools_executed_count: 11`) through OpenMinion's `ToolRegistry` | [`src/quorum/tools.py#L28-L62`](src/quorum/tools.py#L28-L62), [`src/quorum/agent.py#L616-L702`](src/quorum/agent.py#L616-L702) | `tool.executed` (11 events) |
+| `PolicyCtl` approval gate, refused (`WRITE_SAFE + dangerous`) | Checks `write_issue_digest`; the gated write is permitted only when every claim is VERIFIED. Here 4 VERIFIED and 2 UNVERIFIED, so it refuses | [`src/quorum/tools.py#L64-L72`](src/quorum/tools.py#L64-L72), [`src/quorum/agent.py#L735-L797`](src/quorum/agent.py#L735-L797) | [evidence/live-local-gated/](evidence/live-local-gated/): `gated_write_permitted: false`, no `gated_verified_digest.md`; per-claim deny record `decision: rejected`, `file_written: false` |
+| `PolicyCtl` approval gate, allowed | Same check with 4/4 VERIFIED claims: `REQUIRE_CONFIRM` becomes `ALLOW` and the file is written | same call sites | [evidence/live-local-gated-write/](evidence/live-local-gated-write/): event `tool.approval_allowed_and_written`, grant `bcf075cb…`, [gated_verified_digest.md](evidence/live-local-gated-write/gated_verified_digest.md), `gated_write_permitted: true` |
+| Durable Sessions & `quorum resume` | Restores `APIRuntime`, `plan.json`, `run.jsonl`, and `MemoryBundle`, then finishes claims `k+1..N` via `ToolRegistry.execute_calls` without duplication | [`src/quorum/agent.py#L854-L894`](src/quorum/agent.py#L854-L894) | **Live:** [evidence/live-local-resume/](evidence/live-local-resume/), session `quorum-b912d10d9d`, paused after 5 claims then `quorum resume --sdk-turn`: `session_resumed: true`, 10 claims, `0` duplicate `claim_id`s |
+| `MemoryBundle` (`load_bundle`, `export_bundle`, `save_bundle`, `import_bundle`) | Persists weekly digest counts across sessions and recalls prior run metadata | [`src/quorum/agent.py#L490-L499`](src/quorum/agent.py#L490-L499), [`src/quorum/agent.py#L805-L821`](src/quorum/agent.py#L805-L821) | test only; bundle written to [evidence/memory_bundle.json](evidence/memory_bundle.json) |
+| Diagnostics & Error Contracts (`ProviderError`, `TurnTimeoutError`, `doctor --check-turn --json`) | Bounds router outages (`FALLBACK`) and turn timeouts (`TIMEOUT`), backed by committed `openminion doctor` output (`27` checks) | [`src/quorum/cortensor_adapter.py#L383-L455`](src/quorum/cortensor_adapter.py#L383-L455) · [evidence/doctor_check_turn.json](evidence/doctor_check_turn.json) | test only (doctor output: [evidence/doctor_check_turn.json](evidence/doctor_check_turn.json)) |
+
+---|---|---|---|
 | `APIRuntime` & `runtime_posture` | Boots SQLite, `PolicyCtl`, and 106-tool inventory (`runtime_mode: "brain"`) | [`src/quorum/agent.py#L558-L569`](src/quorum/agent.py#L558-L569) · [evidence/sdk_events.json](evidence/sdk_events.json) | `apiruntime.booted` at 2026-12-13T03:58:52Z (no run id on this event) |
 | `subagent` & `Handoff` execution | Executes `worker_subagent.run()` inside isolated `SubagentRunContext` to produce typed `IssueClusterSummary` embedded in `digest.md` | [`src/quorum/agent.py#L581-L664`](src/quorum/agent.py#L581-L664) · [evidence/digest.md](evidence/digest.md) | `subagent.executed`, child run `a41ed11d…`, parent run `d7d6220b…`; note: all 7 handoffs logged `handoff.fallback_direct` |
-| `ToolRegistry.execute_calls` (`READ_ONLY`) | Drives `fetch_openminion_issues` + all 10 `quorum_consensus_call` calls (`tools_executed_count: 11`) through OpenMinion's `ToolRegistry` | [`src/quorum/tools.py#L28-L62`](src/quorum/tools.py#L28-L62), [`src/quorum/agent.py#L616-L702`](src/quorum/agent.py#L616-L702) | `tool.executed` (11 events), e.g. call_id `call-fetch-quorum-cce24d766e` |
+| `ToolRegistry.execute_calls` (`READ_ONLY`) | Drives `fetch_openminion_issues` + all 10 `quorum_consensus_call` calls (`tools_executed_count: 11`) through OpenMinion's `ToolRegistry` | [`src/quorum/tools.py#L28-L62`](src/quorum/tools.py#L28-L62), [`src/quorum/agent.py#L616-L702`](src/quorum/agent.py#L616-L702) | `tool.executed` (11 events), e.g. call_id `call-fetch-quorum-1429f841b2` |
 | `PolicyCtl` approval gate (`WRITE_SAFE + dangerous`) | Checks `write_issue_digest`, blocks disk write on `deny` (`Denied by policy`, `file_written: false`), grants & permits on `allow_once` | [`src/quorum/tools.py#L64-L72`](src/quorum/tools.py#L64-L72), [`src/quorum/agent.py#L735-L797`](src/quorum/agent.py#L735-L797) | `digest.write_allowed`, decision `allow_once`, grant `d0a4a959…`; deny record `decision: rejected`, `file_written: false` (in `approval_records`) |
 | Durable Sessions & `quorum resume` | Restores `APIRuntime`, `plan.json`, `run.jsonl`, and `MemoryBundle`, then finishes claims `k+1..N` via `ToolRegistry.execute_calls` without duplication | [`src/quorum/agent.py#L854-L894`](src/quorum/agent.py#L854-L894) | test only (`session.turn` logged resume `False`; summary `session_resumed: False`) |
 | `MemoryBundle` (`load_bundle`, `export_bundle`, `save_bundle`, `import_bundle`) | Persists weekly digest counts across sessions and recalls prior run metadata | [`src/quorum/agent.py#L490-L499`](src/quorum/agent.py#L490-L499), [`src/quorum/agent.py#L805-L821`](src/quorum/agent.py#L805-L821) | test only |
@@ -112,12 +152,14 @@ The film (recorded before the re-audit) says five bugs; the filed set is the six
 ```bash
 ./scripts/verify.sh
 ```
-That single command creates `.venv` (`Python >= 3.11`, pinned `openminion==0.1.26`), installs editable dev dependencies, runs **`pytest -q` (`92 passed`, 2026-12-13T09:00Z)**, and replays recorded Call #7 offline (`quorum replay evidence/run.jsonl --call 7`). Open [docs/index.html](docs/index.html) (or [evidence/workbench.html](evidence/workbench.html)) to inspect the interactive workbench.
+That single command creates `.venv` (`Python >= 3.11`, pinned `openminion==0.1.26`), installs editable dev dependencies, runs **`pytest -q` (`98 passed`, 2026-12-13)**, and replays recorded Call #7 offline (`quorum replay evidence/run.jsonl --call 7`). Open [docs/index.html](docs/index.html) (or [evidence/workbench.html](evidence/workbench.html)) to inspect the interactive workbench.
 
-The film says 'twenty-two tests': that is the 22-check Cortensor router stub contract ([evidence/cortensor_stub_run.txt](evidence/cortensor_stub_run.txt)); the full suite is now 92 tests.
+Clean-clone timing: `./scripts/verify.sh` took 34.19 s wall time on a fresh clone with Python 3.11.17, exit 0 ([evidence/clean-clone-timing.txt](evidence/clean-clone-timing.txt)); that is the offline router/local path. `--backend portal` was not timed on a clean clone.
+
+The film says 'twenty-two tests': that is the 22-check Cortensor router stub contract ([evidence/cortensor_stub_run.txt](evidence/cortensor_stub_run.txt)); the full suite is now 98 tests.
 
 ### Run Live With 3 Distinct Local Open Models (Ollama or MLX) or Cortensor Portal Key
-M1 (MLX, port `8082`) is Hugging Face `mlx-community/Qwen2.5-VL-7B-Instruct-8bit`, the id `.openminion/agents.json` uses. Download it once with `huggingface-cli download mlx-community/Qwen2.5-VL-7B-Instruct-8bit`, then either use that id or point `QUORUM_M1_MODEL` at a local copy (the launcher default `mlx-qwen2.5-vl-7b-instruct-8bit` is our local folder name). M2/M3 are `mlx-community/gemma-4-e4b-it-8bit` and `mlx-community/Qwen3-8B-4bit`; the Ollama path pulls `qwen2.5:7b`, `gemma3:4b`, `qwen3:8b`.
+M1 (MLX, port `8082`) is Hugging Face `mlx-community/Qwen2.5-VL-7B-Instruct-8bit`, the id `.openminion/agents.json` uses. Download it once with `huggingface-cli download mlx-community/Qwen2.5-VL-7B-Instruct-8bit`, then either use that id or point `QUORUM_M1_MODEL` at a local copy (the launcher default is that same Hugging Face id). M2/M3 are `mlx-community/gemma-4-e4b-it-8bit` and `mlx-community/Qwen3-8B-4bit`; the Ollama path pulls `qwen2.5:7b`, `gemma3:4b`, `qwen3:8b`.
 ```bash
 # Cross-platform multi-model launcher (writes .env & exports QUORUM_LOCAL_MINERS cleanly)
 eval "$(./scripts/start_local_miners.sh ollama)"   # or: eval "$(./scripts/start_local_miners.sh mlx)"
@@ -136,7 +178,7 @@ quorum digest --repo openminion/openminion --miners 3 --min-claims 10 --inject-s
 
 
 ### Prove the Cortensor Route Offline (Local Stub of the Router Contract)
-The public Cortensor routers answered HTTP 502/404 during the hackathon window ([evidence/probe-history.jsonl](evidence/probe-history.jsonl)), so this checks offline that the adapter keeps to the request shapes it was written against (taken from the adapter and Quorum's NOTICE, not from a published Cortensor spec):
+The public Cortensor routers answered HTTP 502/404 during the hackathon window ([evidence/probe-history.jsonl](evidence/probe-history.jsonl)), so this checks offline that the adapter keeps to the request shapes it was written against (taken from the adapter and Quorum's NOTICE, not from a published field-level Cortensor spec; the public docs name the endpoints and the v3 `consensus` block only, and each field in [scripts/cortensor_router_stub.py](scripts/cortensor_router_stub.py) is marked documented or "not in public docs"):
 ```bash
 python scripts/prove_cortensor_route.py
 ```
@@ -148,7 +190,7 @@ It starts [scripts/cortensor_router_stub.py](scripts/cortensor_router_stub.py) o
 
 ## Run on Cortensor Portal
 
-Quorum can send each miner slot to the [Cortensor Portal](https://api.cortensor.app) OpenAI-compatible API instead of the router. Each claim gets one chat call per slot, on 3 different Portal models (`oss-20b`, `qwen`, `gemma4`). Each vote records the Portal `gw-…` request id from the `x-request-id` header. A slot that times out (`CORTENSOR_PORTAL_TIMEOUT_S`, default 90 s; the recorded run used 180 s) or hits a 429 quota falls back to the local mlx miner for that slot. It is labelled `FALLBACK` in the digest and the workbench, and is never shown as Portal output.
+Quorum can send each miner slot to the [Cortensor Portal](https://api.cortensor.app) OpenAI-compatible API instead of the router. Each claim gets one chat call per slot, on 3 different Portal models (`oss-20b`, `qwen`, `gemma4`). Each vote records the Portal `gw-…` request id from the `x-request-id` header. A slot that times out (`CORTENSOR_PORTAL_TIMEOUT_S`, default 90 s; the earlier hosted Portal run used 180 s) or hits a 429 quota falls back to the local mlx miner for that slot. It is labelled `FALLBACK` in the digest and the workbench, and is never shown as Portal output.
 
 1. Get your own free key at https://dashboard.cortensor.app. The free plan gives a token quota per 2 h, and one digest run uses well under it.
 2. Export the key in your shell. Never commit it; Quorum redacts it from every log.
@@ -162,7 +204,7 @@ quorum digest --repo openminion/openminion --miners 3 --min-claims 10 --inject-s
 python scripts/portal_run_summary.py --dir evidence --command "<the command>" --start <UTC> --end <UTC>
 ```
 
-`--backend portal` (or `QUORUM_BACKEND=portal`) also writes `evidence/portal_calls.jsonl`, one line per slot attempt with model, latency, request id, outcome and token usage. The recorded run (2026-12-13, 10 claims) is in [evidence/portal_calls.jsonl](evidence/portal_calls.jsonl) and [evidence/run.jsonl](evidence/run.jsonl). It used `CORTENSOR_PORTAL_MODELS=oss-20b,gemma4,oss-20b CORTENSOR_PORTAL_TIMEOUT_S=180`, because that night `qwen` timed out even at 300 s and `oss-120b` returned `router_error`. The Portal was overloaded: `gemma4` answered 10 of its 12 slot attempts, retries included (19-85 s, 6130 tokens), `oss-20b` timed out twice and its breaker then skipped it, so the other slots used the local fallback. Result: 8 calls `FALLBACK`, 2 `UNVERIFIED` (call 7 injected split, retried, denied; call 10 a real label split between Portal gemma4 and the local miner, denied), 0 `VERIFIED`. Fallback votes never count as verified; the threshold stays 0.67. The router route above stays the default (`--backend router`). `scripts/verify.sh` needs no key, because the tests use a fake Portal.
+`--backend portal` (or `QUORUM_BACKEND=portal`) also writes `evidence/portal_calls.jsonl`, one line per slot attempt with model, latency, request id, outcome and token usage. The earlier hosted Portal run (2026-12-13, 10 claims, session `quorum-cce24d766e`) is in [evidence/portal_calls.jsonl](evidence/portal_calls.jsonl) and [evidence/portal-cce24d766e/run.jsonl](evidence/portal-cce24d766e/run.jsonl) (all its files: [evidence/portal-cce24d766e/](evidence/portal-cce24d766e/)). It used `CORTENSOR_PORTAL_MODELS=oss-20b,gemma4,oss-20b CORTENSOR_PORTAL_TIMEOUT_S=180`, because that night `qwen` timed out even at 300 s and `oss-120b` returned `router_error`. The Portal was overloaded: `gemma4` answered 10 of its 12 slot attempts, retries included (19-85 s, 6130 tokens), `oss-20b` timed out twice and its breaker then skipped it, so the other slots used the local fallback. Result: 8 calls `FALLBACK`, 2 `UNVERIFIED` (call 7 injected split, retried, denied; call 10 a real label split between Portal gemma4 and the local miner, denied), 0 `VERIFIED`. Fallback votes never count as verified; the threshold stays 0.67. The router route above stays the default (`--backend router`). `scripts/verify.sh` needs no key, because the tests use a fake Portal.
 
 ---
 

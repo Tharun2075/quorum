@@ -85,7 +85,10 @@ def _build_portable_runtime_config(
     openai_cfg["model"] = effective_model
     openai_cfg["api_key_env"] = "QUORUM_LOCAL_API_KEY"
     openai_cfg["timeout_seconds"] = max(45, int(adapter_config.timeout_s))
-    openai_cfg["tool_call_strategy"] = "fallback"
+    # fallback = parse tool calls from text; set QUORUM_TOOL_CALL_STRATEGY=native|hybrid for a
+    # local model whose server returns OpenAI tool_calls (e.g. Qwen3 on mlx_lm.server).
+    tool_strategy = os.environ.get("QUORUM_TOOL_CALL_STRATEGY", "").strip().lower() or "fallback"
+    openai_cfg["tool_call_strategy"] = tool_strategy
 
     agents = raw.setdefault("agents", {})
     quorum_agent = agents.setdefault("quorum", {})
@@ -94,7 +97,7 @@ def _build_portable_runtime_config(
     quorum_agent["default_channel"] = "console"
     quorum_agent["provider_config_overrides"] = {
         "base_url": adapter_config.local_base_url,
-        "tool_call_strategy": "fallback",
+        "tool_call_strategy": tool_strategy,
     }
     cluster_agent = agents.setdefault("cluster_worker", {})
     cluster_agent["provider"] = "openai"
@@ -254,8 +257,10 @@ def _build_maintainer_triage_rows(
 ) -> list[dict[str, str]]:
     """Build per-cluster triage rows from the cluster_worker summary of each cluster and the consensus verdicts.
 
-    The action column never falls back to a fixed template: it is the subagent's
-    recommended_action, else the miners' agreed text, else an honest "pending" note.
+    Priority is the miners' voted priority (P1/P2/P3 with the vote count); only a cluster with no
+    voted priority gets the keyword guess, labelled as such. The action column never falls back to a
+    fixed template: it is the voted next_action, else the subagent's recommended_action, else the
+    miners' agreed text, else an honest "pending" note.
     """
     subsystem_paths = {
         "providers_and_llm": "openminion/modules/llm/providers/",
@@ -275,13 +280,25 @@ def _build_maintainer_triage_rows(
     high_kw = ("crash", "error", "fail", "broken", "bom", "dropped", "ignored", "413", "security", "overwrites", "bypass")
     for cname, items in source_clusters.items():
         combined_text = " ".join(f"{i.title} {i.body[:120]}" for i in items).lower()
-        prio = "P1-High" if any(k in combined_text for k in high_kw) else "P2-Medium"
         subsys = subsystem_paths.get(cname, f"openminion/{cname}")
         top_links = ", ".join(f"[#{i.number}]({i.url})" for i in items[:4])
         crecs = rec_by_cluster.get(cname, [])
+        # Priority and next action come from the miners' vote; the cluster claim (first record) wins,
+        # then any verified claim of the cluster. The keyword guess is only a labelled fallback.
+        voted = sorted(
+            (r for r in crecs if r.priority),
+            key=lambda r: (r is not crecs[0], r.status not in ("VERIFIED", "FALLBACK")),
+        )
+        if voted:
+            prio = f"{voted[0].priority} (voted {voted[0].priority_votes or '?'})"
+        else:
+            prio = ("P1" if any(k in combined_text for k in high_kw) else "P2") + " (keyword guess, not voted)"
+        voted_action = next((r.next_action for r in voted if r.next_action), "")
 
         summary = (cluster_summaries or {}).get(cname) or {}
-        if summary.get("recommended_action"):
+        if voted_action:
+            action = f"(miner vote) {voted_action}"
+        elif summary.get("recommended_action"):
             action = str(summary["recommended_action"])
         elif crecs and crecs[0].agreed_text:
             action = f"(miner consensus) {crecs[0].agreed_text}"
@@ -561,6 +578,11 @@ def _gated_write(
 GATED_DIGEST_FILENAME = "gated_verified_digest.md"
 
 
+def _think_off() -> str:
+    """Qwen3 spends its whole token budget on hidden reasoning unless told /no_think, leaving empty content."""
+    return " /no_think" if "qwen3" in os.environ.get("QUORUM_LOCAL_MODEL", "").lower() else ""
+
+
 def _only_verified(records: list[ConsensusResult]) -> bool:
     """Fail closed: write only when every claim is VERIFIED (TIMEOUT, FALLBACK, errors and unknown count as unverified)."""
     return bool(records) and all(r.status == "VERIFIED" for r in records)
@@ -649,7 +671,7 @@ def _run_claim_summary_step(
                 "Call write_issue_digest exactly once with the filename and content you are given. "
                 "Then return ONLY a single raw JSON object matching IssueClusterSummary with keys: "
                 "cluster_name (string), issue_numbers (list of ints), headline (string), "
-                "key_theme (string), recommended_action (string)."
+                "key_theme (string), recommended_action (string)." + _think_off()
             ),
             output_type=IssueClusterSummary,
             tools=["write_issue_digest"],
@@ -994,7 +1016,7 @@ def run_digest(
                 "You are a structured synthesis subagent. Do not call external tools. "
                 "Return ONLY a single raw JSON object (no markdown fences) matching "
                 "IssueClusterSummary with keys: cluster_name (string), issue_numbers (list of ints), "
-                "headline (string), key_theme (string), recommended_action (string)."
+                "headline (string), key_theme (string), recommended_action (string)." + _think_off()
             ),
             output_type=IssueClusterSummary,
             timeout_seconds=int(max(60, adapter_config.timeout_s)),
@@ -1012,6 +1034,7 @@ def run_digest(
             instructions=(
                 "You coordinate weekly OpenMinion issue digests. For every cluster you are given, "
                 "call delegate_cluster_summary exactly once with the cluster text, then reply with one line."
+                + _think_off()
             ),
             handoffs=[cluster_handoff],
             forced_tools=[cluster_handoff.resolved_name()],

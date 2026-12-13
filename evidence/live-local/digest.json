@@ -1,0 +1,333 @@
+{
+  "repo": "openminion/openminion",
+  "session_id": "quorum-1429f841b2",
+  "generated_at": "2026-12-13T09:29:59.116799+00:00",
+  "notice": "AI-generated issue digest; not professional, security, or legal advice. Verify critical claims against upstream source records.",
+  "used_fallback": false,
+  "fallback_reason": null,
+  "total_claims": 10,
+  "verified_count": 6,
+  "unverified_count": 4,
+  "fallback_count": 0,
+  "timeout_count": 0,
+  "split_rate": 0.5,
+  "claims": [
+    {
+      "claim_id": "cluster-providers_and_llm",
+      "call_index": 1,
+      "cluster_name": "providers_and_llm",
+      "issue_numbers": [
+        1141,
+        1133
+      ],
+      "statement": "The providers_and_llm subsystem has issues with Gemma 4 text tool calls being returned as replies in subagent runs (issue #1141) and the Cortensor provider's default session_id=1 causing the doctor session probe to pass on an unconfigured config (issue #1133).",
+      "status": "VERIFIED",
+      "agreement_score": 0.9596,
+      "miner_vote_summary": "3 miners, score=0.96, retried=False",
+      "request_ids": [
+        "chatcmpl-b38b1e81-42e3-4bff-a734-971bcdc3c092",
+        "chatcmpl-060462a9-72fc-4227-8b57-edc33bcb443e",
+        "chatcmpl-5e4c5cec-8fdc-4d91-b2a1-e8e79fffea05"
+      ],
+      "approval_decision": "not_needed",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": []
+    },
+    {
+      "claim_id": "cluster-cli_and_doctor",
+      "call_index": 2,
+      "cluster_name": "cli_and_doctor",
+      "issue_numbers": [
+        1121,
+        1103,
+        1098,
+        1097,
+        1089
+      ],
+      "statement": "The CLI and Doctor subsystem has issues related to agent listing failures, storage verification logic, and missing offline model views (1103, 1097, 1098, 1089).",
+      "status": "VERIFIED",
+      "agreement_score": 0.9509,
+      "miner_vote_summary": "3 miners, score=0.95, retried=False",
+      "request_ids": [
+        "chatcmpl-715b4fb7-c218-40f5-ab2d-8a4043fff0b9",
+        "chatcmpl-2335d862-4a06-49bc-863e-f36e2b4adb99",
+        "chatcmpl-5d10c11e-5780-41d1-b614-a6b512553e72"
+      ],
+      "approval_decision": "not_needed",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": []
+    },
+    {
+      "claim_id": "cluster-config_and_storage",
+      "call_index": 3,
+      "cluster_name": "config_and_storage",
+      "issue_numbers": [
+        1125
+      ],
+      "statement": "The storage subsystem continuously snapshots policy.db and authored_tools/store.sqlite even at schema head, causing .bak/ to grow without bound (1125).",
+      "status": "VERIFIED",
+      "agreement_score": 0.9716,
+      "miner_vote_summary": "3 miners, score=0.97, retried=False",
+      "request_ids": [
+        "chatcmpl-dba68a63-5332-4831-8680-3cf6bf995b71",
+        "chatcmpl-7daad727-38bf-4b43-ae21-440bded1f528",
+        "chatcmpl-205a7395-dc0b-4390-9593-5dc4cb414c9d"
+      ],
+      "approval_decision": "not_needed",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": []
+    },
+    {
+      "claim_id": "cluster-tools_and_security",
+      "call_index": 4,
+      "cluster_name": "tools_and_security",
+      "issue_numbers": [
+        1137,
+        1131,
+        1124,
+        1116,
+        1105
+      ],
+      "statement": "The tools_and_security subsystem has multiple issues related to tool execution, scoping, and validation, including issues #1105, #1116, #1124, #1131, and #1137.",
+      "status": "VERIFIED",
+      "agreement_score": 0.9579,
+      "miner_vote_summary": "3 miners, score=0.96, retried=False",
+      "request_ids": [
+        "chatcmpl-70e1555a-dca1-4061-8222-4ad47953870f",
+        "chatcmpl-4330fcec-5310-42f4-95cb-686cd9e5a85b",
+        "chatcmpl-30481355-6cfe-4bdc-bf5a-f1c1dc8bd1e6"
+      ],
+      "approval_decision": "not_needed",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": []
+    },
+    {
+      "claim_id": "cluster-memory_and_runtime",
+      "call_index": 5,
+      "cluster_name": "memory_and_runtime",
+      "issue_numbers": [
+        1145,
+        1143,
+        1138,
+        1134,
+        1132
+      ],
+      "statement": "[UNVERIFIED] The memory_and_runtime subsystem has issues with bundle import/export, APIRuntime close() support, model metadata reporting, and Discord Gateway adapter integration.",
+      "status": "UNVERIFIED",
+      "agreement_score": 0.6189,
+      "miner_vote_summary": "3 miners, score=0.62, retried=True",
+      "request_ids": [
+        "chatcmpl-7fc8bafe-4639-4216-9da2-173bf8d246aa",
+        "chatcmpl-2cd2ec3c-80af-41e6-92f7-fb069d5c9a4b",
+        "chatcmpl-126596ef-e172-4fda-8854-7bb41f49b13a"
+      ],
+      "approval_decision": "deny",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": [
+        {
+          "miner_id": "local-fallback-m1",
+          "model": "mlx-qwen2.5-vl-7b-instruct-8bit",
+          "request_id": "chatcmpl-7fc8bafe-4639-4216-9da2-173bf8d246aa",
+          "source": "local_fallback",
+          "output": "{\n  \"label\": \"memory_and_runtime\",\n  \"issues\": [1145, 1143, 1138, 1134, 1132],\n  \"summary\": \"Issues in the OpenMinion SDK's memory and runtime subsystems include incorrect metadata reporting, bundle import conflicts, missing close() support, and unexpected import_bundle() behavior.\",\n  \"priority\": \"P3\",\n  \"next_action\": \"Review and update the metadata handling in the Discord Gateway channel adapter (#1145), ensure proper conflict resolution in bundle imports (#1138), and implement close() support in APIRuntime (#1134).\"\n}"
+        },
+        {
+          "miner_id": "local-fallback-m2",
+          "model": "mlx-community/gemma-4-e4b-it-8bit",
+          "request_id": "chatcmpl-2cd2ec3c-80af-41e6-92f7-fb069d5c9a4b",
+          "source": "local_fallback",
+          "output": "{\"label\": \"memory_and_runtime\", \"issues\": [1143, 1138, 1134, 1132], \"summary\": \"The memory and runtime subsystem exhibits issues with model reporting, bundle conflict resolution, context management, and resource handling (1143, 1138, 1134, 1132).\", \"priority\": \"P2\", \"next_action\": \"Review the implementation of `memory import_bundle()` in the relevant memory module to ensure correct state storage (1132).\"}"
+        },
+        {
+          "miner_id": "local-fallback-m3",
+          "model": "mlx-community/Qwen3-8B-4bit",
+          "request_id": "chatcmpl-126596ef-e172-4fda-8854-7bb41f49b13a",
+          "source": "local_fallback",
+          "output": "{\"label\": \"memory_and_runtime\", \"issues\": [1132, 1134, 1138, 1143, 1145], \"summary\": \"The memory_and_runtime subsystem has issues with bundle import/export, APIRuntime close() support, model metadata reporting, and Discord Gateway adapter integration.\", \"priority\": \"P2\", \"next_action\": \"Review and fix the memory import_bundle() logic in the SDK's memory subsystem.\"}"
+        }
+      ]
+    },
+    {
+      "claim_id": "cluster-docs_and_dx",
+      "call_index": 6,
+      "cluster_name": "docs_and_dx",
+      "issue_numbers": [
+        1123,
+        1113,
+        1111,
+        1109,
+        1107
+      ],
+      "statement": "[UNVERIFIED] Documentation and developer experience issues exist across agent output validation, command references, configuration examples, and build process documentation (1123, 1113, 1111, 1109, 1107).",
+      "status": "UNVERIFIED",
+      "agreement_score": 0.6604,
+      "miner_vote_summary": "3 miners, score=0.66, retried=True",
+      "request_ids": [
+        "chatcmpl-6e098097-30e1-479f-9eb5-99cd0600dfda",
+        "chatcmpl-20da196f-d64f-4da5-b7fb-abe465d92217",
+        "chatcmpl-4de9205a-09c0-4ee7-8a0f-bfd742528752"
+      ],
+      "approval_decision": "deny",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": [
+        {
+          "miner_id": "local-fallback-m1",
+          "model": "mlx-qwen2.5-vl-7b-instruct-8bit",
+          "request_id": "chatcmpl-6e098097-30e1-479f-9eb5-99cd0600dfda",
+          "source": "local_fallback",
+          "output": "{\n  \"label\": \"docs_and_dx\",\n  \"issues\": [1123, 1113, 1111, 1109, 1107],\n  \"summary\": \"Documentation and development experience issues in the OpenMinion SDK, including incorrect command examples and missing documentation for subcommands and modules.\",\n  \"priority\": \"P3\",\n  \"next_action\": \"Update documentation and add missing subcommand and module documentation.\"\n}"
+        },
+        {
+          "miner_id": "local-fallback-m2",
+          "model": "mlx-community/gemma-4-e4b-it-8bit",
+          "request_id": "chatcmpl-20da196f-d64f-4da5-b7fb-abe465d92217",
+          "source": "local_fallback",
+          "output": "{\"label\": \"docs_and_dx\", \"issues\": [1123, 1113, 1111, 1109, 1107], \"summary\": \"Documentation and developer experience issues exist across agent output validation, command references, configuration examples, and build process documentation (1123, 1113, 1111, 1109, 1107).\", \"priority\": \"P3\", \"next_action\": \"Update system-operations.md to correct the syntax for the opsctl command-plan example (1111).\"}"
+        },
+        {
+          "miner_id": "local-fallback-m3",
+          "model": "mlx-community/Qwen3-8B-4bit",
+          "request_id": "chatcmpl-4de9205a-09c0-4ee7-8a0f-bfd742528752",
+          "source": "local_fallback",
+          "output": "{\"label\": \"docs_and_dx\", \"issues\": [1107, 1109, 1111, 1113, 1123], \"summary\": \"The docs_and_dx subsystem has multiple documentation issues, including incorrect command examples and missing dependencies, affecting clarity and usability.\", \"priority\": \"P2\", \"next_action\": \"Update the system-operations.md and make lint documentation to reflect correct command syntax and required dependencies.\"}"
+        }
+      ]
+    },
+    {
+      "claim_id": "issue-1141",
+      "call_index": 7,
+      "cluster_name": "providers_and_llm",
+      "issue_numbers": [
+        1141
+      ],
+      "statement": "[UNVERIFIED] Issue #1141 reports that subagent runs on Gemma 4 return raw tool-call markup instead of the answer, leading to potential data leakage.",
+      "status": "UNVERIFIED",
+      "agreement_score": 0.5788,
+      "miner_vote_summary": "3 miners, score=0.58, retried=True",
+      "request_ids": [
+        "chatcmpl-1b2066b5-5bac-45eb-8f35-17de5a8f0f2c",
+        "chatcmpl-c18ee29e-8557-4904-9680-b4bdbe4f9f53",
+        "chatcmpl-bd41055e-e471-47f9-bcd8-826e60906b6b"
+      ],
+      "approval_decision": "deny",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": [
+        {
+          "miner_id": "local-fallback-m1",
+          "model": "mlx-qwen2.5-vl-7b-instruct-8bit",
+          "request_id": "chatcmpl-1b2066b5-5bac-45eb-8f35-17de5a8f0f2c",
+          "source": "local_fallback",
+          "output": "{\n  \"label\": \"tools_and_security\",\n  \"issues\": [1141],\n  \"summary\": \"Issue #1141 reports that subagent runs on Gemma 4 return raw tool-call markup instead of the answer, leading to potential data leakage.\",\n  \"priority\": \"P2\",\n  \"next_action\": \"Update the `subagent()` function to properly handle and return the correct response text.\"\n}"
+        },
+        {
+          "miner_id": "local-fallback-m2",
+          "model": "mlx-community/gemma-4-e4b-it-8bit",
+          "request_id": "chatcmpl-c18ee29e-8557-4904-9680-b4bdbe4f9f53",
+          "source": "local_fallback",
+          "output": "{\"label\": \"providers_and_llm\", \"issues\": [1141], \"summary\": \"Issue #1141 reports that when a subagent runs on Gemma 4 via OpenRouter, the reply text is the raw tool-call markup instead of the intended answer.\", \"priority\": \"P2\", \"next_action\": \"Review the response parsing logic in the subagent execution flow to correctly extract the final answer from Gemma 4's output.\"}"
+        },
+        {
+          "miner_id": "local-fallback-m3",
+          "model": "mlx-community/Qwen3-8B-4bit",
+          "request_id": "chatcmpl-bd41055e-e471-47f9-bcd8-826e60906b6b",
+          "source": "local_fallback",
+          "output": "{\n  \"label\": \"tools_and_security\",\n  \"issues\": [1141],\n  \"summary\": \"OpenMinion issue #1141 reports that the Gemma 4 model returns raw tool-call markup as the reply in subagent runs, causing 3 out of 3 subagent runs to leak the tool-call content instead of providing the actual answer.\",\n  \"priority\": \"P2\",\n  \"next_action\": \"Modify the subagent response parsing logic in the OpenMinion codebase to correctly extract and return the answer from the tool-call markup.\"\n}"
+        }
+      ]
+    },
+    {
+      "claim_id": "issue-1133",
+      "call_index": 8,
+      "cluster_name": "providers_and_llm",
+      "issue_numbers": [
+        1133
+      ],
+      "statement": "Issue #1133 reports that the Cortensor provider uses a default session_id=1, causing the doctor session probe to pass even when the config is unconfigured.",
+      "status": "VERIFIED",
+      "agreement_score": 0.9694,
+      "miner_vote_summary": "3 miners, score=0.97, retried=False",
+      "request_ids": [
+        "chatcmpl-2b4dcd90-4e7e-43f8-8748-db459e5cf7f3",
+        "chatcmpl-d84d3aa2-dfb8-4121-b1b9-1cb55825b457",
+        "chatcmpl-d199b455-8f0b-4ea9-8f17-d379e089c70f"
+      ],
+      "approval_decision": "not_needed",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": []
+    },
+    {
+      "claim_id": "issue-1121",
+      "call_index": 9,
+      "cluster_name": "cli_and_doctor",
+      "issue_numbers": [
+        1121
+      ],
+      "statement": "Issue #1121 reports the need to add a read-only `openminion import claude-code --dry-run` planner to report the migration plan without making changes.",
+      "status": "VERIFIED",
+      "agreement_score": 0.6701,
+      "miner_vote_summary": "3 miners, score=0.67, retried=True",
+      "request_ids": [
+        "chatcmpl-02b73aa1-fb4d-4290-b552-7320d3225113",
+        "chatcmpl-bf15f773-d4e7-41bb-a566-1144f7057881",
+        "chatcmpl-c3caefd2-bcfc-4f8f-9dcf-ae41bdd466a2"
+      ],
+      "approval_decision": "not_needed",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": []
+    },
+    {
+      "claim_id": "issue-1103",
+      "call_index": 10,
+      "cluster_name": "cli_and_doctor",
+      "issue_numbers": [
+        1103
+      ],
+      "statement": "[UNVERIFIED] Issue #1103 reports that the openminion agent list exits with status 1 on a fresh configuration due to an OperationalError: no such table: daemon_registry.",
+      "status": "UNVERIFIED",
+      "agreement_score": 0.5949,
+      "miner_vote_summary": "3 miners, score=0.59, retried=True",
+      "request_ids": [
+        "chatcmpl-2ea1c741-7481-48bc-b467-f02405bcd009",
+        "chatcmpl-36fc0e54-b776-4c6e-b75e-e9bca4162d51",
+        "chatcmpl-1aa144e4-8643-49af-a1cb-0edc23b7cde8"
+      ],
+      "approval_decision": "deny",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": [
+        {
+          "miner_id": "local-fallback-m1",
+          "model": "mlx-qwen2.5-vl-7b-instruct-8bit",
+          "request_id": "chatcmpl-2ea1c741-7481-48bc-b467-f02405bcd009",
+          "source": "local_fallback",
+          "output": "{\n  \"label\": \"memory_and_runtime\",\n  \"issues\": [1103],\n  \"summary\": \"Issue #1103 reports that the openminion agent list command exits with an OperationalError due to a missing 'daemon_registry' table in a fresh configuration, impacting the agent's ability to list available agents.\",\n  \"priority\": \"P2\",\n  \"next_action\": \"Update the agent list command to handle missing tables gracefully.\"\n}"
+        },
+        {
+          "miner_id": "local-fallback-m2",
+          "model": "mlx-community/gemma-4-e4b-it-8bit",
+          "request_id": "chatcmpl-36fc0e54-b776-4c6e-b75e-e9bca4162d51",
+          "source": "local_fallback",
+          "output": "{\"label\": \"config_and_storage\", \"issues\": [1103], \"summary\": \"Issue #1103 reports that the openminion agent list exits with status 1 on a fresh configuration due to an OperationalError: no such table: daemon_registry.\", \"priority\": \"P1\", \"next_action\": \"Review the database initialization logic in the relevant storage module to ensure the daemon_registry table is created on first run.\"}"
+        },
+        {
+          "miner_id": "local-fallback-m3",
+          "model": "mlx-community/Qwen3-8B-4bit",
+          "request_id": "chatcmpl-1aa144e4-8643-49af-a1cb-0edc23b7cde8",
+          "source": "local_fallback",
+          "output": "{\"label\": \"config_and_storage\", \"issues\": [1103], \"summary\": \"OpenMinion issue #1103 reports that the agent list exits with code 1 on a fresh config due to an OperationalError caused by the missing 'daemon_registry' table.\", \"priority\": \"P1\", \"next_action\": \"Check the database initialization in the config_and_storage module to ensure the 'daemon_registry' table is created on first run.\"}"
+        }
+      ]
+    }
+  ],
+  "markdown_path": "evidence/live-local/digest.md",
+  "workbench_path": "evidence/live-local/workbench.html"
+}

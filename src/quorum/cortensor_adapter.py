@@ -489,7 +489,7 @@ class CortensorConsensusClient:
                 "disagreement_policy": "return_all",
             },
             "policy": {"tier": "safe", "timeout": int(max(1, timeout_s))},
-            "model_policy": {"max_tokens": 220, "temperature": 0.2},
+            "model_policy": {"max_tokens": 320, "temperature": 0.2},
         }
         if self.config.cortensor_session_id > 0:
             payload["session_id"] = self.config.cortensor_session_id
@@ -504,7 +504,7 @@ class CortensorConsensusClient:
                     v1_payload = {
                         "session_id": self.config.cortensor_session_id or 1,
                         "prompt": prompt,
-                        "max_tokens": 220,
+                        "max_tokens": 320,
                         "temperature": 0.2,
                     }
                     resp = client.post(url_v1, json=v1_payload, headers=headers)
@@ -974,6 +974,9 @@ class CortensorConsensusClient:
                 retried=retried,
                 retry_miners=votes if retried else [],
                 agreed_text=final_eval.agreed_text,
+                priority=final_eval.agreed_priority,
+                priority_votes=_priority_votes(final_votes, final_eval.agreed_priority),
+                next_action=final_eval.agreed_action,
                 validate_verdict=validate_verdict,
                 validate_confidence=validate_conf,
                 validate_request_id=validate_req_id,
@@ -1010,6 +1013,9 @@ class CortensorConsensusClient:
             approval_decision=approval_decision,  # type: ignore[arg-type]
             approval_id=approval_id,
             agreed_text=final_eval.agreed_text,
+            priority=final_eval.agreed_priority,
+            priority_votes=_priority_votes(final_votes, final_eval.agreed_priority),
+            next_action=final_eval.agreed_action,
             validate_verdict=validate_verdict,
             validate_confidence=validate_conf,
             validate_request_id=validate_req_id,
@@ -1182,3 +1188,15 @@ def replay_consensus_record(record: dict[str, Any]) -> ConsensusResult:
             "status": replayed_status,
         }
     )
+
+
+def _priority_votes(votes: list[MinerVote], priority: str) -> str:
+    """How many miners gave the agreed priority, as "k/n" ("" when no priority was voted)."""
+    if not priority or not votes:
+        return ""
+    k = 0
+    for v in votes:
+        d = parse_decision(v.output)
+        if d is not None and d.priority == priority:
+            k += 1
+    return f"{k}/{len(votes)}"

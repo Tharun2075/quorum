@@ -1,0 +1,50 @@
+{
+  "default_agent": "quorum",
+  "enabled_channels": [
+    "console"
+  ],
+  "enabled_plugins": [
+    "validate"
+  ],
+  "storage": {
+    "path": "/Users/thar/Desktop/Cortensor-Hackathon-5/final/publish/repo/evidence/live-local/.openminion_runtime/quorum_state.db"
+  },
+  "providers": {
+    "openai": {
+      "base_url": "http://127.0.0.1:8082/v1",
+      "model": "/Users/Shared/models/mlx-qwen2.5-vl-7b-instruct-8bit",
+      "api_key_env": "QUORUM_LOCAL_API_KEY",
+      "timeout_seconds": 240,
+      "max_tokens": 512,
+      "tool_call_strategy": "fallback"
+    },
+    "cortensor": {
+      "base_url": "https://router1-t0.cortensor.app/api/v2/completions",
+      "model": "gpt-oss-20b",
+      "api_key_env": "CORTENSOR_API_KEY",
+      "api_mode": "auto",
+      "session_id": 0,
+      "timeout_seconds": 420,
+      "precommit_timeout_seconds": 300,
+      "max_tokens": 4096
+    }
+  },
+  "agents": {
+    "quorum": {
+      "provider": "openai",
+      "model": "/Users/Shared/models/mlx-qwen2.5-vl-7b-instruct-8bit",
+      "default_channel": "console",
+      "system_prompt": "You are Quorum, a consensus-gated OpenMinion agent. Always cite claim IDs and miner agreement verdicts. Never invent unverified facts.",
+      "provider_config_overrides": {
+        "base_url": "http://127.0.0.1:8082/v1",
+        "tool_call_strategy": "fallback"
+      }
+    },
+    "cluster_worker": {
+      "provider": "openai",
+      "model": "/Users/Shared/models/mlx-qwen2.5-vl-7b-instruct-8bit",
+      "default_channel": "console",
+      "system_prompt": "Summarize the assigned GitHub issue cluster in concise factual bullet points."
+    }
+  }
+}

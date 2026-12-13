@@ -1,0 +1,470 @@
+{
+  "repo": "openminion/openminion",
+  "session_id": "quorum-cce24d766e",
+  "generated_at": "2026-12-13T04:15:09.418648+00:00",
+  "notice": "AI-generated issue digest; not professional, security, or legal advice. Verify critical claims against upstream source records.",
+  "used_fallback": true,
+  "fallback_reason": "portal oss-20b -> local fallback: portal model oss-20b timed out after 180s",
+  "total_claims": 10,
+  "verified_count": 0,
+  "unverified_count": 2,
+  "fallback_count": 8,
+  "timeout_count": 0,
+  "split_rate": 0.2,
+  "claims": [
+    {
+      "claim_id": "cluster-providers_and_llm",
+      "call_index": 1,
+      "cluster_name": "providers_and_llm",
+      "issue_numbers": [
+        1087,
+        1081,
+        1074,
+        1068,
+        1050
+      ],
+      "statement": "[FALLBACK] Issues in the OpenMinion SDK's LLM providers and configuration handling, including JSON parsing bugs, temperature configuration, retry issues, and port validation errors.",
+      "status": "FALLBACK",
+      "agreement_score": 1.0,
+      "miner_vote_summary": "3 miners (0 Portal, 3 FALLBACK), score=1.00, retried=False",
+      "request_ids": [
+        "chatcmpl-f3914251-3b58-4baf-ae91-667ee8d62242",
+        "chatcmpl-13d50c1a-2777-4d0c-98bc-e5db7865894c",
+        "chatcmpl-400c6393-d50f-41d5-8214-7468a0d7144c"
+      ],
+      "approval_decision": "not_needed",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": [
+        {
+          "miner_id": "FALLBACK-m1",
+          "model": "FALLBACK:mlx-qwen2.5-vl-7b-instruct-8bit",
+          "request_id": "chatcmpl-f3914251-3b58-4baf-ae91-667ee8d62242",
+          "source": "local_fallback",
+          "output": "{\"label\": \"providers_and_llm\", \"issues\": [1087, 1081, 1074, 1068, 1050], \"summary\": \"Issues in the OpenMinion SDK's LLM providers and configuration handling, including JSON parsing bugs, temperature configuration, retry issues, and port validation errors.\"}"
+        },
+        {
+          "miner_id": "FALLBACK-m2",
+          "model": "FALLBACK:mlx-community/gemma-4-e4b-it-8bit",
+          "request_id": "chatcmpl-13d50c1a-2777-4d0c-98bc-e5db7865894c",
+          "source": "local_fallback",
+          "output": "{\"label\": \"providers_and_llm\", \"issues\": [1087, 1081, 1074, 1068, 1050], \"summary\": \"The providers and LLM subsystem has issues related to JSON parsing in ClosureJudgment (1087, 1050), temperature configuration not being sent (1081), HTTP 413 errors with large prompts (1074), and crashes with IPv6 in NO_PROXY (1068).\"}"
+        },
+        {
+          "miner_id": "FALLBACK-m3",
+          "model": "FALLBACK:mlx-community/Qwen3-8B-4bit",
+          "request_id": "chatcmpl-400c6393-d50f-41d5-8214-7468a0d7144c",
+          "source": "local_fallback",
+          "output": "{\"label\": \"providers_and_llm\", \"issues\": [1050, 1068, 1074, 1081, 1087], \"summary\": \"The providers_and_llm subsystem has issues with JSON parsing, temperature configuration, prompt size limits, IPv6 proxy handling, and ClosureJudgment final_answer decoding, affecting issue numbers 1050, 1068, 1074, 1081, and 1087.\"}"
+        }
+      ]
+    },
+    {
+      "claim_id": "cluster-cli_and_doctor",
+      "call_index": 2,
+      "cluster_name": "cli_and_doctor",
+      "issue_numbers": [
+        1103,
+        1098,
+        1097,
+        1089,
+        1088
+      ],
+      "statement": "[FALLBACK] CLI and Doctor subsystem issues include agent list exits 1, storage verify and migrate using ':memory:', incorrect quick_check report, offline models view addition, and non-JSON output from doctor command.",
+      "status": "FALLBACK",
+      "agreement_score": 1.0,
+      "miner_vote_summary": "3 miners (1 Portal, 2 FALLBACK), score=1.00, retried=False",
+      "request_ids": [
+        "chatcmpl-9a0f0b6e-48c9-4239-a9e1-e13cd8394ba0",
+        "gw-22939c58-608d-4132-aa0d-5db97e7cda35",
+        "chatcmpl-8cfb6d03-05a4-4e08-9a0e-a42f94adbe27"
+      ],
+      "approval_decision": "not_needed",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": [
+        {
+          "miner_id": "FALLBACK-m1",
+          "model": "FALLBACK:mlx-qwen2.5-vl-7b-instruct-8bit",
+          "request_id": "chatcmpl-9a0f0b6e-48c9-4239-a9e1-e13cd8394ba0",
+          "source": "local_fallback",
+          "output": "{\"label\": \"cli_and_doctor\", \"issues\": [1103, 1098, 1097, 1089, 1088], \"summary\": \"CLI and Doctor subsystem issues include agent list exits 1, storage verify and migrate using ':memory:', incorrect quick_check report, offline models view addition, and non-JSON output from doctor command.\"}"
+        },
+        {
+          "miner_id": "portal-m2",
+          "model": "cortensor-portal/gemma4",
+          "request_id": "gw-22939c58-608d-4132-aa0d-5db97e7cda35",
+          "source": "cortensor_portal",
+          "output": "```json\n{\n  \"label\": \"cli_and_doctor\",\n  \"issues\": [\n    1103,\n    1098,\n    1097,\n    1089,\n    1088\n  ],\n  \"summary\": \"The OpenMinion CLI and doctor utility contain bugs and feature gaps related to storage verification, JSON output reliability, and agent listing, as detailed in issues #1103, #1098, #1097, #1089, and #1088.\"\n}\n```"
+        },
+        {
+          "miner_id": "FALLBACK-m3",
+          "model": "FALLBACK:mlx-community/Qwen3-8B-4bit",
+          "request_id": "chatcmpl-8cfb6d03-05a4-4e08-9a0e-a42f94adbe27",
+          "source": "local_fallback",
+          "output": "{\"label\": \"cli_and_doctor\", \"issues\": [1088, 1089, 1097, 1098, 1103], \"summary\": \"The cli_and_doctor subsystem has issues with error handling, JSON output, and storage verification in the OpenMinion SDK, affecting issue numbers 1088, 1089, 1097, 1098, and 1103.\"}"
+        }
+      ]
+    },
+    {
+      "claim_id": "cluster-config_and_storage",
+      "call_index": 3,
+      "cluster_name": "config_and_storage",
+      "issue_numbers": [
+        1075,
+        1066,
+        1055
+      ],
+      "statement": "[FALLBACK] Issues #1075, #1066, and #1055 in the OpenMinion SDK pertain to configuration and storage, specifically related to unsupported agent model keys, legacy provider error recommendations, and UTF-8 BOM issues in JSON config files.",
+      "status": "FALLBACK",
+      "agreement_score": 1.0,
+      "miner_vote_summary": "3 miners (1 Portal, 2 FALLBACK), score=1.00, retried=False",
+      "request_ids": [
+        "chatcmpl-c6046872-5fba-4c2f-86cb-ddd815eceeb0",
+        "gw-ce8c9c19-836d-4a43-8584-abe71250881f",
+        "chatcmpl-fba046f8-6c59-4de4-96b7-47d54629ba90"
+      ],
+      "approval_decision": "not_needed",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": [
+        {
+          "miner_id": "FALLBACK-m1",
+          "model": "FALLBACK:mlx-qwen2.5-vl-7b-instruct-8bit",
+          "request_id": "chatcmpl-c6046872-5fba-4c2f-86cb-ddd815eceeb0",
+          "source": "local_fallback",
+          "output": "{\"label\": \"config_and_storage\", \"issues\": [1075, 1066, 1055], \"summary\": \"Issues #1075, #1066, and #1055 in the OpenMinion SDK pertain to configuration and storage, specifically related to unsupported agent model keys, legacy provider error recommendations, and UTF-8 BOM issues in JSON config files.\"}"
+        },
+        {
+          "miner_id": "portal-m2",
+          "model": "cortensor-portal/gemma4",
+          "request_id": "gw-ce8c9c19-836d-4a43-8584-abe71250881f",
+          "source": "cortensor_portal",
+          "output": "{\"label\": \"config_and_storage\", \"issues\": [1075, 1066, 1055], \"summary\": \"The OpenMinion SDK's configuration handling has issues related to unsupported model keys, deprecated agent provider keys, and JSON decoding errors caused by UTF-8 BOM in config files (1075, 1066, 1055).\"}"
+        },
+        {
+          "miner_id": "FALLBACK-m3",
+          "model": "FALLBACK:mlx-community/Qwen3-8B-4bit",
+          "request_id": "chatcmpl-fba046f8-6c59-4de4-96b7-47d54629ba90",
+          "source": "local_fallback",
+          "output": "{\"label\": \"config_and_storage\", \"issues\": [1055, 1066, 1075], \"summary\": \"The config_and_storage subsystem has issues with config key handling and UTF-8 BOM decoding, affecting versions 0.1.25, with issue numbers 1055, 1066, and 1075.\"}"
+        }
+      ]
+    },
+    {
+      "claim_id": "cluster-tools_and_security",
+      "call_index": 4,
+      "cluster_name": "tools_and_security",
+      "issue_numbers": [
+        1116,
+        1105,
+        1104,
+        1086
+      ],
+      "statement": "[FALLBACK] The OpenMinion SDK's tool subsystem exhibits multiple security vulnerabilities, including incorrect type coercion (#1116), ambiguous risk classification (#1105), silent typo handling (#1104), and inadequate command detection (#1086).",
+      "status": "FALLBACK",
+      "agreement_score": 1.0,
+      "miner_vote_summary": "3 miners (0 Portal, 3 FALLBACK), score=1.00, retried=False",
+      "request_ids": [
+        "chatcmpl-62e86bb6-b8c5-4c3d-a8a7-77d9c25865ee",
+        "chatcmpl-0e2d9e45-acc0-448f-81e1-8ce05df35903",
+        "chatcmpl-607f8efe-fb93-4387-a678-1db3b8918076"
+      ],
+      "approval_decision": "not_needed",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": [
+        {
+          "miner_id": "FALLBACK-m1",
+          "model": "FALLBACK:mlx-qwen2.5-vl-7b-instruct-8bit",
+          "request_id": "chatcmpl-62e86bb6-b8c5-4c3d-a8a7-77d9c25865ee",
+          "source": "local_fallback",
+          "output": "{\"label\": \"tools_and_security\", \"issues\": [1116, 1105, 1104, 1086], \"summary\": \"The OpenMinion SDK's tool subsystem exhibits multiple security vulnerabilities, including incorrect type coercion (#1116), ambiguous risk classification (#1105), silent typo handling (#1104), and inadequate command detection (#1086).\"}"
+        },
+        {
+          "miner_id": "FALLBACK-m2",
+          "model": "FALLBACK:mlx-community/gemma-4-e4b-it-8bit",
+          "request_id": "chatcmpl-0e2d9e45-acc0-448f-81e1-8ce05df35903",
+          "source": "local_fallback",
+          "output": "{\"label\": \"tools_and_security\", \"issues\": [1116, 1105, 1104, 1086], \"summary\": \"The tools and security subsystem exhibits issues with JSON coercion of tool arguments (#1116), silent risk reclassification due to typos in tool definitions (#1105), silent dropping of typos in forced tools (#1104), and failure of the dangerous-command detector against shell allowlisted variants (#1086).\"}"
+        },
+        {
+          "miner_id": "FALLBACK-m3",
+          "model": "FALLBACK:mlx-community/Qwen3-8B-4bit",
+          "request_id": "chatcmpl-607f8efe-fb93-4387-a678-1db3b8918076",
+          "source": "local_fallback",
+          "output": "{\"label\": \"tools_and_security\", \"issues\": [1086, 1104, 1105, 1116], \"summary\": \"The tools_and_security subsystem has issues with tool argument coercion, scope misclassification, forced_tools typo handling, and dangerous-command detection, affecting issue numbers 1086, 1104, 1105, and 1116.\"}"
+        }
+      ]
+    },
+    {
+      "claim_id": "cluster-memory_and_runtime",
+      "call_index": 5,
+      "cluster_name": "memory_and_runtime",
+      "issue_numbers": [
+        1084,
+        1080,
+        1054,
+        1046
+      ],
+      "statement": "[FALLBACK] Issues #1084, #1080, #1054, and #1046 in the OpenMinion SDK pertain to memory management and runtime behavior, including thread replay, memory block management, daemon persistence, and HTTP request handling.",
+      "status": "FALLBACK",
+      "agreement_score": 1.0,
+      "miner_vote_summary": "3 miners (1 Portal, 2 FALLBACK), score=1.00, retried=False",
+      "request_ids": [
+        "chatcmpl-aae8f7b2-4d7f-46d9-a0a8-749c05d21edf",
+        "gw-3249f27d-fce8-483a-b0fd-1ba445008bba",
+        "chatcmpl-799b68e7-77d6-4c98-9a22-96ae3c05e273"
+      ],
+      "approval_decision": "not_needed",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": [
+        {
+          "miner_id": "FALLBACK-m1",
+          "model": "FALLBACK:mlx-qwen2.5-vl-7b-instruct-8bit",
+          "request_id": "chatcmpl-aae8f7b2-4d7f-46d9-a0a8-749c05d21edf",
+          "source": "local_fallback",
+          "output": "{\"label\": \"memory_and_runtime\", \"issues\": [1084, 1080, 1054, 1046], \"summary\": \"Issues #1084, #1080, #1054, and #1046 in the OpenMinion SDK pertain to memory management and runtime behavior, including thread replay, memory block management, daemon persistence, and HTTP request handling.\"}"
+        },
+        {
+          "miner_id": "portal-m2",
+          "model": "cortensor-portal/gemma4",
+          "request_id": "gw-3249f27d-fce8-483a-b0fd-1ba445008bba",
+          "source": "cortensor_portal",
+          "output": "{\"label\": \"memory_and_runtime\", \"issues\": [1084, 1080, 1054, 1046], \"summary\": \"The memory and runtime subsystem is affected by issues related to thread replay (1084), memory corruption (1080), daemon lifecycle management (1054), and A2A HTTP request handling (1046).\"}"
+        },
+        {
+          "miner_id": "FALLBACK-m3",
+          "model": "FALLBACK:mlx-community/Qwen3-8B-4bit",
+          "request_id": "chatcmpl-799b68e7-77d6-4c98-9a22-96ae3c05e273",
+          "source": "local_fallback",
+          "output": "{\"label\": \"memory_and_runtime\", \"issues\": [1046, 1054, 1080, 1084], \"summary\": \"The memory_and_runtime cluster includes issues with memory management, thread resumption, daemon lifecycle, and HTTP request handling in the OpenMinion SDK, affecting subsystems like memory, runtime, and network protocols.\"}"
+        }
+      ]
+    },
+    {
+      "claim_id": "cluster-ci_and_release",
+      "call_index": 6,
+      "cluster_name": "ci_and_release",
+      "issue_numbers": [
+        1077,
+        1052,
+        1051
+      ],
+      "statement": "[FALLBACK] CI and release subsystem issues include #1077 for automatic runtime packaging dispatch, #1052 for test-configs directory not being in the repo, and #1051 for a closed run test failure due to missing context_llm_call_id.",
+      "status": "FALLBACK",
+      "agreement_score": 1.0,
+      "miner_vote_summary": "3 miners (1 Portal, 2 FALLBACK), score=1.00, retried=False",
+      "request_ids": [
+        "chatcmpl-6079731d-f4d2-49d9-9caf-643240573f72",
+        "gw-cbbc4160-e13a-4bd1-9a08-55a716db5cb4",
+        "chatcmpl-7aa080fe-74fd-46c1-a56d-d71625321b65"
+      ],
+      "approval_decision": "not_needed",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": [
+        {
+          "miner_id": "FALLBACK-m1",
+          "model": "FALLBACK:mlx-qwen2.5-vl-7b-instruct-8bit",
+          "request_id": "chatcmpl-6079731d-f4d2-49d9-9caf-643240573f72",
+          "source": "local_fallback",
+          "output": "{\"label\": \"ci_and_release\", \"issues\": [1077, 1052, 1051], \"summary\": \"CI and release subsystem issues include #1077 for automatic runtime packaging dispatch, #1052 for test-configs directory not being in the repo, and #1051 for a closed run test failure due to missing context_llm_call_id.\"}"
+        },
+        {
+          "miner_id": "portal-m2",
+          "model": "cortensor-portal/gemma4",
+          "request_id": "gw-cbbc4160-e13a-4bd1-9a08-55a716db5cb4",
+          "source": "cortensor_portal",
+          "output": "{\"label\": \"ci_and_release\", \"issues\": [1077, 1052, 1051], \"summary\": \"The ci_and_release subsystem is affected by issues related to runtime packaging dispatch after PyPI release (1077), missing test-configs directory on clean clone (1052), and failing opt-in closed run tests on clean checkout (1051).\"}"
+        },
+        {
+          "miner_id": "FALLBACK-m3",
+          "model": "FALLBACK:mlx-community/Qwen3-8B-4bit",
+          "request_id": "chatcmpl-7aa080fe-74fd-46c1-a56d-d71625321b65",
+          "source": "local_fallback",
+          "output": "{\"label\": \"ci_and_release\", \"issues\": [1051, 1052, 1077], \"summary\": \"The ci_and_release subsystem has issues with test configurations and runtime packaging, affecting tests and PyPI release functionality.\"}"
+        }
+      ]
+    },
+    {
+      "claim_id": "cluster-docs_and_dx",
+      "call_index": 7,
+      "cluster_name": "docs_and_dx",
+      "issue_numbers": [
+        1113,
+        1111,
+        1109,
+        1107,
+        1095
+      ],
+      "statement": "[UNVERIFIED] Documentation issues in the OpenMinion SDK include incorrect or missing instructions for using the security-reviewer-readonly skill, opsctl command-plan example, openminion debug module, openminion-eval checkout, and SDK documentation of executed-tool metadata.",
+      "status": "UNVERIFIED",
+      "agreement_score": 0.2,
+      "miner_vote_summary": "3 miners (0 Portal, 2 FALLBACK), score=0.20, retried=True",
+      "request_ids": [
+        "chatcmpl-9c7f7f2b-cfc8-4cb0-8213-e94924034c85",
+        "gw-47e4374f-b47b-4cc4-ab23-ab26c32ace30-split",
+        "chatcmpl-d8336361-c4b6-433b-a91a-fb65f7be7ee3-split"
+      ],
+      "approval_decision": "deny",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": [
+        {
+          "miner_id": "FALLBACK-m1",
+          "model": "FALLBACK:mlx-qwen2.5-vl-7b-instruct-8bit",
+          "request_id": "chatcmpl-9c7f7f2b-cfc8-4cb0-8213-e94924034c85",
+          "source": "local_fallback",
+          "output": "{\"label\": \"docs_and_dx\", \"issues\": [1113, 1111, 1109, 1107, 1095], \"summary\": \"Documentation issues in the OpenMinion SDK include incorrect or missing instructions for using the security-reviewer-readonly skill, opsctl command-plan example, openminion debug module, openminion-eval checkout, and SDK documentation of executed-tool metadata.\"}"
+        },
+        {
+          "miner_id": "portal-m2-injected",
+          "model": "cortensor-portal/gemma4",
+          "request_id": "gw-47e4374f-b47b-4cc4-ab23-ab26c32ace30-split",
+          "source": "injected_fault",
+          "output": "{\"label\": \"ci_and_release\", \"issues\": [1113], \"summary\": \"Issue #1113 is an unrelated Windows UTF-8 BOM JSON decoder crash in legacy provider migration parsing.\"}"
+        },
+        {
+          "miner_id": "FALLBACK-m3-injected",
+          "model": "FALLBACK:mlx-community/Qwen3-8B-4bit",
+          "request_id": "chatcmpl-d8336361-c4b6-433b-a91a-fb65f7be7ee3-split",
+          "source": "injected_fault",
+          "output": "{\"label\": \"tools_and_security\", \"issues\": [1113], \"summary\": \"Issue #1113 solely concerns workspace trust defaults and read-only path confinement during bare CLI startup outside a git worktree.\"}"
+        }
+      ]
+    },
+    {
+      "claim_id": "issue-1087",
+      "call_index": 8,
+      "cluster_name": "providers_and_llm",
+      "issue_numbers": [
+        1087
+      ],
+      "statement": "[FALLBACK] Issue #1087 in OpenMinion reports a bug where recursive parsing of JSON string arguments into a dictionary breaks the `ClosureJudgment.final_answer` closure, impacting the model's ability to provide correct responses.",
+      "status": "FALLBACK",
+      "agreement_score": 1.0,
+      "miner_vote_summary": "3 miners (1 Portal, 2 FALLBACK), score=1.00, retried=False",
+      "request_ids": [
+        "chatcmpl-e0a47827-f6a0-4947-b3ab-12433a033e2f",
+        "gw-c0638707-4415-4980-9d3f-be6075f894a1",
+        "chatcmpl-45c4e2ad-638c-40a9-b3a6-ee5ff19bd052"
+      ],
+      "approval_decision": "not_needed",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": [
+        {
+          "miner_id": "FALLBACK-m1",
+          "model": "FALLBACK:mlx-qwen2.5-vl-7b-instruct-8bit",
+          "request_id": "chatcmpl-e0a47827-f6a0-4947-b3ab-12433a033e2f",
+          "source": "local_fallback",
+          "output": "{\"label\": \"providers_and_llm\", \"issues\": [1087], \"summary\": \"Issue #1087 in OpenMinion reports a bug where recursive parsing of JSON string arguments into a dictionary breaks the `ClosureJudgment.final_answer` closure, impacting the model's ability to provide correct responses.\"}"
+        },
+        {
+          "miner_id": "portal-m2",
+          "model": "cortensor-portal/gemma4",
+          "request_id": "gw-c0638707-4415-4980-9d3f-be6075f894a1",
+          "source": "cortensor_portal",
+          "output": "```json\n{\n  \"label\": \"providers_and_llm\",\n  \"issues\": [\n    1087\n  ],\n  \"summary\": \"Issue #1087 reports that `_decode_bridge_json_like` recursively parses JSON string arguments into a dictionary, which causes a failure in generating `ClosureJudgment.final_answer`.\"\n}\n```"
+        },
+        {
+          "miner_id": "FALLBACK-m3",
+          "model": "FALLBACK:mlx-community/Qwen3-8B-4bit",
+          "request_id": "chatcmpl-45c4e2ad-638c-40a9-b3a6-ee5ff19bd052",
+          "source": "local_fallback",
+          "output": "{\"label\": \"providers_and_llm\", \"issues\": [1087], \"summary\": \"OpenMinion issue #1087 reports that the _decode_bridge_json_like function recursively parses JSON string arguments into a dict, causing ClosureJudgment.final_answer to break in the gemini provider on OpenMinion version 0.1.26.\"}"
+        }
+      ]
+    },
+    {
+      "claim_id": "issue-1081",
+      "call_index": 9,
+      "cluster_name": "providers_and_llm",
+      "issue_numbers": [
+        1081
+      ],
+      "statement": "[FALLBACK] Issue #1081 reports that the configured provider temperature is not sent to the Ollama provider, leading to the model running at its default temperature.",
+      "status": "FALLBACK",
+      "agreement_score": 1.0,
+      "miner_vote_summary": "3 miners (1 Portal, 2 FALLBACK), score=1.00, retried=False",
+      "request_ids": [
+        "chatcmpl-25ed9f1a-f72f-42ac-b45a-907f29783a84",
+        "gw-083d5059-d60a-434c-b3d0-807e4d68274b",
+        "chatcmpl-1bda1297-a822-4af0-a7f7-af0f9348d0c6"
+      ],
+      "approval_decision": "not_needed",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": [
+        {
+          "miner_id": "FALLBACK-m1",
+          "model": "FALLBACK:mlx-qwen2.5-vl-7b-instruct-8bit",
+          "request_id": "chatcmpl-25ed9f1a-f72f-42ac-b45a-907f29783a84",
+          "source": "local_fallback",
+          "output": "{\n  \"label\": \"providers_and_llm\",\n  \"issues\": [1081],\n  \"summary\": \"Issue #1081 reports that the configured provider temperature is not sent to the Ollama provider, leading to the model running at its default temperature.\"\n}"
+        },
+        {
+          "miner_id": "portal-m2",
+          "model": "cortensor-portal/gemma4",
+          "request_id": "gw-083d5059-d60a-434c-b3d0-807e4d68274b",
+          "source": "cortensor_portal",
+          "output": "{\"label\": \"providers_and_llm\", \"issues\": [1081], \"summary\": \"OpenMinion issue #1081 reports that the configured provider temperature is not sent to the Ollama provider, causing the model to run at its default temperature instead of the specified value.\"}"
+        },
+        {
+          "miner_id": "FALLBACK-m3",
+          "model": "FALLBACK:mlx-community/Qwen3-8B-4bit",
+          "request_id": "chatcmpl-1bda1297-a822-4af0-a7f7-af0f9348d0c6",
+          "source": "local_fallback",
+          "output": "{\"label\": \"providers_and_llm\", \"issues\": [1081], \"summary\": \"OpenMinion issue #1081 reports that the configured provider temperature in `agents.json` is not applied to agent turns using the Ollama provider, resulting in the model running at its default temperature instead of the specified value.\"}"
+        }
+      ]
+    },
+    {
+      "claim_id": "issue-1074",
+      "call_index": 10,
+      "cluster_name": "providers_and_llm",
+      "issue_numbers": [
+        1074
+      ],
+      "statement": "[UNVERIFIED] Issue #1074 reports a one-line SDK turn shipping a 45 KB prompt (11k tokens) that exceeds the 8k TPM tier limit, causing repeated retries and ultimately failing with a truncated HTTP 413.",
+      "status": "UNVERIFIED",
+      "agreement_score": 0.2,
+      "miner_vote_summary": "3 miners (1 Portal, 2 FALLBACK), score=0.20, retried=True",
+      "request_ids": [
+        "chatcmpl-7cfb10af-6b23-4008-8ecf-900bd9d3dc40",
+        "gw-41d6743c-d5fa-472d-86ae-b02f2b32fbfc",
+        "chatcmpl-ba73e8d7-6ea7-4772-96ec-b26113085155"
+      ],
+      "approval_decision": "deny",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": [
+        {
+          "miner_id": "FALLBACK-m1",
+          "model": "FALLBACK:mlx-qwen2.5-vl-7b-instruct-8bit",
+          "request_id": "chatcmpl-7cfb10af-6b23-4008-8ecf-900bd9d3dc40",
+          "source": "local_fallback",
+          "output": "{\"label\": \"providers_and_llm\", \"issues\": [1074], \"summary\": \"Issue #1074 reports a one-line SDK turn shipping a 45 KB prompt (11k tokens) that exceeds the 8k TPM tier limit, causing repeated retries and ultimately failing with a truncated HTTP 413.\"}"
+        },
+        {
+          "miner_id": "portal-m2",
+          "model": "cortensor-portal/gemma4",
+          "request_id": "gw-41d6743c-d5fa-472d-86ae-b02f2b32fbfc",
+          "source": "cortensor_portal",
+          "output": "{\"label\": \"tools_and_security\", \"issues\": [1074], \"summary\": \"Issue #1074 reports that sending an oversized prompt (11k tokens) repeatedly to a hosted tier with an 8,000 token limit causes repeated failure with a truncated HTTP 413.\"}"
+        },
+        {
+          "miner_id": "FALLBACK-m3",
+          "model": "FALLBACK:mlx-community/Qwen3-8B-4bit",
+          "request_id": "chatcmpl-ba73e8d7-6ea7-4772-96ec-b26113085155",
+          "source": "local_fallback",
+          "output": "{\"label\": \"memory_and_runtime\", \"issues\": [1074], \"summary\": \"OpenMinion issue #1074 reports that a one-line SDK turn generates a ~45 KB (~11k-token) prompt, exceeding the 8k TPM tier limit, leading to repeated HTTP 413 errors due to truncation.\"}"
+        }
+      ]
+    }
+  ],
+  "markdown_path": "evidence/digest.md",
+  "workbench_path": "evidence/workbench.html"
+}
