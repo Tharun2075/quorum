@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Quorum — Title Card (4K Design Lock Asset)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@500;600&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet" />
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; background: #FAF8F3; color: #1B1F26; font-family: "Inter", sans-serif; overflow: hidden; }
+  .wrap { box-sizing: border-box; height: 100%; padding: 84px 104px 170px; display: flex; flex-direction: column; justify-content: space-between; border: 16px solid #E3EAF4; }
+  .top { display: flex; align-items: center; gap: 28px; }
+  .logo-tile { width: 112px; height: 112px; border-radius: 18px; background: #FFFFFF; border: 2px solid #D9D5CC; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .badge { font-family: "JetBrains Mono", monospace; font-size: 24px; padding: 12px 22px; border-radius: 8px; background: #E3EAF4; color: #26416B; font-weight: 600; border: 1.5px solid #D9D5CC; }
+  h1 { font-family: "Space Grotesk", sans-serif; font-size: 76px; line-height: 1.08; margin: 30px 0 22px; color: #1B1F26; letter-spacing: -0.025em; }
+  p.lead { font-size: 32px; line-height: 1.45; color: #5C6470; max-width: 1520px; margin: 0; }
+  .pills { display: flex; gap: 20px; flex-wrap: wrap; }
+  .pill { font-family: "JetBrains Mono", monospace; font-size: 24px; padding: 14px 22px; border-radius: 10px; border: 1.5px solid #D9D5CC; background: #FFFFFF; }
+  .pill strong { color: #26416B; }
+  .pill.accent { border-color: #D98E04; border-width: 2px; }
+  .foot { font-family: "JetBrains Mono", monospace; font-size: 22px; color: #5C6470; display: flex; justify-content: space-between; border-top: 2px solid #D9D5CC; padding-top: 22px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <div class="top">
+      <div class="logo-tile">
+        <svg width="88" height="88" viewBox="0 0 36 36" aria-label="Quorum mark">
+          <circle cx="15" cy="14" r="8.5" fill="none" stroke="#26416B" stroke-width="2.2" />
+          <circle cx="21" cy="14" r="8.5" fill="none" stroke="#26416B" stroke-width="2.2" />
+          <circle cx="18" cy="20" r="8.5" fill="none" stroke="#26416B" stroke-width="2.2" />
+          <circle cx="18" cy="16" r="3.4" fill="#D98E04" />
+        </svg>
+      </div>
+      <span class="badge">OPENMINION 0.1.26 · CORTENSOR CONSENSUS · SESSION quorum-f9e8feae7c</span>
+    </div>
+    <h1>Blocked Write on Model Split</h1>
+    <p class="lead">Three distinct local open models vote on every claim — disagreement retries once, halts at OpenMinion's PolicyCtl gate, and ships <span style="color:#D98E04;font-weight:700;">UNVERIFIED</span> with all 3 outputs attached.</p>
+  </div>
+  <div>
+    <div class="pills" style="margin-bottom: 28px;">
+      <span class="pill"><strong>m1:</strong> Qwen2.5-VL-7B</span>
+      <span class="pill"><strong>m2:</strong> Gemma-4-E4B</span>
+      <span class="pill"><strong>m3:</strong> Qwen3-8B</span>
+      <span class="pill accent"><strong>Gate:</strong> score &ge; 0.67 &rarr; PolicyCtl</span>
+    </div>
+    <div class="foot">
+      <span>Cortensor Hackathon #5 · Quorum Weekly Triage</span>
+      <span>MIT Code · Apache-2.0 OpenMinion Attribution · AI-Generated Output (Not Advice)</span>
+    </div>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,57 @@
+{
+  "app": "quorum",
+  "kind": "SELL",
+  "status": "proposed",
+  "version": 1,
+  "approved_by": "",
+  "approved_at": "",
+  "method_run": "<local-path>",
+  "lane": {
+    "accent": "#26416B",
+    "highlight": "#D98E04"
+  },
+  "light": {
+    "bg": "#FAF8F3",
+    "surface": "#FFFFFF",
+    "ink": "#1B1F26",
+    "muted": "#5C6470",
+    "line": "#D9D5CC",
+    "accent": "#26416B",
+    "tint": "#E3EAF4",
+    "highlight": "#D98E04",
+    "success": "#2E7D4F",
+    "warn": "#B7791F",
+    "error": "#B3261E",
+    "status-fallback": "#8C4A8F"
+  },
+  "dark": {
+    "bg": "#13110E",
+    "surface": "#1E1C19",
+    "ink": "#F2EFE8",
+    "muted": "#A39E94",
+    "line": "#3A3630",
+    "accent": "#8FB3E6",
+    "tint": "#22314A",
+    "highlight": "#F2B544",
+    "success": "#6FCF97",
+    "warn": "#E0B45A",
+    "error": "#F28B82",
+    "status-fallback": "#DF97E1"
+  },
+  "chart": [
+    "#26416B",
+    "#D98E04",
+    "#2E7D4F",
+    "#8C4A8F",
+    "#5C6470"
+  ],
+  "type": {
+    "display": "Space Grotesk",
+    "body": "Inter",
+    "mono": "JetBrains Mono"
+  },
+  "motion": {},
+  "print": {},
+  "allow_external": [],
+  "tolerance_de00": 1.0
+}

@@ -1,0 +1,203 @@
+{
+  "timestamp": "2026-12-12T11:34:32.804393+00:00",
+  "router_url": "https://router1-t0.cortensor.app",
+  "local_base_url": "http://127.0.0.1:8082/v1",
+  "router_probes": [
+    {
+      "method": "GET",
+      "url": "https://router1-t0.cortensor.app/api/v1/ping",
+      "status": 502,
+      "latency_ms": 749.9,
+      "ok": false,
+      "snippet": "{\"type\":\"https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-502/\",\"title\":\"Error 502: Bad gateway\",\"status\""
+    },
+    {
+      "method": "POST",
+      "url": "https://router1-t0.cortensor.app/mcp",
+      "status": 502,
+      "latency_ms": 212.6,
+      "ok": false,
+      "snippet": "{\"type\":\"https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-502/\",\"title\":\"Error 502: Bad gateway\",\"status\""
+    },
+    {
+      "method": "POST",
+      "url": "https://router1-t0.cortensor.app/api/v1/delegate",
+      "status": 502,
+      "latency_ms": 205.6,
+      "ok": false,
+      "snippet": "{\"type\":\"https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-502/\",\"title\":\"Error 502: Bad gateway\",\"status\""
+    },
+    {
+      "method": "POST",
+      "url": "https://router1-t0.cortensor.app/api/v1/validate",
+      "status": 502,
+      "latency_ms": 210.7,
+      "ok": false,
+      "snippet": "{\"type\":\"https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-502/\",\"title\":\"Error 502: Bad gateway\",\"status\""
+    },
+    {
+      "method": "POST",
+      "url": "https://router1-t0.cortensor.app/api/v3/delegate",
+      "status": 404,
+      "latency_ms": 202.6,
+      "ok": false,
+      "snippet": "<html>\r\n<head><title>404 Not Found</title></head>\r\n<body>\r\n<center><h1>404 Not Found</h1></center>\r\n<hr><center>nginx/1.18.0 (Ubuntu)</center>\r\n</body>\r\n</html>"
+    }
+  ],
+  "secondary_routes": {
+    "router1_t1a_ping": {
+      "url": "https://router1-t1a.cortensor.app/api/v1/ping",
+      "status": 502,
+      "ok": false,
+      "snippet": "<html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body>\r\n<center><h1>502 Bad Gateway</h1></center>\r\n<hr><center>nginx/1.18.0 (Ubuntu)</c"
+    },
+    "rpool_ping": {
+      "url": "https://rpool.cortensor.app/api/v1/ping",
+      "status": 403,
+      "ok": false,
+      "snippet": "router pool is private; use the API gateway\n"
+    },
+    "portal_ui": {
+      "url": "https://portal.cortensor.network/",
+      "status": 200,
+      "ok": true,
+      "snippet": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale="
+    },
+    "api_v1_models": {
+      "url": "https://api.cortensor.app/v1/models",
+      "status": 401,
+      "ok": false,
+      "snippet": "{\"error\":{\"message\":\"Bearer API key is required.\",\"type\":\"authentication_error\",\"param\":null,\"code\":\"missing_api_key\"}}"
+    }
+  },
+  "portal_health": {
+    "status": 200,
+    "ok": true,
+    "body": {
+      "status": "ok",
+      "service": "cortensor-api-gateway",
+      "environment": "prod",
+      "instance_id": "prod-redis-tokens-28178",
+      "usage_limit_basis": "tokens",
+      "quota_basis": "tokens",
+      "maintenance_mode": "off",
+      "data_path": "supabase_rest_rpc",
+      "router_capacity_mode": "redis",
+      "router_capacity": {
+        "mode": "redis",
+        "enabled": true,
+        "redis_configured": true,
+        "redis_target": "redis://127.0.0.1:6379/15",
+        "key_prefix": "portal:router-capacity:prod",
+        "lease_seconds": 900,
+        "wait_timeout_ms": 2000,
+        "tracked_session_count": 11,
+        "configured_session_capacities": {
+          "112": 1,
+          "114": 1,
+          "117": 1,
+          "172": 1,
+          "173": 1,
+          "113": 1,
+          "115": 1,
+          "118": 1,
+          "174": 1,
+          "175": 1,
+          "176": 1
+        }
+      },
+      "router_pools": [
+        "gemma4",
+        "oss-120b",
+        "oss-20b",
+        "qwen"
+      ],
+      "models": [
+        {
+          "alias": "gemma4",
+          "router_pool": "Managed router pool",
+          "routes": [
+            "Pool route 2",
+            "Pool route 4",
+            "Pool route 6",
+            "Pool route 11"
+          ],
+          "session_count": 4,
+          "capacity_state": "active_capacity"
+        },
+        {
+          "alias": "oss-120b",
+          "router_pool": "Managed router pool",
+          "routes": [],
+          "session_count": 0,
+          "capacity_state": "no_pinned_capacity"
+        },
+        {
+          "alias": "oss-20b",
+          "router_pool": "Managed router pool",
+          "routes": [
+            "Pool route 1",
+            "Pool route 3",
+            "Pool route 5",
+            "Pool route 9",
+            "Pool route 10"
+          ],
+          "session_count": 5,
+          "capacity_state": "active_capacity"
+        },
+        {
+          "alias": "qwen",
+          "router_pool": "Managed router pool",
+          "routes": [
+            "Pool route 12",
+            "Pool route 13"
+          ],
+          "session_count": 2,
+          "capacity_state": "active_capacity"
+        }
+      ],
+      "upstream_timeout_seconds": 420,
+      "upstream_precommit_timeout_seconds": 300
+    }
+  },
+  "local_model": {
+    "status": 200,
+    "ok": true,
+    "body": {
+      "object": "list",
+      "data": [
+        {
+          "id": "/Users/Shared/models/mlx-qwen2.5-vl-7b-instruct-8bit",
+          "object": "model",
+          "created": 1797075276
+        }
+      ]
+    }
+  },
+  "local_miners_health": [
+    {
+      "slot": 1,
+      "label": "m1",
+      "base_url": "http://127.0.0.1:8082/v1",
+      "model": "mlx-qwen2.5-vl-7b-instruct-8bit",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "slot": 2,
+      "label": "mlx-8091",
+      "base_url": "http://127.0.0.1:8091/v1",
+      "model": "mlx-community/gemma-4-e4b-it-8bit",
+      "status": 200,
+      "ok": true
+    },
+    {
+      "slot": 3,
+      "label": "mlx-8092",
+      "base_url": "http://127.0.0.1:8092/v1",
+      "model": "mlx-community/Qwen3-8B-4bit",
+      "status": 200,
+      "ok": true
+    }
+  ]
+}

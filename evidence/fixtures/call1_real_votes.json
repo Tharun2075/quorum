@@ -1,0 +1,74 @@
+{
+  "call_index": 1,
+  "claim_id": "cluster-providers_and_llm",
+  "cluster_name": "providers_and_llm",
+  "issue_numbers": [
+    1089,
+    1087,
+    1081,
+    1075,
+    1074
+  ],
+  "prompt": "Summarize the OpenMinion SDK issue cluster 'providers_and_llm' in one crisp factual sentence naming the affected subsystem and issue numbers: #1089: cli: add an offline openminion models view (list, show, compare); #1087: bug(llm): _decode_bridge_json_like recursively parses JSON string arguments into dict, breaking ClosureJudgment.final_answer; #1081: llm: the configured provider temperature is never sent (generation_defaults missing from the runtime config); #1075: [0.1.25] config: the unsupported agents.<id>.model key is dropped silently; the supported per-agent key is provider_config_overrides.model; #1074: [0.1.25] A one-line turn ships a ~45 KB (~11k-token) prompt and is retried 7x in the field (9x on current source) against an 8k TPM tier, failing with a truncated HTTP 413",
+  "miners": [
+    {
+      "miner_id": "local-fallback-m1",
+      "model": "mlx-qwen2.5-vl-7b-instruct-8bit",
+      "output": "The 'providers_and_llm' issue cluster in the OpenMinion SDK includes #1089 for a CLI feature request, #1087 for a bug in LLM decoding, #1081 for a configuration issue with provider temperature, #1075 for a configuration key issue, and #1074 for a performance and reliability issue with prompt handling.",
+      "normalized_output": "the providers and llm issue cluster in the openminion sdk includes #1089 for a cli feature request #1087 for a bug in llm decoding #1081 for a configuration issue with provider temperature #1075 for a configuration key issue and #1074 for a performance and reliability issue with prompt handling",
+      "request_id": "chatcmpl-751f28a2-2a51-41ed-9036-94b7a152bf6e",
+      "latency_ms": 1486.0,
+      "source": "local_fallback",
+      "is_fallback": true,
+      "error": null
+    },
+    {
+      "miner_id": "local-fallback-m2",
+      "model": "mlx-community/gemma-4-e4b-it-8bit",
+      "output": "The providers and LLM subsystem is affected by issues #1089, #1087, #1081, #1075, and #1074.",
+      "normalized_output": "the providers and llm subsystem is affected by issues #1089 #1087 #1081 #1075 and #1074",
+      "request_id": "chatcmpl-18d22886-1085-4b80-81c3-24ecfea3c76f",
+      "latency_ms": 877.9,
+      "source": "local_fallback",
+      "is_fallback": true,
+      "error": null
+    },
+    {
+      "miner_id": "local-fallback-m3",
+      "model": "mlx-community/Qwen3-8B-4bit",
+      "output": "The 'providers_and_llm' issue cluster affects the LLM subsystem with issues #1081, #1087, #1075, and #1074.",
+      "normalized_output": "the providers and llm issue cluster affects the llm subsystem with issues #1081 #1087 #1075 and #1074",
+      "request_id": "chatcmpl-278f2c84-ec2d-40c0-91a7-59df5c835c4d",
+      "latency_ms": 612.4,
+      "source": "local_fallback",
+      "is_fallback": true,
+      "error": null
+    }
+  ],
+  "agreement_score": 0.8871,
+  "threshold": 0.67,
+  "status": "FALLBACK",
+  "retried": false,
+  "retry_miners": [],
+  "approval_decision": "not_needed",
+  "approval_id": null,
+  "agreed_text": "The providers and LLM subsystem is affected by issues #1089, #1087, #1081, #1075, and #1074.",
+  "validate_verdict": null,
+  "validate_confidence": null,
+  "validate_request_id": null,
+  "request_ids": [
+    "chatcmpl-751f28a2-2a51-41ed-9036-94b7a152bf6e",
+    "chatcmpl-18d22886-1085-4b80-81c3-24ecfea3c76f",
+    "chatcmpl-278f2c84-ec2d-40c0-91a7-59df5c835c4d"
+  ],
+  "disagreement_reason": null,
+  "fallback_reason": "Cortensor router HTTP 502 at https://router1-t0.cortensor.app/api/v1/delegate: {\"type\":\"https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-502/\",\"title\":\"Error 502: B",
+  "timestamp": "2026-12-12T11:29:24.086239+00:00",
+  "replay_inputs": {
+    "threshold": 0.67,
+    "miners": 3,
+    "injected_split": false,
+    "used_fallback": true
+  },
+  "_note": "Recorded real Call-1 answer from baseline run quorum-f9e8feae7c (local 3-model fallback). Baseline scored it FALLBACK 0.8871 although local-fallback-m3 omitted #1089."
+}

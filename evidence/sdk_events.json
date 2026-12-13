@@ -1,0 +1,183 @@
+{
+  "summary": {
+    "apiruntime_booted": true,
+    "subagent_delegated": true,
+    "subagent_executed": true,
+    "tools_executed_count": 11,
+    "approval_gate_exercised": true,
+    "gated_write_permitted": false,
+    "tool_inventory_count": 106,
+    "runtime_posture": {
+      "runtime_mode": "brain",
+      "agent_id": "quorum"
+    },
+    "approval_records": [
+      {
+        "tool_name": "write_issue_digest",
+        "initial_policy_decision": "REQUIRE_CONFIRM",
+        "approval_id": "apr-write-quorum-f9e8feae7c",
+        "decision": "deny",
+        "blocked_error": "Denied by policy: operation requires explicit confirmation",
+        "file_written": false
+      }
+    ],
+    "agent_run_id": "acbcbd3d294d41efa81a172856037312",
+    "subagent_output": {
+      "cluster_name": "providers_and_llm",
+      "issue_numbers": [
+        1089,
+        1087,
+        1081,
+        1075,
+        1074
+      ],
+      "headline": "Issues related to providers and LLM configurations and CLI functionalities",
+      "key_theme": "Configuration and CLI Enhancements",
+      "recommended_action": "Address the issues by implementing the offline openminion models view, fixing the JSON parsing bug, ensuring the provider temperature is sent, updating the configuration keys, and optimizing the prompt handling."
+    }
+  },
+  "events": [
+    {
+      "event": "apiruntime.booted",
+      "timestamp": "2026-12-12T11:29:09.383062+00:00"
+    },
+    {
+      "event": "subagent.configured",
+      "child_agent": "cluster_worker",
+      "handoff": "delegate_cluster_summary",
+      "tool_allowlist": []
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "fetch_openminion_issues",
+      "scope": "READ_ONLY",
+      "call_id": "call-fetch-quorum-f9e8feae7c",
+      "ok": true
+    },
+    {
+      "event": "subagent.executed",
+      "context_id": "subagent-a6fe199c78b4",
+      "child_run_id": "acbcbd3d294d41efa81a172856037312",
+      "output": {
+        "cluster_name": "providers_and_llm",
+        "issue_numbers": [
+          1089,
+          1087,
+          1081,
+          1075,
+          1074
+        ],
+        "headline": "Issues related to providers and LLM configurations and CLI functionalities",
+        "key_theme": "Configuration and CLI Enhancements",
+        "recommended_action": "Address the issues by implementing the offline openminion models view, fixing the JSON parsing bug, ensuring the provider temperature is sent, updating the configuration keys, and optimizing the prompt handling."
+      }
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-1",
+      "claim_id": "cluster-providers_and_llm",
+      "status": "FALLBACK",
+      "score": 0.8871,
+      "ok": true
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-2",
+      "claim_id": "cluster-cli_and_doctor",
+      "status": "FALLBACK",
+      "score": 0.8748,
+      "ok": true
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-3",
+      "claim_id": "cluster-config_and_storage",
+      "status": "FALLBACK",
+      "score": 0.8786,
+      "ok": true
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-4",
+      "claim_id": "cluster-tools_and_security",
+      "status": "FALLBACK",
+      "score": 0.8808,
+      "ok": true
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-5",
+      "claim_id": "cluster-memory_and_runtime",
+      "status": "FALLBACK",
+      "score": 0.9659,
+      "ok": true
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-6",
+      "claim_id": "cluster-docs_and_dx",
+      "status": "FALLBACK",
+      "score": 0.8768,
+      "ok": true
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-7",
+      "claim_id": "issue-1089",
+      "status": "UNVERIFIED",
+      "score": 0.3562,
+      "ok": true
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-8",
+      "claim_id": "issue-1087",
+      "status": "FALLBACK",
+      "score": 0.9495,
+      "ok": true
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-9",
+      "claim_id": "issue-1081",
+      "status": "FALLBACK",
+      "score": 0.8776,
+      "ok": true
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "call_id": "call-quorum-10",
+      "claim_id": "issue-1075",
+      "status": "FALLBACK",
+      "score": 0.8887,
+      "ok": true
+    },
+    {
+      "event": "tool.approval_denied_blocked",
+      "tool_name": "write_issue_digest",
+      "approval_id": "apr-write-quorum-f9e8feae7c",
+      "blocked_error": "Denied by policy: operation requires explicit confirmation",
+      "file_written": false
+    }
+  ]
+}

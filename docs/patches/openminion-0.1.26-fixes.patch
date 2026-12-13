@@ -1,0 +1,79 @@
+--- a/src/openminion/api/runtime.py
++++ b/src/openminion/api/runtime.py
+@@ -44,6 +44,12 @@
+             tool_exposure_event_sink=self._emit_tool_exposure_event,
+         )
+ 
++    def __enter__(self) -> "APIRuntime":
++        return self
++
++    def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
++        self.close()
++
+     @property
+     def llm(self) -> RuntimeLLMHandle:
+         return self.llm_runtime
+--- a/src/openminion/base/config/providers.py
++++ b/src/openminion/base/config/providers.py
+@@ -106,7 +106,7 @@
+     api_key_env: str = "CORTENSOR_API_KEY"
+     tool_call_strategy: str = "hybrid"
+     api_mode: str = "auto"
+-    session_id: int = 1
++    session_id: int = 0
+     session_ids: list[int] = field(default_factory=list)
+     session_pool: str = "auto"
+     dedicated_session_ids: list[int] = field(default_factory=list)
+--- a/src/openminion/modules/llm/providers/cortensor/adapter.py
++++ b/src/openminion/modules/llm/providers/cortensor/adapter.py
+@@ -836,6 +836,10 @@
+             normalized = normalized[: -len("/completions")]
+         if normalized.lower().endswith("/chat/completions"):
+             return normalized
++        if normalized.lower().endswith("/api/v2"):
++            normalized = normalized[: -len("/api/v2")] + "/v1"
++        elif normalized.lower().endswith("/api/v1"):
++            normalized = normalized[: -len("/api/v1")] + "/v1"
+         return f"{normalized}/chat/completions"
+ 
+     def _resolve_completion_url(self, base_url: str) -> str:
+@@ -849,25 +853,8 @@
+         if not normalized:
+             return self._DEFAULT_BASE_URL
+ 
+-        parsed = urlparse(normalized)
+-        path = parsed.path or ""
+-        lowered_path = path.lower()
+-        replacement_path: str | None = None
+-        marker = "/api/v1/"
+-        marker_length = len(marker)
+-
+-        marker_index = lowered_path.find(marker)
+-        if marker_index >= 0:
+-            replacement_path = (
+-                f"{path[:marker_index]}/api/v2/{path[marker_index + marker_length :]}"
+-            )
+-        elif lowered_path.endswith("/api/v1"):
+-            replacement_path = f"{path[: -len('/api/v1')]}/api/v2"
+-
+-        if replacement_path is None:
+-            return normalized
+-
+-        return urlunparse(parsed._replace(path=replacement_path))
++        # Preserve explicit caller-configured /api/v1* paths.
++        return normalized
+ 
+     def _resolve_positive_int(self, raw_value: Any, *, default_value: int) -> int:
+         try:
+--- a/src/openminion/services/runtime/ingress/types.py
++++ b/src/openminion/services/runtime/ingress/types.py
+@@ -92,7 +92,8 @@
+         return self.handle.result(timeout_s=effective_timeout)
+ 
+     def stream(self, timeout_s: float | None = None) -> Iterator[TurnChunk]:
+-        return cast(Iterator[TurnChunk], self.handle.stream(timeout_s=timeout_s))
++        effective_timeout = self.timeout_s if timeout_s is None else timeout_s
++        return cast(Iterator[TurnChunk], self.handle.stream(timeout_s=effective_timeout))
+ 
+     def cancel(self) -> bool:
+         return bool(self.handle.cancel())

@@ -1,0 +1,28 @@
+NOTICE
+
+Quorum (quorum-cortensor) is licensed under the MIT License (see LICENSE).
+
+Third-Party Software & Dependency Notices:
+1. OpenMinion 0.1 Python SDK (`openminion==0.1.26`)
+   - License: Apache License, Version 2.0 (https://github.com/openminion/openminion/blob/main/LICENSE)
+   - Attribution: Copyright OpenMinion Contributors. Used unmodified as an external PyPI dependency.
+   - Brand notice: OpenMinion has no official token, coin, NFT, airdrop, or staking program.
+     "OpenMinion" is used in plain text only; Quorum does not imply official OpenMinion endorsement.
+
+2. Cortensor Network / Router / Portal (external decentralized inference dependency)
+   - Connects optionally to a Cortensor Router node (`/api/v1/delegate`, `/api/v2/delegate`,
+     `/api/v3/delegate`, `/api/v1/validate`, `/api/v2/validate`, `/api/v3/validate`, `/mcp`)
+     or Cortensor Portal (`https://api.cortensor.app/v1`).
+   - Portal is optional for hackathon qualification. "Cortensor" is used in plain text only;
+     Quorum does not imply official Cortensor endorsement.
+
+3. Local Open Model Fallback (optional local inference dependency)
+   - Supports any local OpenAI-compatible runtime (e.g., Ollama or MLX local server) when the
+     Cortensor router is unreachable; all outputs produced via fallback are stamped `FALLBACK`.
+
+4. Fonts referenced in the HTML Workbench (`docs/index.html` / `evidence/workbench.html`)
+   - Space Grotesk, Inter, JetBrains Mono: SIL Open Font License 1.1 (SIL OFL 1.1), with local
+     system sans/monospace fallback stacks.
+
+5. Python Dependencies (MIT / BSD / Apache-2.0 / ISC)
+   - pydantic (MIT), httpx (BSD-3-Clause), typer (MIT), rich (MIT), pytest (MIT).

@@ -1,0 +1,47 @@
+# Clean-clone ./scripts/verify.sh run (2026-12-12)
+python_selected: Python 3.11.17
+wall_time: 34.19s
+exit_code: 0
+--- output ---
+
+[notice] A new release of pip is available: 26.2.1 -> 26.3.1
+[notice] To update, run: /private/tmp/quorum-clean-check/.venv/bin/python -m pip install --upgrade pip
+
+[notice] A new release of pip is available: 26.2.1 -> 26.3.1
+[notice] To update, run: /private/tmp/quorum-clean-check/.venv/bin/python -m pip install --upgrade pip
+......................                                                   [100%]
+22 passed in 14.38s
+                      Quorum Replay — Call #7 (issue-1089)                      
+┏━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┓
+┃ Miner         ┃ Model         ┃ Source        ┃ Request ID   ┃ Output        ┃
+┡━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━┩
+│ local-fallba… │ mlx-qwen2.5-… │ local_fallba… │ chatcmpl-86… │ Issue #1089   │
+│               │               │               │              │ in OpenMinion │
+│               │               │               │              │ reports the   │
+│               │               │               │              │ addition of a │
+│               │               │               │              │ read-only     │
+│               │               │               │              │ `openminion   │
+│               │               │               │              │ models` view  │
+│               │               │               │              │ to            │
+│ local-fallba… │ mlx-communit… │ injected_fau… │ chatcmpl-9c… │ Issue #1089   │
+│               │               │               │              │ is an         │
+│               │               │               │              │ unrelated     │
+│               │               │               │              │ Windows UTF-8 │
+│               │               │               │              │ BOM JSON      │
+│               │               │               │              │ decoder crash │
+│               │               │               │              │ in legacy     │
+│               │               │               │              │ provider      │
+│               │               │               │              │ migrat        │
+│ local-fallba… │ mlx-communit… │ injected_fau… │ chatcmpl-f2… │ Issue #1089   │
+│               │               │               │              │ solely        │
+│               │               │               │              │ concerns      │
+│               │               │               │              │ workspace     │
+│               │               │               │              │ trust         │
+│               │               │               │              │ defaults and  │
+│               │               │               │              │ read-only     │
+│               │               │               │              │ path          │
+│               │               │               │              │ confinement   │
+│               │               │               │              │ during        │
+└───────────────┴───────────────┴───────────────┴──────────────┴───────────────┘
+Status: UNVERIFIED | Score: 0.36 | Retried: True | Approval: deny
+Quorum offline verification complete. Open docs/index.html to inspect the workbench.

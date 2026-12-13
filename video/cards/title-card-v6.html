@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Quorum — Thumbnail Title Card (4K)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@500;600&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1920px; height: 1080px; background: #FAF8F3; color: #1B1F26; font-family: "Inter", sans-serif; overflow: hidden; }
+  .frame { width: 1920px; height: 1080px; padding: 38px 52px 180px; display: flex; flex-direction: column; justify-content: space-between; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding-bottom: 14px; border-bottom: 2px solid #D9D5CC; }
+  .brand-left { display: flex; align-items: center; gap: 20px; }
+  .logo-tile { width: 98px; height: 98px; border-radius: 16px; background: #FFFFFF; border: 2px solid #D9D5CC; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .kicker { font-family: "JetBrains Mono", monospace; font-size: 28px; color: #26416B; font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em; }
+  .pill-live { font-family: "JetBrains Mono", monospace; font-size: 27px; font-weight: 700; padding: 10px 20px; border-radius: 8px; background: #B3261E; color: #FFFFFF; border: 2px solid #F28B82; }
+  .hero { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 26px; padding: 24px 0; }
+  .wordmark-row { display: flex; align-items: center; gap: 40px; }
+  .hero-logo { width: 196px; height: 196px; border-radius: 32px; background: #FFFFFF; border: 3px solid #26416B; display: flex; align-items: center; justify-content: center; }
+  .wordmark { font-family: "Space Grotesk", sans-serif; font-size: 192px; font-weight: 700; line-height: 0.96; color: #1B1F26; letter-spacing: -0.04em; margin: 0; }
+  .hook { font-family: "Space Grotesk", sans-serif; font-size: 76px; font-weight: 700; line-height: 1.08; color: #26416B; margin: 0; letter-spacing: -0.02em; }
+  .hook span { color: #D98E04; }
+  .chips { display: flex; gap: 22px; margin-top: 8px; }
+  .chip { font-family: "JetBrains Mono", monospace; font-size: 29px; font-weight: 600; padding: 14px 24px; border-radius: 10px; border: 2px solid #26416B; background: #FFFFFF; color: #1B1F26; }
+  .foot { display: flex; justify-content: space-between; align-items: center; font-family: "JetBrains Mono", monospace; font-size: 27px; color: #1B1F26; border-top: 2px solid #D9D5CC; padding-top: 14px; }
+</style>
+</head>
+<body>
+<div class="frame">
+  <header class="topbar">
+    <div class="brand-left">
+      <div class="logo-tile">
+        <svg width="78" height="78" viewBox="0 0 36 36" aria-label="Quorum mark">
+          <circle cx="15" cy="14" r="8.5" fill="none" stroke="#26416B" stroke-width="2.2" />
+          <circle cx="21" cy="14" r="8.5" fill="none" stroke="#26416B" stroke-width="2.2" />
+          <circle cx="18" cy="20" r="8.5" fill="none" stroke="#26416B" stroke-width="2.2" />
+          <circle cx="18" cy="16" r="3.4" fill="#D98E04" />
+        </svg>
+      </div>
+      <span class="kicker">CORTENSOR HACKATHON #5 · OPENMINION CONSENSUS AGENT</span>
+    </div>
+    <span class="pill-live">LOCAL FALLBACK · 2026-12-12</span>
+  </header>
+
+  <main class="hero">
+    <div class="wordmark-row">
+      <div class="hero-logo">
+        <svg width="150" height="150" viewBox="0 0 36 36" aria-label="Quorum Hero Mark">
+          <circle cx="15" cy="14" r="8.5" fill="none" stroke="#26416B" stroke-width="2.2" />
+          <circle cx="21" cy="14" r="8.5" fill="none" stroke="#26416B" stroke-width="2.2" />
+          <circle cx="18" cy="20" r="8.5" fill="none" stroke="#26416B" stroke-width="2.2" />
+          <circle cx="18" cy="16" r="3.4" fill="#D98E04" />
+        </svg>
+      </div>
+      <h1 class="wordmark">Quorum</h1>
+    </div>
+    <p class="hook">Blocked Write on <span>Model Split</span></p>
+    <div class="chips">
+      <span class="chip">Three Local Open Models</span>
+      <span class="chip">Fails Closed Under Split Votes</span>
+      <span class="chip">Five Tested SDK Bug Fixes</span>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <span>Three models must agree before any digest writes to disk</span>
+    <span>AI-GENERATED · VERIFY CRITICAL CLAIMS UPSTREAM</span>
+  </footer>
+</div>
+</body>
+</html>

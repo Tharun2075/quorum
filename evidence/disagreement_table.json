@@ -1,0 +1,210 @@
+{
+  "total_calls": 10,
+  "split_calls": 1,
+  "split_rate": 0.1,
+  "fallback_calls": 9,
+  "timeout_calls": 0,
+  "mean_agreement_score": 0.8436,
+  "rows": [
+    {
+      "call_index": 1,
+      "claim_id": "cluster-providers_and_llm",
+      "cluster": "providers_and_llm",
+      "agreement_score": 0.8871,
+      "retried": false,
+      "status": "FALLBACK",
+      "approval_decision": "not_needed",
+      "miner_models": [
+        "mlx-qwen2.5-vl-7b-instruct-8bit",
+        "mlx-community/gemma-4-e4b-it-8bit",
+        "mlx-community/Qwen3-8B-4bit"
+      ],
+      "request_ids": [
+        "chatcmpl-751f28a2-2a51-41ed-9036-94b7a152bf6e",
+        "chatcmpl-18d22886-1085-4b80-81c3-24ecfea3c76f",
+        "chatcmpl-278f2c84-ec2d-40c0-91a7-59df5c835c4d"
+      ],
+      "disagreement_reason": null
+    },
+    {
+      "call_index": 2,
+      "claim_id": "cluster-cli_and_doctor",
+      "cluster": "cli_and_doctor",
+      "agreement_score": 0.8748,
+      "retried": false,
+      "status": "FALLBACK",
+      "approval_decision": "not_needed",
+      "miner_models": [
+        "mlx-qwen2.5-vl-7b-instruct-8bit",
+        "mlx-community/gemma-4-e4b-it-8bit",
+        "mlx-community/Qwen3-8B-4bit"
+      ],
+      "request_ids": [
+        "chatcmpl-57c71ae6-ef08-445b-9159-ec1402aa4967",
+        "chatcmpl-9e1bd96d-218a-4dae-9b7e-00d9b51de88a",
+        "chatcmpl-3b310e9f-2bae-4921-9d1c-829b79ace721"
+      ],
+      "disagreement_reason": null
+    },
+    {
+      "call_index": 3,
+      "claim_id": "cluster-config_and_storage",
+      "cluster": "config_and_storage",
+      "agreement_score": 0.8786,
+      "retried": false,
+      "status": "FALLBACK",
+      "approval_decision": "not_needed",
+      "miner_models": [
+        "mlx-qwen2.5-vl-7b-instruct-8bit",
+        "mlx-community/gemma-4-e4b-it-8bit",
+        "mlx-community/Qwen3-8B-4bit"
+      ],
+      "request_ids": [
+        "chatcmpl-79d4c254-09f5-47d3-a94a-9b376eabe4ee",
+        "chatcmpl-7b6f1b75-82ac-449c-8db9-516978d4da8c",
+        "chatcmpl-ca580d5a-1cd6-4dda-8843-6ab3402f6a7c"
+      ],
+      "disagreement_reason": null
+    },
+    {
+      "call_index": 4,
+      "claim_id": "cluster-tools_and_security",
+      "cluster": "tools_and_security",
+      "agreement_score": 0.8808,
+      "retried": false,
+      "status": "FALLBACK",
+      "approval_decision": "not_needed",
+      "miner_models": [
+        "mlx-qwen2.5-vl-7b-instruct-8bit",
+        "mlx-community/gemma-4-e4b-it-8bit",
+        "mlx-community/Qwen3-8B-4bit"
+      ],
+      "request_ids": [
+        "chatcmpl-001bb7bc-6239-4c73-b6e5-814c1e49419b",
+        "chatcmpl-a918859c-1ecc-4c54-b24c-3437668afe45",
+        "chatcmpl-9dbacdfd-98d3-4b77-87c4-b2333d38b6f6"
+      ],
+      "disagreement_reason": null
+    },
+    {
+      "call_index": 5,
+      "claim_id": "cluster-memory_and_runtime",
+      "cluster": "memory_and_runtime",
+      "agreement_score": 0.9659,
+      "retried": false,
+      "status": "FALLBACK",
+      "approval_decision": "not_needed",
+      "miner_models": [
+        "mlx-qwen2.5-vl-7b-instruct-8bit",
+        "mlx-community/gemma-4-e4b-it-8bit",
+        "mlx-community/Qwen3-8B-4bit"
+      ],
+      "request_ids": [
+        "chatcmpl-d9d2e169-6ef5-4ffe-bf5d-941da90464a5",
+        "chatcmpl-81aab026-92c5-4151-89d0-5a2b261b9fc4",
+        "chatcmpl-2610647c-96d8-4cbf-9ee2-f654550274cb"
+      ],
+      "disagreement_reason": null
+    },
+    {
+      "call_index": 6,
+      "claim_id": "cluster-docs_and_dx",
+      "cluster": "docs_and_dx",
+      "agreement_score": 0.8768,
+      "retried": false,
+      "status": "FALLBACK",
+      "approval_decision": "not_needed",
+      "miner_models": [
+        "mlx-qwen2.5-vl-7b-instruct-8bit",
+        "mlx-community/gemma-4-e4b-it-8bit",
+        "mlx-community/Qwen3-8B-4bit"
+      ],
+      "request_ids": [
+        "chatcmpl-79b0d977-37e5-4339-b9f3-0443221baabd",
+        "chatcmpl-0b7a2939-c24e-4626-a294-d9d2adc904f2",
+        "chatcmpl-be291643-bfc6-48fa-aa6f-b31b1949dd87"
+      ],
+      "disagreement_reason": null
+    },
+    {
+      "call_index": 7,
+      "claim_id": "issue-1089",
+      "cluster": "providers_and_llm",
+      "agreement_score": 0.3562,
+      "retried": true,
+      "status": "UNVERIFIED",
+      "approval_decision": "deny",
+      "miner_models": [
+        "mlx-qwen2.5-vl-7b-instruct-8bit",
+        "mlx-community/gemma-4-e4b-it-8bit",
+        "mlx-community/Qwen3-8B-4bit"
+      ],
+      "request_ids": [
+        "chatcmpl-86d6fe72-a1b6-4a15-9620-745ba39bdfbf",
+        "chatcmpl-9c970d27-727d-4bc5-98ed-d568f3e0096f-split",
+        "chatcmpl-f23ffe5b-c398-424e-920d-87195f127020-split"
+      ],
+      "disagreement_reason": "miner vote split (score=0.36 < threshold=0.67; dissenting=local-fallback-m2-injected, local-fallback-m3-injected)"
+    },
+    {
+      "call_index": 8,
+      "claim_id": "issue-1087",
+      "cluster": "providers_and_llm",
+      "agreement_score": 0.9495,
+      "retried": false,
+      "status": "FALLBACK",
+      "approval_decision": "not_needed",
+      "miner_models": [
+        "mlx-qwen2.5-vl-7b-instruct-8bit",
+        "mlx-community/gemma-4-e4b-it-8bit",
+        "mlx-community/Qwen3-8B-4bit"
+      ],
+      "request_ids": [
+        "chatcmpl-cc476196-f510-4a13-ad1e-94aa05af7df0",
+        "chatcmpl-053f7a7e-7311-4805-bcf3-58a3b093645c",
+        "chatcmpl-44fcee8f-9d81-4b7b-9274-a492c7fc69ff"
+      ],
+      "disagreement_reason": null
+    },
+    {
+      "call_index": 9,
+      "claim_id": "issue-1081",
+      "cluster": "providers_and_llm",
+      "agreement_score": 0.8776,
+      "retried": false,
+      "status": "FALLBACK",
+      "approval_decision": "not_needed",
+      "miner_models": [
+        "mlx-qwen2.5-vl-7b-instruct-8bit",
+        "mlx-community/gemma-4-e4b-it-8bit",
+        "mlx-community/Qwen3-8B-4bit"
+      ],
+      "request_ids": [
+        "chatcmpl-d927a2bf-5bf5-4931-b802-ec89ff89a6df",
+        "chatcmpl-639efb5e-7fd2-4f99-998b-eb495bb1eb5c",
+        "chatcmpl-cdfebed6-8485-4f4a-bb7e-8124e7d045ba"
+      ],
+      "disagreement_reason": null
+    },
+    {
+      "call_index": 10,
+      "claim_id": "issue-1075",
+      "cluster": "providers_and_llm",
+      "agreement_score": 0.8887,
+      "retried": false,
+      "status": "FALLBACK",
+      "approval_decision": "not_needed",
+      "miner_models": [
+        "mlx-qwen2.5-vl-7b-instruct-8bit",
+        "mlx-community/gemma-4-e4b-it-8bit",
+        "mlx-community/Qwen3-8B-4bit"
+      ],
+      "request_ids": [
+        "chatcmpl-9f94702b-cec7-438b-8523-8a737cb204d7",
+        "chatcmpl-edd0a680-8a5e-46bf-8556-8898fb75bb8a",
+        "chatcmpl-f236e225-3c8d-4e07-b787-3dfa55bab0ff"
+      ],
+      "disagreement_reason": null
+    }
+  ]
+}

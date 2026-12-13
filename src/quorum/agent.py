@@ -1,0 +1,1085 @@
+"""Quorum agent orchestrator built on OpenMinion 0.1.26 primitives."""
+
+from __future__ import annotations
+
+import json
+import os
+import uuid
+from contextlib import ExitStack
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable, Literal
+
+from openminion import (
+    APIRuntime,
+    Agent,
+    AgentOutputValidationError,
+    Handoff,
+    MemoryBundle,
+    ProviderError,
+    TurnTimeoutError,
+    subagent,
+)
+from openminion.modules.memory.portability import (
+    export_bundle,
+    import_bundle,
+    load_bundle,
+    save_bundle,
+)
+from openminion.modules.tool.base import ToolExecutionContext
+from openminion.modules.tool.contracts.provider_types import ProviderToolCall
+
+from quorum.cortensor_adapter import (
+    AdapterConfig,
+    CortensorConsensusClient,
+    replay_consensus_record,
+)
+from quorum.github_issues import GitHubIssue, cluster_issues, fetch_issues
+from quorum.models import (
+    ConsensusResult,
+    DigestClaim,
+    IssueClusterSummary,
+    IssueDigestReport,
+)
+from quorum.tools import build_quorum_tools
+from quorum.workbench import render_workbench_html
+
+ApprovalMode = Literal["interactive", "allow_once", "deny"]
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _resolve_config_path(config_path: Path | None) -> Path:
+    if config_path is not None:
+        return config_path
+    default_cfg = Path(".openminion") / "agents.json"
+    if default_cfg.exists():
+        return default_cfg
+    pkg_root = Path(__file__).resolve().parents[2]
+    return pkg_root / ".openminion" / "agents.json"
+
+
+def _build_portable_runtime_config(
+    *,
+    base_config_path: Path,
+    adapter_config: AdapterConfig,
+    runtime_dir: Path,
+) -> Path:
+    """Create a session-scoped portable agents.json avoiding hardcoded foreign paths."""
+    runtime_dir.mkdir(parents=True, exist_ok=True)
+    raw: dict[str, Any] = {}
+    if base_config_path.exists():
+        raw = json.loads(base_config_path.read_text(encoding="utf-8"))
+    raw.setdefault("default_agent", "quorum")
+    raw.setdefault("enabled_channels", ["console"])
+    raw.setdefault("enabled_plugins", ["validate"])
+    raw["storage"] = {"path": str((runtime_dir / "quorum_state.db").resolve())}
+    providers = raw.setdefault("providers", {})
+    openai_cfg = providers.setdefault("openai", {})
+    openai_cfg["base_url"] = adapter_config.local_base_url
+    effective_model = adapter_config.local_model
+    if effective_model == "auto":
+        effective_model = CortensorConsensusClient(adapter_config).resolve_local_miners()[0]["model"]
+    openai_cfg["model"] = effective_model
+    openai_cfg["api_key_env"] = "QUORUM_LOCAL_API_KEY"
+    openai_cfg["timeout_seconds"] = max(45, int(adapter_config.timeout_s))
+    openai_cfg["tool_call_strategy"] = "fallback"
+
+    agents = raw.setdefault("agents", {})
+    quorum_agent = agents.setdefault("quorum", {})
+    quorum_agent["provider"] = "openai"
+    quorum_agent["model"] = effective_model
+    quorum_agent["default_channel"] = "console"
+    quorum_agent["provider_config_overrides"] = {
+        "base_url": adapter_config.local_base_url,
+        "tool_call_strategy": "fallback",
+    }
+    cluster_agent = agents.setdefault("cluster_worker", {})
+    cluster_agent["provider"] = "openai"
+    cluster_agent["model"] = effective_model
+    cluster_agent["default_channel"] = "console"
+
+    os.environ.setdefault("QUORUM_LOCAL_API_KEY", adapter_config.local_api_key)
+    out_cfg = runtime_dir / "agents.runtime.json"
+    out_cfg.write_text(json.dumps(raw, indent=2), encoding="utf-8")
+    return out_cfg
+
+
+def _build_claim_tasks(
+    clusters: dict[str, list[GitHubIssue]],
+    *,
+    min_claims: int = 10,
+) -> list[dict[str, Any]]:
+    """Build >= min_claims verifiable claim prompts from real openminion issues."""
+    tasks: list[dict[str, Any]] = []
+    # First: one cluster-level synthesis claim per cluster.
+    for cluster_name, items in clusters.items():
+        issue_nums = [i.number for i in items[:5]]
+        snippets = "; ".join(f"#{i.number}: {i.title}" for i in items[:5])
+        tasks.append({
+            "claim_id": f"cluster-{cluster_name}",
+            "cluster_name": cluster_name,
+            "issue_numbers": issue_nums,
+            "prompt": (
+                f"Summarize the OpenMinion SDK issue cluster '{cluster_name}' in one crisp "
+                f"factual sentence naming the affected subsystem and issue numbers: {snippets}"
+            ),
+        })
+
+    # Next: individual issue verification claims until we have >= min_claims.
+    flat = [(cname, iss) for cname, items in clusters.items() for iss in items]
+    idx = 0
+    while len(tasks) < min_claims and idx < len(flat):
+        cname, iss = flat[idx]
+        idx += 1
+        tasks.append({
+            "claim_id": f"issue-{iss.number}",
+            "cluster_name": cname,
+            "issue_numbers": [iss.number],
+            "prompt": (
+                f"State in one factual sentence what OpenMinion issue #{iss.number} reports "
+                f"and its immediate operational impact. Title: {iss.title}. "
+                f"Excerpt: {iss.body[:220]}"
+            ),
+        })
+    return tasks
+
+
+def _make_approval_handler(
+    mode: ApprovalMode,
+    interactive_prompt: Callable[[str], str] | None = None,
+) -> Callable[[ConsensusResult], tuple[str, str]]:
+    """Return an explicit approval decision handler mirroring OpenMinion's resolve_approval."""
+    def _decide(draft: ConsensusResult) -> tuple[str, str]:
+        approval_id = f"apr-{draft.claim_id}-{uuid.uuid4().hex[:6]}"
+        if mode == "allow_once":
+            return "allow_once", approval_id
+        if mode == "deny":
+            return "deny", approval_id
+        if interactive_prompt is not None:
+            reply = interactive_prompt(
+                f"Split vote on {draft.claim_id} (score={draft.agreement_score:.2f}). "
+                f"Approve with allow_once or deny? [allow_once/deny]: "
+            )
+            cleaned = reply.strip().lower()
+            return ("allow_once" if cleaned in {"y", "yes", "allow", "allow_once"} else "deny"), approval_id
+        return "deny", approval_id
+
+    return _decide
+
+
+def _load_existing_claims(run_jsonl: Path) -> list[ConsensusResult]:
+    if not run_jsonl.exists():
+        return []
+    records: list[ConsensusResult] = []
+    for line in run_jsonl.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        records.append(ConsensusResult.model_validate_json(line))
+    return records
+
+
+def _append_claim_record(run_jsonl: Path, record: ConsensusResult) -> None:
+    run_jsonl.parent.mkdir(parents=True, exist_ok=True)
+    with run_jsonl.open("a", encoding="utf-8") as fh:
+        fh.write(record.model_dump_json() + "\n")
+
+
+def _write_disagreement_artifacts(
+    *,
+    records: list[ConsensusResult],
+    out_dir: Path,
+) -> tuple[Path, Path]:
+    """Publish the Per-Call Miner Disagreement Table (markdown + JSON)."""
+    total = len(records)
+    splits = sum(1 for r in records if r.retried or r.status == "UNVERIFIED")
+    fallbacks = sum(1 for r in records if r.status == "FALLBACK")
+    timeouts = sum(1 for r in records if r.status == "TIMEOUT")
+    avg_score = round(sum(r.agreement_score for r in records) / total, 4) if total else 0.0
+
+    summary = {
+        "total_calls": total,
+        "split_calls": splits,
+        "split_rate": round(splits / total, 4) if total else 0.0,
+        "fallback_calls": fallbacks,
+        "timeout_calls": timeouts,
+        "mean_agreement_score": avg_score,
+        "rows": [
+            {
+                "call_index": r.call_index,
+                "claim_id": r.claim_id,
+                "cluster": r.cluster_name,
+                "agreement_score": r.agreement_score,
+                "retried": r.retried,
+                "status": r.status,
+                "approval_decision": r.approval_decision,
+                "miner_models": [m.model for m in r.miners],
+                "request_ids": r.request_ids,
+                "disagreement_reason": r.disagreement_reason,
+            }
+            for r in records
+        ],
+    }
+    json_path = out_dir / "disagreement_table.json"
+    json_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+
+    md_lines = [
+        "# Per-Call Miner Disagreement Table",
+        "",
+        f"- Total calls: `{total}` | Split/retried calls: `{splits}` (`{summary['split_rate']*100:.1f}%`) | "
+        f"Mean agreement: `{avg_score:.3f}` | Fallbacks: `{fallbacks}` | Timeouts: `{timeouts}`",
+        "",
+        "| Call | Claim | Cluster | Score | Retried | Status | Approval | Request IDs | Notes |",
+        "|---:|---|---|---:|---|---|---|---|---|",
+    ]
+    for r in records:
+        rids = ", ".join(r.request_ids[:3]) or "-"
+        note = r.disagreement_reason or r.fallback_reason or "consensus agreed"
+        md_lines.append(
+            f"| {r.call_index} | `{r.claim_id}` | `{r.cluster_name}` | {r.agreement_score:.2f} | "
+            f"{'yes' if r.retried else 'no'} | **{r.status}** | `{r.approval_decision}` | `{rids}` | {note[:90]} |"
+        )
+    md_path = out_dir / "disagreement_table.md"
+    md_path.write_text("\n".join(md_lines) + "\n", encoding="utf-8")
+    return md_path, json_path
+
+
+def _build_maintainer_triage_rows(
+    clusters: dict[str, list[GitHubIssue]] | None,
+    records: list[ConsensusResult],
+    cluster_summaries: dict[str, dict[str, Any]] | None = None,
+) -> list[dict[str, str]]:
+    """Build per-cluster triage rows from the cluster_worker summary of each cluster and the consensus verdicts.
+
+    The action column never falls back to a fixed template: it is the subagent's
+    recommended_action, else the miners' agreed text, else an honest "pending" note.
+    """
+    subsystem_paths = {
+        "providers_and_llm": "openminion/modules/llm/providers/",
+        "cli_and_doctor": "openminion/cli/ & services/health/probes.py",
+        "config_and_storage": "openminion/base/config/ & storage/",
+        "tools_and_security": "openminion/modules/tool/ & policy/",
+        "memory_and_runtime": "openminion/modules/memory/ & runtime/",
+        "ci_and_release": ".github/workflows/ & packaging/",
+        "docs_and_dx": "docs/",
+    }
+    rec_by_cluster: dict[str, list[ConsensusResult]] = {}
+    for rec in records:
+        rec_by_cluster.setdefault(rec.cluster_name, []).append(rec)
+
+    rows: list[dict[str, str]] = []
+    source_clusters = clusters or {}
+    high_kw = ("crash", "error", "fail", "broken", "bom", "dropped", "ignored", "413", "security", "overwrites", "bypass")
+    for cname, items in source_clusters.items():
+        combined_text = " ".join(f"{i.title} {i.body[:120]}" for i in items).lower()
+        prio = "P1-High" if any(k in combined_text for k in high_kw) else "P2-Medium"
+        subsys = subsystem_paths.get(cname, f"openminion/{cname}")
+        top_links = ", ".join(f"[#{i.number}]({i.url})" for i in items[:4])
+        crecs = rec_by_cluster.get(cname, [])
+
+        summary = (cluster_summaries or {}).get(cname) or {}
+        if summary.get("recommended_action"):
+            action = str(summary["recommended_action"])
+        elif crecs and crecs[0].agreed_text:
+            action = f"(miner consensus) {crecs[0].agreed_text}"
+        else:
+            action = "Pending cluster_worker synthesis (no subagent output for this cluster in this run)."
+
+        if any(r.status == "UNVERIFIED" for r in crecs):
+            hold_detail = next((r.disagreement_reason for r in crecs if r.status == "UNVERIFIED" and r.disagreement_reason), "split or rejected validation")
+            disposition = f"HOLD — {hold_detail} (`UNVERIFIED`; human review required)."
+        elif crecs:
+            val_note = f", validate={crecs[0].validate_verdict}" if crecs[0].validate_verdict else ""
+            disposition = f"TRIAGED ({crecs[0].status}, score={crecs[0].agreement_score:.2f}{val_note}) — Ready for targeted fix PR."
+        else:
+            disposition = "QUEUED — Pending consensus verification."
+        rows.append({
+            "cluster": cname,
+            "priority": prio,
+            "subsystem": subsys,
+            "links": top_links or "-",
+            "action": action,
+            "disposition": disposition,
+        })
+    return rows
+
+
+def _build_digest_report(
+    *,
+    repo: str,
+    session_id: str,
+    records: list[ConsensusResult],
+    out_dir: Path,
+    prior_memory_note: str | None = None,
+    cluster_summaries: dict[str, dict[str, Any]] | None = None,
+    clusters: dict[str, list[GitHubIssue]] | None = None,
+) -> tuple[IssueDigestReport, dict[str, str]]:
+    """Build the digest report and return it with the file contents; the caller writes them through the gate."""
+    claims: list[DigestClaim] = []
+    for r in records:
+        if r.status == "UNVERIFIED":
+            stmt = f"[UNVERIFIED] {r.agreed_text or 'Split miner consensus denied by operator.'}"
+        elif r.status == "TIMEOUT":
+            stmt = f"[TIMEOUT] Turn exceeded budget ({r.disagreement_reason}); queued for resume."
+        elif r.status == "FALLBACK":
+            stmt = f"[FALLBACK] {r.agreed_text}"
+        else:
+            stmt = r.agreed_text
+
+        attached = [
+            {
+                "miner_id": m.miner_id,
+                "model": m.model,
+                "request_id": m.request_id,
+                "source": m.source,
+                "output": m.output,
+            }
+            for m in r.miners
+        ]
+        claims.append(
+            DigestClaim(
+                claim_id=r.claim_id,
+                call_index=r.call_index,
+                cluster_name=r.cluster_name,
+                issue_numbers=r.issue_numbers,
+                statement=stmt,
+                status=r.status,
+                agreement_score=r.agreement_score,
+                miner_vote_summary=f"{len(r.miners)} miners, score={r.agreement_score:.2f}, retried={r.retried}",
+                request_ids=r.request_ids,
+                approval_decision=r.approval_decision,
+                validate_verdict=r.validate_verdict,
+                validate_request_id=r.validate_request_id,
+                attached_miner_outputs=attached if r.status in {"UNVERIFIED", "FALLBACK"} else [],
+            )
+        )
+
+    total = len(records)
+    verified = sum(1 for r in records if r.status == "VERIFIED")
+    unverified = sum(1 for r in records if r.status == "UNVERIFIED")
+    fallback = sum(1 for r in records if r.status == "FALLBACK")
+    timeout = sum(1 for r in records if r.status == "TIMEOUT")
+    splits = sum(1 for r in records if r.retried or r.status == "UNVERIFIED")
+    used_fb = fallback > 0
+    fb_reason = next((r.fallback_reason for r in records if r.fallback_reason), None)
+
+    md_path = out_dir / "digest.md"
+    wb_path = out_dir / "workbench.html"
+
+    report = IssueDigestReport(
+        repo=repo,
+        session_id=session_id,
+        generated_at=_utc_now(),
+        used_fallback=used_fb,
+        fallback_reason=fb_reason,
+        total_claims=total,
+        verified_count=verified,
+        unverified_count=unverified,
+        fallback_count=fallback,
+        timeout_count=timeout,
+        split_rate=round(splits / total, 4) if total else 0.0,
+        claims=claims,
+        markdown_path=str(md_path),
+        workbench_path=str(wb_path),
+    )
+
+    miner_roster: dict[str, str] = {}
+    for rec in records:
+        for mv in rec.miners:
+            miner_roster.setdefault(mv.miner_id, mv.model)
+    roster_text = ", ".join(f"`{mid}` -> `{mod}`" for mid, mod in sorted(miner_roster.items())) or "none"
+
+    md_lines = [
+        f"# Quorum Weekly Issue Digest: `{repo}`",
+        "",
+        f"> **{report.notice}**",
+        "",
+        f"- **Session ID:** `{session_id}`",
+        f"- **Generated:** `{report.generated_at}`",
+        f"- **Counts:** `{total}` claims | `{verified}` VERIFIED | `{unverified}` UNVERIFIED | `{fallback}` FALLBACK | `{timeout}` TIMEOUT",
+        f"- **Miner Roster ({len(set(miner_roster.values()))} distinct models):** {roster_text}",
+    ]
+    if used_fb:
+        md_lines.append(f"- **FALLBACK NOTICE:** Cortensor router unreachable ({fb_reason}); local open models used across miner slots and every fallback line stamped `FALLBACK`.")
+    if prior_memory_note:
+        md_lines.append(f"- **Recalled from OpenMinion MemoryBundle:** {prior_memory_note}")
+    if cluster_summaries:
+        md_lines.extend([
+            "",
+            "## Subagent Cluster Synthesis (parent turn -> `Handoff` `delegate_cluster_summary` -> `cluster_worker` / `IssueClusterSummary`)",
+        ])
+        for cname, summ in cluster_summaries.items():
+            md_lines.extend([
+                "",
+                f"### `{cname}` (issues `{summ.get('issue_numbers')}`, via `{summ.get('via', 'handoff')}`)",
+                f"- **Headline:** {summ.get('headline')}",
+                f"- **Key Theme:** {summ.get('key_theme')}",
+                f"- **Recommended Action:** {summ.get('recommended_action')}",
+            ])
+    triage_rows = _build_maintainer_triage_rows(clusters, records, cluster_summaries=cluster_summaries)
+    if triage_rows:
+        md_lines.extend([
+            "",
+            "## Maintainer Triage Matrix (Actionable Next Steps & Decisions)",
+            "",
+            "| Cluster | Priority | Affected SDK Component | Issue Links | Concrete Next Action | Triage Disposition |",
+            "|---|---|---|---|---|---|",
+        ])
+        for row in triage_rows:
+            md_lines.append(
+                f"| `{row['cluster']}` | **{row['priority']}** | `{row['subsystem']}` | {row['links']} | {row['action']} | {row['disposition']} |"
+            )
+    md_lines.append("")
+    md_lines.append("## Claims")
+    md_lines.append("")
+    for c in claims:
+        md_lines.append(
+            f"### {c.call_index}. `{c.claim_id}` — **{c.status}** (agreement `{c.agreement_score:.2f}`, `{c.miner_vote_summary}`)"
+        )
+        md_lines.append(f"{c.statement}")
+        validate_info = (
+            f" | Validate: `{c.validate_verdict}` (`{c.validate_request_id}`)"
+            if c.validate_verdict or c.validate_request_id
+            else ""
+        )
+        md_lines.append(
+            f"- Request IDs: `{', '.join(c.request_ids) or 'none'}` | Approval: `{c.approval_decision}`{validate_info}"
+        )
+        if c.attached_miner_outputs:
+            md_lines.append("- Attached Miner Outputs:")
+            for mo in c.attached_miner_outputs:
+                md_lines.append(
+                    f"  - `{mo['miner_id']}` (`{mo['model']}`, `{mo['source']}`, `{mo['request_id']}`): {mo['output']}"
+                )
+        md_lines.append("")
+
+    contents = {
+        md_path.name: "\n".join(md_lines),
+        "digest.json": report.model_dump_json(indent=2),
+        wb_path.name: render_workbench_html(report=report, records=records),
+    }
+    return report, contents
+
+
+def _register_tool_functions(runtime: APIRuntime, tool_fns: list[Any], risk_scope: ExitStack) -> list[str]:
+    """Register `@tool` functions on the runtime ToolRegistry with public OpenMinion APIs only.
+
+    Uses each function's `tool_family_spec()`, the registry exposure service and
+    `derive_tool_specs`, then scopes the tool risks to PolicyCtl for this run.
+    Everything added here is removed again when `risk_scope` closes.
+    """
+    from openminion.modules.tool.framework import derive_tool_specs
+
+    registry = runtime.tools
+    active: dict[str, Any] = {}
+    for fn in tool_fns:
+        family = fn.tool_family_spec()
+        profile_ids = list(registry.exposure_service.register_profiles(family.exposure_profiles) or ())
+        if profile_ids:
+            risk_scope.callback(registry.exposure_service.unregister_profiles, profile_ids)
+        for spec in derive_tool_specs(family):
+            if spec.name not in registry.list():
+                spec.prompt_visible_runtime_name = True
+                registry.add(spec)
+                risk_scope.callback(registry.unregister, spec.name)
+            active[spec.name] = registry.get(spec.name)
+    if active:
+        risk_scope.enter_context(runtime.action_policy.temporary_tool_risks(active))
+    return list(active)
+
+
+def _gated_write(
+    runtime: APIRuntime,
+    *,
+    sid: str,
+    out_dir: Path,
+    filename: str,
+    content: str,
+    allow: bool,
+    sdk_events: list[dict[str, Any]],
+    approval_records: list[dict[str, Any]],
+) -> bool:
+    """Write one output file only through the PolicyCtl-gated `write_issue_digest` tool.
+
+    allow=True grants the pending confirmation once and runs the tool with confirm;
+    allow=False runs it without a grant, so PolicyCtl blocks it and nothing lands on disk.
+    """
+    target = out_dir / Path(filename).name
+    if target.exists():
+        target.unlink()
+    args = {"filename": filename, "content": content}
+    inv = {"tool": "write_issue_digest", "method": "write_issue_digest", "args": args}
+    pctx = {"agent_id": "quorum", "session_id": sid}
+    decision = runtime.action_policy.check(inv, pctx)
+    grant_id = None
+    if allow and decision.decision == "REQUIRE_CONFIRM":
+        grant_id = runtime.action_policy.create_grant_from_confirmation(invocation=inv, ctx=pctx, action="allow_once")
+    ctx = ToolExecutionContext(
+        channel="console", target="quorum", session_id=sid, tool_registry=runtime.tools, confirm=allow
+    )
+    batch = runtime.tools.execute_calls(
+        [ProviderToolCall(id=f"call-write-{filename}-{sid}", name="write_issue_digest", arguments=args)],
+        context=ctx,
+    )
+    result = batch.results[0] if batch.results else None
+    written = target.exists()
+    record = {
+        "tool_name": "write_issue_digest",
+        "filename": filename,
+        "initial_policy_decision": decision.decision,
+        "decision": "allow_once" if allow else "deny",
+        "grant_id": grant_id,
+        "tool_ok": bool(result and result.ok),
+        "blocked_error": None if (result and result.ok) else (result.error if result else "no result"),
+        "file_written": written,
+    }
+    approval_records.append(record)
+    sdk_events.append({"event": "digest.write_allowed" if allow else "digest.write_denied", **record})
+    return written
+
+
+def _run_cluster_handoffs(
+    *,
+    parent_agent: Agent,
+    worker_subagent: Agent,
+    clusters: dict[str, list[GitHubIssue]],
+    sid: str,
+    timeout_s: float,
+    resume: bool,
+    sdk_events: list[dict[str, Any]],
+    sdk_turn_summary: dict[str, Any],
+) -> dict[str, dict[str, Any]]:
+    """Run one real parent `Agent.run` turn per cluster; each turn dispatches the `Handoff` to cluster_worker.
+
+    If the parent model answers without calling the handoff tool, the worker is run
+    directly for that cluster and the event says so (`handoff.fallback_direct`).
+    """
+    handoff_results: list[Any] = []
+    original_run = worker_subagent.run
+
+    def _recording_run(message: Any, **kwargs: Any) -> Any:
+        result = original_run(message, **kwargs)
+        handoff_results.append(result)
+        return result
+
+    worker_subagent.run = _recording_run  # type: ignore[method-assign]
+    summaries: dict[str, dict[str, Any]] = {}
+    turns: list[dict[str, Any]] = []
+    try:
+        for cname, items in clusters.items():
+            numbers = [i.number for i in items]
+            issue_text = "; ".join(f"#{i.number}: {i.title}" for i in items[:6])
+            message = (
+                f"Cluster {cname}: issues {issue_text}. Call delegate_cluster_summary with this cluster "
+                f"so cluster_worker returns an IssueClusterSummary (cluster_name={cname}, issue_numbers={numbers})."
+            )
+            before = len(handoff_results)
+            via = "handoff"
+            try:
+                turn = parent_agent.run(message, session_id=sid, timeout_seconds=timeout_s, resume=resume)
+                turn_event = {
+                    "event": "session.turn",
+                    "cluster": cname,
+                    "run_id": getattr(turn, "run_id", None),
+                    "session_id": getattr(turn, "session_id", None),
+                    "thread_id": getattr(turn, "thread_id", None),
+                    "run_state": str(getattr(turn, "run_state", "")),
+                    "resume": resume,
+                }
+                sdk_events.append(turn_event)
+                turns.append(turn_event)
+                if len(handoff_results) == before:
+                    via = "direct_fallback"
+                    sdk_events.append({"event": "handoff.fallback_direct", "cluster": cname,
+                                       "reason": "parent turn ended without calling delegate_cluster_summary"})
+                    worker_subagent.run(message, session_id=f"{sid}-sub", timeout_seconds=timeout_s)
+                child = handoff_results[-1]
+                output = child.output
+                summary = output.model_dump() if isinstance(output, IssueClusterSummary) else {
+                    "cluster_name": cname, "issue_numbers": numbers, "raw": str(getattr(child, "text", ""))[:300]}
+                summary["via"] = via
+                summaries[cname] = summary
+                sdk_events.append({
+                    "event": "handoff.dispatched" if via == "handoff" else "subagent.executed",
+                    "handoff": "delegate_cluster_summary",
+                    "cluster": cname,
+                    "parent_run_id": turn_event["run_id"],
+                    "child_run_id": getattr(child, "run_id", None),
+                    "output": summary,
+                })
+            except (ProviderError, TurnTimeoutError, AgentOutputValidationError, Exception) as exc:
+                sdk_events.append({"event": "subagent.bounded_error", "cluster": cname,
+                                   "error": f"{type(exc).__name__}: {exc}"[:400]})
+    finally:
+        worker_subagent.run = original_run  # type: ignore[method-assign]
+    sdk_turn_summary["parent_turns"] = len(turns)
+    sdk_turn_summary["handoffs_dispatched"] = sum(1 for v in summaries.values() if v["via"] == "handoff")
+    sdk_turn_summary["clusters_summarised"] = len(summaries)
+    sdk_turn_summary["clusters_total"] = len(clusters)
+    sdk_turn_summary["subagent_executed"] = bool(summaries)
+    sdk_turn_summary["session_resumed"] = bool(resume and any(t["session_id"] == sid for t in turns))
+    return summaries
+
+
+def run_digest(
+    *,
+    repo: str = "openminion/openminion",
+    out_dir: Path,
+    adapter_config: AdapterConfig,
+    approval_mode: ApprovalMode = "deny",
+    min_claims: int = 10,
+    stop_after: int | None = None,
+    session_id: str | None = None,
+    offline_issues: bool = False,
+    run_sdk_turn: bool = True,
+    config_path: Path | None = None,
+    interactive_prompt: Callable[[str], str] | None = None,
+    digest_approval: ApprovalMode = "allow_once",
+    resume_session: bool = False,
+) -> dict[str, Any]:
+    """Execute the full Quorum OpenMinion 0.1.26 digest workflow.
+
+    `digest_approval` is the operator decision for the PolicyCtl gate on the
+    digest.md / digest.json / workbench.html writes: "deny" leaves them unwritten.
+    `resume_session` makes each parent turn call `Agent.run(resume=True)` on the same session.
+    """
+    out_dir.mkdir(parents=True, exist_ok=True)
+    sid = session_id or f"quorum-{uuid.uuid4().hex[:10]}"
+    session_dir = out_dir / "sessions" / sid
+    session_dir.mkdir(parents=True, exist_ok=True)
+    run_jsonl = out_dir / "run.jsonl"
+
+    # Clear run.jsonl only on a brand-new session run (not resume)
+    if session_id is None and run_jsonl.exists():
+        run_jsonl.unlink()
+
+    # 1. Load prior digest memory via OpenMinion MemoryBundle
+    memory_path = out_dir / "memory_bundle.json"
+    prior_memory_note: str | None = None
+    if memory_path.exists():
+        prior_bundle = load_bundle(memory_path)
+        import_summary = import_bundle(prior_bundle, trust_mode="direct")
+        if prior_bundle.items:
+            last_item = prior_bundle.items[-1]
+            prior_memory_note = (
+                f"Prior session `{last_item.get('session_id', 'unknown')}` checked "
+                f"{last_item.get('total_claims', 0)} claims (bundle items={import_summary['item_count']})."
+            )
+
+    # 2. Fetch & cluster issues (read-only), or restore exact session plan if resuming
+    plan_path = session_dir / "plan.json"
+    resumed_from_count = len(_load_existing_claims(run_jsonl)) if session_id is not None else 0
+    if session_id is not None and plan_path.exists():
+        loaded_plan = json.loads(plan_path.read_text(encoding="utf-8"))
+        repo = str(loaded_plan.get("repo") or repo)
+        tasks = list(loaded_plan["tasks"])
+        issues, _ = fetch_issues(repo=repo, limit=30, offline=offline_issues)
+        clusters = cluster_issues(issues)
+    else:
+        issues, issue_source = fetch_issues(repo=repo, limit=30, offline=offline_issues)
+        clusters = cluster_issues(issues)
+        tasks = _build_claim_tasks(clusters, min_claims=min_claims)
+        plan_path.write_text(
+            json.dumps(
+                {
+                    "repo": repo,
+                    "session_id": sid,
+                    "issue_source": issue_source,
+                    "tasks": tasks,
+                    "created_at": _utc_now(),
+                },
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+
+    # 3. Boot OpenMinion APIRuntime + Agent + Handoff subagent + PolicyCtl + ToolRegistry
+    base_cfg = _resolve_config_path(config_path)
+    runtime_cfg = _build_portable_runtime_config(
+        base_config_path=base_cfg,
+        adapter_config=adapter_config,
+        runtime_dir=out_dir / ".openminion_runtime",
+    )
+    client = CortensorConsensusClient(adapter_config)
+    approval_handler = _make_approval_handler(approval_mode, interactive_prompt)
+    fetch_tool, quorum_tool, write_tool = build_quorum_tools(
+        adapter_config=adapter_config,
+        output_dir=out_dir,
+        offline_issues=offline_issues,
+        client=client,
+        approval_callback=approval_handler,
+    )
+
+    sdk_events: list[dict[str, Any]] = []
+    approval_records: list[dict[str, Any]] = []
+    sdk_turn_summary: dict[str, Any] = {
+        "apiruntime_booted": False,
+        "subagent_delegated": False,
+        "subagent_executed": False,
+        "tools_executed_count": 0,
+        "approval_gate_exercised": False,
+        "gated_write_permitted": False,
+        "tool_inventory_count": 0,
+        "runtime_posture": {},
+        "approval_records": approval_records,
+    }
+    cluster_summaries: dict[str, dict[str, Any]] = {}
+
+    runtime = APIRuntime.from_config_path(str(runtime_cfg), logging_mode="interactive")
+    try:
+        sdk_events.append({"event": "apiruntime.booted", "timestamp": _utc_now()})
+        sdk_turn_summary["apiruntime_booted"] = True
+        sdk_turn_summary["tool_inventory_count"] = len(runtime.tool_inventory_report())
+        posture = runtime.runtime_posture(agent_id="quorum")
+        sdk_turn_summary["runtime_posture"] = {
+            "runtime_mode": posture.get("runtime_mode"),
+            "agent_id": "quorum",
+        }
+
+        parent_agent = Agent(
+            agent_id="quorum",
+            runtime=runtime,
+            name="quorum_coordinator",
+            session_id=sid,
+            instructions=(
+                "You coordinate weekly OpenMinion issue digests with Cortensor consensus."
+            ),
+            tools=[fetch_tool, quorum_tool, write_tool],
+        )
+        worker_subagent = subagent(
+            parent_agent,
+            name="cluster_worker",
+            instructions=(
+                "You are a structured synthesis subagent. Do not call external tools. "
+                "Return ONLY a single raw JSON object (no markdown fences) matching "
+                "IssueClusterSummary with keys: cluster_name (string), issue_numbers (list of ints), "
+                "headline (string), key_theme (string), recommended_action (string)."
+            ),
+            output_type=IssueClusterSummary,
+            timeout_seconds=int(max(60, adapter_config.timeout_s)),
+        )
+        cluster_handoff = Handoff(
+            target=worker_subagent,
+            name="delegate_cluster_summary",
+            description="Delegate one issue cluster summary to a bounded read-only subagent.",
+        )
+        coordinator = Agent(
+            agent_id="quorum",
+            runtime=runtime,
+            name="quorum_coordinator",
+            session_id=sid,
+            instructions=(
+                "You coordinate weekly OpenMinion issue digests. For every cluster you are given, "
+                "call delegate_cluster_summary exactly once with the cluster text, then reply with one line."
+            ),
+            handoffs=[cluster_handoff],
+            forced_tools=[cluster_handoff.resolved_name()],
+        )
+        sdk_turn_summary["subagent_delegated"] = True
+        sdk_events.append({
+            "event": "subagent.configured",
+            "child_agent": worker_subagent.name,
+            "handoff": cluster_handoff.resolved_name(),
+            "coordinator": coordinator.name,
+            "tool_allowlist": list(worker_subagent.subagent_context.tool_allowlist)
+            if worker_subagent.subagent_context
+            else [],
+        })
+
+        if run_sdk_turn and clusters:
+            # One real parent turn per cluster; each dispatches the Handoff to cluster_worker.
+            cluster_summaries = _run_cluster_handoffs(
+                parent_agent=coordinator,
+                worker_subagent=worker_subagent,
+                clusters=clusters,
+                sid=sid,
+                timeout_s=max(60.0, adapter_config.timeout_s),
+                resume=resume_session,
+                sdk_events=sdk_events,
+                sdk_turn_summary=sdk_turn_summary,
+            )
+            sdk_turn_summary["subagent_output"] = cluster_summaries
+        else:
+            sdk_turn_summary["session_resumed"] = False
+
+        with runtime.tools.temporary_registration_scope(), ExitStack() as risk_scope:
+            sdk_turn_summary["registered_tools"] = _register_tool_functions(
+                runtime, [fetch_tool, quorum_tool, write_tool], risk_scope
+            )
+            read_ctx = ToolExecutionContext(
+                channel="console",
+                target="quorum",
+                session_id=sid,
+                tool_registry=runtime.tools,
+            )
+
+            # Execute READ_ONLY issue fetch via registered OpenMinion ToolRegistry
+            fetch_batch = runtime.tools.execute_calls(
+                [
+                    ProviderToolCall(
+                        id=f"call-fetch-{sid}",
+                        name="fetch_openminion_issues",
+                        arguments={"repo": repo, "limit": 30},
+                    )
+                ],
+                context=read_ctx,
+            )
+            if fetch_batch.results and fetch_batch.results[0].ok:
+                sdk_turn_summary["tools_executed_count"] += 1
+                sdk_events.append({
+                    "event": "tool.executed",
+                    "tool_name": "fetch_openminion_issues",
+                    "scope": "READ_ONLY",
+                    "call_id": fetch_batch.results[0].call_id,
+                    "ok": True,
+                })
+
+            # Execute consensus-gated calls 1..N through registered OpenMinion `quorum_consensus_call` tool
+            existing = _load_existing_claims(run_jsonl)
+            done_indices = {r.call_index for r in existing}
+            records: list[ConsensusResult] = list(existing)
+
+            for idx, task in enumerate(tasks, start=1):
+                if idx in done_indices:
+                    continue
+                if stop_after is not None and len(records) >= stop_after:
+                    sdk_events.append({
+                        "event": "session.paused_for_resume",
+                        "completed_claims": len(records),
+                        "total_planned": len(tasks),
+                    })
+                    break
+                call_batch = runtime.tools.execute_calls(
+                    [
+                        ProviderToolCall(
+                            id=f"call-quorum-{idx}",
+                            name="quorum_consensus_call",
+                            arguments={
+                                "call_index": idx,
+                                "claim_id": task["claim_id"],
+                                "cluster_name": task["cluster_name"],
+                                "prompt": task["prompt"],
+                                "issue_numbers_json": json.dumps(task["issue_numbers"]),
+                            },
+                        )
+                    ],
+                    context=read_ctx,
+                )
+                tool_res = call_batch.results[0]
+                if not tool_res.ok:
+                    raise RuntimeError(f"quorum_consensus_call tool failed: {tool_res.error}")
+                sdk_turn_summary["tools_executed_count"] += 1
+                raw_tool_json = json.loads(str(tool_res.content))
+                if isinstance(raw_tool_json, dict) and "result" in raw_tool_json:
+                    res = ConsensusResult.model_validate_json(str(raw_tool_json["result"]))
+                else:
+                    res = ConsensusResult.model_validate(raw_tool_json)
+                sdk_events.append({
+                    "event": "tool.executed",
+                    "tool_name": "quorum_consensus_call",
+                    "scope": "READ_ONLY",
+                    "call_id": tool_res.call_id,
+                    "claim_id": res.claim_id,
+                    "status": res.status,
+                    "score": res.agreement_score,
+                    "ok": True,
+                })
+                _append_claim_record(run_jsonl, res)
+                records.append(res)
+
+            # Enforce OpenMinion PolicyCtl approval gate on `write_issue_digest` (WRITE_SAFE + dangerous=True)
+            gated_filename = "gated_verified_digest.md"
+            gated_target = out_dir / gated_filename
+            if gated_target.exists():
+                gated_target.unlink()
+            has_unverified = any(r.status == "UNVERIFIED" for r in records)
+            gated_content = "\n".join(
+                f"- [{r.status}] {r.claim_id}: {r.agreed_text}" for r in records
+            ) + "\n"
+            write_args = {"filename": gated_filename, "content": gated_content}
+            inv = {"tool": "write_issue_digest", "method": "write_issue_digest", "args": write_args}
+            pctx = {"agent_id": "quorum", "session_id": sid}
+            policy_decision = runtime.action_policy.check(inv, pctx)
+            sdk_turn_summary["approval_gate_exercised"] = True
+
+            # Only allow gated verified write if no unresolved/denied split remains (or operator chose allow_once)
+            permit_write = (not has_unverified) or (approval_mode == "allow_once")
+            if policy_decision.decision == "REQUIRE_CONFIRM":
+                approval_id = (
+                    policy_decision.approval_id
+                    or getattr(policy_decision.confirm_request, "invocation_id", None)
+                    or f"apr-write-{sid}"
+                )
+                if permit_write:
+                    grant_id = runtime.action_policy.create_grant_from_confirmation(
+                        invocation=inv, ctx=pctx, action="allow_once"
+                    )
+                    after_decision = runtime.action_policy.check(inv, pctx)
+                    allow_ctx = ToolExecutionContext(
+                        channel="console",
+                        target="quorum",
+                        session_id=sid,
+                        tool_registry=runtime.tools,
+                        confirm=True,
+                    )
+                    write_batch = runtime.tools.execute_calls(
+                        [ProviderToolCall(id=f"call-write-{sid}", name="write_issue_digest", arguments=write_args)],
+                        context=allow_ctx,
+                    )
+                    sdk_turn_summary["tools_executed_count"] += 1
+                    sdk_turn_summary["gated_write_permitted"] = bool(write_batch.results and write_batch.results[0].ok)
+                    approval_records.append({
+                        "tool_name": "write_issue_digest",
+                        "initial_policy_decision": policy_decision.decision,
+                        "final_policy_decision": after_decision.decision,
+                        "grant_id": grant_id,
+                        "decision": "allow_once",
+                        "file_written": gated_target.exists(),
+                    })
+                    sdk_events.append({
+                        "event": "tool.approval_allowed_and_written",
+                        "tool_name": "write_issue_digest",
+                        "grant_id": grant_id,
+                        "written_path": str(gated_target),
+                    })
+                else:
+                    blocked_batch = runtime.tools.execute_calls(
+                        [ProviderToolCall(id=f"call-write-blocked-{sid}", name="write_issue_digest", arguments=write_args)],
+                        context=read_ctx,
+                    )
+                    blocked_err = blocked_batch.results[0].error if blocked_batch.results else "Denied"
+                    approval_records.append({
+                        "tool_name": "write_issue_digest",
+                        "initial_policy_decision": policy_decision.decision,
+                        "approval_id": approval_id,
+                        "decision": "deny",
+                        "blocked_error": blocked_err,
+                        "file_written": gated_target.exists(),
+                    })
+                    sdk_events.append({
+                        "event": "tool.approval_denied_blocked",
+                        "tool_name": "write_issue_digest",
+                        "approval_id": approval_id,
+                        "blocked_error": blocked_err,
+                        "file_written": gated_target.exists(),
+                    })
+
+            # Digest, JSON and workbench land on disk only through the gated write tool.
+            dis_md, dis_json = _write_disagreement_artifacts(records=records, out_dir=out_dir)
+            report, contents = _build_digest_report(
+                repo=repo,
+                session_id=sid,
+                records=records,
+                out_dir=out_dir,
+                prior_memory_note=prior_memory_note,
+                cluster_summaries=cluster_summaries,
+                clusters=clusters,
+            )
+            digest_written: dict[str, bool] = {}
+            for fname, body in contents.items():
+                digest_written[fname] = _gated_write(
+                    runtime,
+                    sid=sid,
+                    out_dir=out_dir,
+                    filename=fname,
+                    content=body,
+                    allow=digest_approval == "allow_once",
+                    sdk_events=sdk_events,
+                    approval_records=approval_records,
+                )
+            sdk_turn_summary["digest_written"] = digest_written
+
+        # Save OpenMinion MemoryBundle for next week's recall
+        existing_items: list[dict[str, Any]] = []
+        if memory_path.exists():
+            existing_items = list(load_bundle(memory_path).items)
+        existing_items.append({
+            "session_id": sid,
+            "repo": repo,
+            "timestamp": _utc_now(),
+            "total_claims": len(records),
+            "verified": sum(1 for r in records if r.status == "VERIFIED"),
+            "unverified": sum(1 for r in records if r.status == "UNVERIFIED"),
+            "fallback": sum(1 for r in records if r.status == "FALLBACK"),
+        })
+        bundle = export_bundle(
+            existing_items[-10:],
+            metadata={"app": "quorum", "openminion_version": "0.1.26"},
+        )
+        save_bundle(bundle, memory_path)
+    finally:
+        runtime.close()
+
+    (out_dir / "sdk_events.json").write_text(
+        json.dumps({"summary": sdk_turn_summary, "events": sdk_events}, indent=2),
+        encoding="utf-8",
+    )
+    return {
+        "session_id": sid,
+        "status": "paused" if (stop_after is not None and len(records) < len(tasks)) else "completed",
+        "completed_claims": len(records),
+        "total_planned": len(tasks),
+        "run_jsonl": str(run_jsonl),
+        "digest_md": report.markdown_path,
+        "workbench_html": report.workbench_path,
+        "disagreement_md": str(dis_md),
+        "disagreement_json": str(dis_json),
+        "memory_bundle": str(memory_path),
+        "used_fallback": report.used_fallback,
+        "digest_written": digest_written,
+        "sdk_summary": sdk_turn_summary,
+    }
+
+
+def resume_digest(
+    *,
+    session_id: str,
+    out_dir: Path,
+    adapter_config: AdapterConfig,
+    approval_mode: ApprovalMode = "deny",
+    offline_issues: bool = False,
+    run_sdk_turn: bool = False,
+    digest_approval: ApprovalMode = "allow_once",
+) -> dict[str, Any]:
+    """Resume an interrupted Quorum session via APIRuntime + MemoryBundle + ToolRegistry without duplicating claims (T5)."""
+    plan_path = out_dir / "sessions" / session_id / "plan.json"
+    if not plan_path.exists():
+        raise FileNotFoundError(f"No session plan found at {plan_path}")
+    plan = json.loads(plan_path.read_text(encoding="utf-8"))
+    run_jsonl = out_dir / "run.jsonl"
+    existing_count = len(_load_existing_claims(run_jsonl))
+
+    res = run_digest(
+        repo=str(plan.get("repo") or "openminion/openminion"),
+        out_dir=out_dir,
+        adapter_config=adapter_config,
+        approval_mode=approval_mode,
+        session_id=session_id,
+        offline_issues=offline_issues,
+        run_sdk_turn=run_sdk_turn,
+        digest_approval=digest_approval,
+        resume_session=True,
+    )
+    final_records = _load_existing_claims(run_jsonl)
+    return {
+        **res,
+        "status": "resumed_completed",
+        "resumed_from_count": existing_count,
+        "completed_claims": len(final_records),
+        "unique_claims": len({r.call_index for r in final_records}),
+        "plan_restored": True,
+        # True only when a parent turn really ran with Agent.run(resume=True) on this session id.
+        "sdk_session_restored": bool(res["sdk_summary"].get("session_resumed")),
+    }
+
+
+def replay_call(run_jsonl: Path, *, call_index: int) -> ConsensusResult:
+    """Reproduce a single stored call deterministically with zero network (T6)."""
+    records = _load_existing_claims(run_jsonl)
+    for r in records:
+        if r.call_index == call_index:
+            return replay_consensus_record(r.model_dump())
+    raise KeyError(f"Call {call_index} not found in {run_jsonl}")

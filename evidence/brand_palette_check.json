@@ -1,0 +1,19 @@
+{
+  "ok": true,
+  "checked_files": [
+    "docs/quorum-mark.svg",
+    "docs/quorum-mark-dark.svg",
+    "docs/index.html",
+    "evidence/workbench.html",
+    "video/cards/title-card.html",
+    "video/cards/end-card.html",
+    "README.md"
+  ],
+  "allowed_palette_count": 23,
+  "required_fonts": [
+    "Space Grotesk",
+    "Inter",
+    "JetBrains Mono"
+  ],
+  "violations": []
+}

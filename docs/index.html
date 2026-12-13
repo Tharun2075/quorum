@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Quorum — openminion/openminion Consensus Workbench</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+<style>
+  :root, [data-theme="light"] {
+    --bg: #FAF8F3;
+    --surface: #FFFFFF;
+    --ink: #1B1F26;
+    --muted: #5C6470;
+    --line: #D9D5CC;
+    --accent: #26416B;
+    --tint: #E3EAF4;
+    --highlight: #D98E04;
+    --success: #2E7D4F;
+    --warn: #B7791F;
+    --error: #B3261E;
+    --status-fallback: #8C4A8F;
+  }
+  [data-theme="dark"] {
+    --bg: #13110E;
+    --surface: #1E1C19;
+    --ink: #F2EFE8;
+    --muted: #A39E94;
+    --line: #3A3630;
+    --accent: #8FB3E6;
+    --tint: #22314A;
+    --highlight: #F2B544;
+    --success: #6FCF97;
+    --warn: #E0B45A;
+    --error: #F28B82;
+    --status-fallback: #8C4A8F;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    line-height: 1.5;
+    font-size: 14px;
+  }
+  .container { max-width: 1180px; margin: 0 auto; padding: 24px 20px 56px; }
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 18px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  h1 {
+    margin: 0;
+    font-family: "Space Grotesk", "Inter", sans-serif;
+    font-size: 1.45rem;
+    letter-spacing: -0.02em;
+  }
+  .subtitle { margin: 2px 0 0; color: var(--muted); font-size: 0.88rem; }
+  .controls { display: flex; align-items: center; gap: 10px; }
+  button {
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    padding: 7px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary {
+    background: var(--accent);
+    color: var(--surface);
+    border-color: var(--accent);
+  }
+  .fallback-banner {
+    background: var(--error);
+    color: #FFFFFF;
+    padding: 12px 16px;
+    border-radius: 6px;
+    margin-bottom: 16px;
+    font-size: 0.88rem;
+  }
+  .fallback-banner code {
+    background: rgba(255, 255, 255, 0.18);
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-family: "JetBrains Mono", monospace;
+  }
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .metric {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .metric-label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+  }
+  .metric-val {
+    font-family: "Space Grotesk", "Inter", sans-serif;
+    font-size: 1.35rem;
+    font-weight: 700;
+    margin-top: 2px;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 18px;
+    align-items: start;
+  }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .panel-head {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--tint);
+  }
+  .panel-head h2 {
+    margin: 0;
+    font-family: "Space Grotesk", "Inter", sans-serif;
+    font-size: 0.96rem;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+  th, td {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+  }
+  th {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  tr.claim-row { cursor: pointer; }
+  tr.claim-row:hover { background: var(--tint); }
+  tr.claim-row.active { background: var(--tint); }
+  .mono {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font-size: 0.78rem;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 0.71rem;
+    font-weight: 700;
+    font-family: "JetBrains Mono", monospace;
+    border: 1px solid currentColor;
+  }
+  .badge-VERIFIED { color: var(--success); }
+  .badge-UNVERIFIED { color: var(--highlight); }
+  .badge-FALLBACK { color: var(--status-fallback); }
+  .badge-TIMEOUT { color: var(--error); }
+  .inspector { padding: 16px; }
+  .inspector-block { margin-bottom: 14px; }
+  .inspector-label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  pre.prompt-box {
+    margin: 0;
+    padding: 10px 12px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    white-space: pre-wrap;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.78rem;
+  }
+  .vote-item {
+    border-top: 1px solid var(--line);
+    padding: 10px 0;
+  }
+  .vote-item:first-child { border-top: none; }
+  .vote-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .tally-wrap { display: inline-flex; align-items: center; gap: 6px; }
+  .roster-bar {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-bottom: 18px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .roster-label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    margin-right: 4px;
+  }
+  .roster-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 5px;
+    border: 1px solid var(--line);
+    background: var(--tint);
+    font-size: 0.76rem;
+    color: var(--ink);
+  }
+  .footer {
+    margin-top: 24px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    font-size: 0.78rem;
+    color: var(--muted);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 10px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header class="topbar">
+    <div class="brand">
+      <!-- Quorum mark: three overlapping circles sharing one filled centre (accent + highlight only) -->
+      <svg width="36" height="36" viewBox="0 0 36 36" aria-label="Quorum mark">
+        <circle cx="15" cy="14" r="9" fill="none" stroke="var(--accent)" stroke-width="2.2" />
+        <circle cx="21" cy="14" r="9" fill="none" stroke="var(--accent)" stroke-width="2.2" />
+        <circle cx="18" cy="20" r="9" fill="none" stroke="var(--accent)" stroke-width="2.2" />
+        <circle cx="18" cy="16" r="3.4" fill="var(--highlight)" />
+      </svg>
+      <div>
+        <h1>Quorum — openminion/openminion Issue Digest</h1>
+        <p class="subtitle">
+          Consensus-gated OpenMinion 0.1.26 agent · Session <span class="mono">quorum-f9e8feae7c</span>
+        </p>
+      </div>
+    </div>
+    <div class="controls">
+      <button type="button" id="themeBtn">Toggle Dark/Light</button>
+    </div>
+  </header>
+
+  <div class="fallback-banner" role="alert"><strong>TESTED FALLBACK MODE ACTIVE:</strong> Hosted Cortensor routes unavailable (Cortensor router HTTP 502 at https://router1-t0.cortensor.app/api/v1/delegate: {&quot;type&quot;:&quot;https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-502/&quot;,&quot;title&quot;:&quot;Error 502: B; Portal optional per Hackathon #5 rules). Miners 1–3 ran on 3 distinct local open models and every fallback claim below is explicitly stamped <code>FALLBACK</code>.</div>
+
+  <section class="roster-bar" aria-label="Miner Roster and Models">
+    <span class="roster-label">Miner Roster (3 Distinct Models)</span>
+    <span class="roster-pill"><span class="mono">local-fallback-m1</span><span>mlx-qwen2.5-vl-7b-instruct-8bit</span></span><span class="roster-pill"><span class="mono">local-fallback-m2</span><span>mlx-community/gemma-4-e4b-it-8bit</span></span><span class="roster-pill"><span class="mono">local-fallback-m3</span><span>mlx-community/Qwen3-8B-4bit</span></span>
+  </section>
+
+  <section class="metrics" aria-label="Run summary">
+    <div class="metric">
+      <div class="metric-label">Claims Processed</div>
+      <div class="metric-val">10</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Verified</div>
+      <div class="metric-val" style="color: var(--success);">0</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Unverified (Split)</div>
+      <div class="metric-val" style="color: var(--highlight);">1</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Fallback</div>
+      <div class="metric-val" style="color: var(--status-fallback);">9</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Timeout</div>
+      <div class="metric-val" style="color: var(--error);">0</div>
+    </div>
+  </section>
+
+  <main class="layout">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Digest Claims &amp; Miner Tally Rings</h2>
+        <span class="mono">click any row to inspect or replay</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Tally</th>
+            <th>Claim &amp; Statement</th>
+            <th>Status</th>
+            <th>Score</th>
+          </tr>
+        </thead>
+        <tbody id="claimsBody"></tbody>
+      </table>
+    </section>
+
+    <aside class="panel">
+      <div class="panel-head">
+        <h2 id="inspectorTitle">Call Inspector</h2>
+        <button type="button" class="primary" id="replayBtn">Replay Call</button>
+      </div>
+      <div class="inspector" id="inspectorBody"></div>
+    </aside>
+  </main>
+
+  <footer class="footer">
+    <span>AI-generated issue digest; not professional, security, or legal advice. Verify critical claims against upstream source records.</span>
+    <span>Built on OpenMinion 0.1.26 (Apache-2.0) &amp; Cortensor /delegate + /validate (plain-text attribution; no endorsement implied).</span>
+  </footer>
+</div>
+
+<script id="quorum-data" type="application/json">{"report": {"repo": "openminion/openminion", "session_id": "quorum-f9e8feae7c", "generated_at": "2026-12-12T11:29:57.832647+00:00", "notice": "AI-generated issue digest; not professional, security, or legal advice. Verify critical claims against upstream source records.", "used_fallback": true, "fallback_reason": "Cortensor router HTTP 502 at https://router1-t0.cortensor.app/api/v1/delegate: {\"type\":\"https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-502/\",\"title\":\"Error 502: B", "total_claims": 10, "verified_count": 0, "unverified_count": 1, "fallback_count": 9, "timeout_count": 0, "split_rate": 0.1, "claims": [{"claim_id": "cluster-providers_and_llm", "call_index": 1, "cluster_name": "providers_and_llm", "issue_numbers": [1089, 1087, 1081, 1075, 1074], "statement": "[FALLBACK] The providers and LLM subsystem is affected by issues #1089, #1087, #1081, #1075, and #1074.", "status": "FALLBACK", "agreement_score": 0.8871, "miner_vote_summary": "3 miners, score=0.89, retried=False", "request_ids": ["chatcmpl-751f28a2-2a51-41ed-9036-94b7a152bf6e", "chatcmpl-18d22886-1085-4b80-81c3-24ecfea3c76f", "chatcmpl-278f2c84-ec2d-40c0-91a7-59df5c835c4d"], "approval_decision": "not_needed", "validate_verdict": null, "validate_request_id": null, "attached_miner_outputs": [{"miner_id": "local-fallback-m1", "model": "mlx-qwen2.5-vl-7b-instruct-8bit", "request_id": "chatcmpl-751f28a2-2a51-41ed-9036-94b7a152bf6e", "source": "local_fallback", "output": "The 'providers_and_llm' issue cluster in the OpenMinion SDK includes #1089 for a CLI feature request, #1087 for a bug in LLM decoding, #1081 for a configuration issue with provider temperature, #1075 for a configuration key issue, and #1074 for a performance and reliability issue with prompt handling."}, {"miner_id": "local-fallback-m2", "model": "mlx-community/gemma-4-e4b-it-8bit", "request_id": "chatcmpl-18d22886-1085-4b80-81c3-24ecfea3c76f", "source": "local_fallback", "output": "The providers and LLM subsystem is affected by issues #1089, #1087, #1081, #1075, and #1074."}, {"miner_id": "local-fallback-m3", "model": "mlx-community/Qwen3-8B-4bit", "request_id": "chatcmpl-278f2c84-ec2d-40c0-91a7-59df5c835c4d", "source": "local_fallback", "output": "The 'providers_and_llm' issue cluster affects the LLM subsystem with issues #1081, #1087, #1075, and #1074."}]}, {"claim_id": "cluster-cli_and_doctor", "call_index": 2, "cluster_name": "cli_and_doctor", "issue_numbers": [1103, 1098, 1097, 1088, 1082], "statement": "[FALLBACK] The 'cli_and_doctor' issue cluster affects the CLI and doctor subsystems with the following issues: #1082, #1097, #1098, #1088, and #1103.", "status": "FALLBACK", "agreement_score": 0.8748, "miner_vote_summary": "3 miners, score=0.87, retried=False", "request_ids": ["chatcmpl-57c71ae6-ef08-445b-9159-ec1402aa4967", "chatcmpl-9e1bd96d-218a-4dae-9b7e-00d9b51de88a", "chatcmpl-3b310e9f-2bae-4921-9d1c-829b79ace721"], "approval_decision": "not_needed", "validate_verdict": null, "validate_request_id": null, "attached_miner_outputs": [{"miner_id": "local-fallback-m1", "model": "mlx-qwen2.5-vl-7b-instruct-8bit", "request_id": "chatcmpl-57c71ae6-ef08-445b-9159-ec1402aa4967", "source": "local_fallback", "output": "The 'cli_and_doctor' issue cluster in the OpenMinion SDK includes #1103, #1098, #1097, #1088, and #1082, affecting the CLI and Doctor subsystems with various operational and functional bugs."}, {"miner_id": "local-fallback-m2", "model": "mlx-community/gemma-4-e4b-it-8bit", "request_id": "chatcmpl-9e1bd96d-218a-4dae-9b7e-00d9b51de88a", "source": "local_fallback", "output": "The `cli` subsystem has issues including agent list exiting with an `OperationalError` on fresh config (#1103), incorrect storage verification behavior (#1098, #1097), non-JSON output from `openminion doctor --json` when config is missing or `--check-turn` runs (#1088), and a request to add local documentation reading capabilities (#1082)."}, {"miner_id": "local-fallback-m3", "model": "mlx-community/Qwen3-8B-4bit", "request_id": "chatcmpl-3b310e9f-2bae-4921-9d1c-829b79ace721", "source": "local_fallback", "output": "The 'cli_and_doctor' issue cluster affects the CLI and doctor subsystems with the following issues: #1082, #1097, #1098, #1088, and #1103."}]}, {"claim_id": "cluster-config_and_storage", "call_index": 3, "cluster_name": "config_and_storage", "issue_numbers": [1055, 1052], "statement": "[FALLBACK] The 'config_and_storage' issue cluster in the OpenMinion SDK includes #1055, a bug where UTF-8 BOM in JSON config files causes a JSONDecodeError crash on Windows, and #1052, where the absence of the 'test-configs' directory in the repository breaks 9 tests on a clean clone.", "status": "FALLBACK", "agreement_score": 0.8786, "miner_vote_summary": "3 miners, score=0.88, retried=False", "request_ids": ["chatcmpl-79d4c254-09f5-47d3-a94a-9b376eabe4ee", "chatcmpl-7b6f1b75-82ac-449c-8db9-516978d4da8c", "chatcmpl-ca580d5a-1cd6-4dda-8843-6ab3402f6a7c"], "approval_decision": "not_needed", "validate_verdict": null, "validate_request_id": null, "attached_miner_outputs": [{"miner_id": "local-fallback-m1", "model": "mlx-qwen2.5-vl-7b-instruct-8bit", "request_id": "chatcmpl-79d4c254-09f5-47d3-a94a-9b376eabe4ee", "source": "local_fallback", "output": "The 'config_and_storage' issue cluster in the OpenMinion SDK includes #1055, a bug where UTF-8 BOM in JSON config files causes a JSONDecodeError crash on Windows, and #1052, where the absence of the 'test-configs' directory in the repository breaks 9 tests on a clean clone."}, {"miner_id": "local-fallback-m2", "model": "mlx-community/gemma-4-e4b-it-8bit", "request_id": "chatcmpl-7b6f1b75-82ac-449c-8db9-516978d4da8c", "source": "local_fallback", "output": "The 'config_and_storage' subsystem is affected by Issue #1055 regarding a JSONDecodeError crash on Windows due to UTF-8 BOM in JSON config files, and Issue #1052 concerning the test-configs directory not being in the repository, which breaks 9 tests on a clean clone."}, {"miner_id": "local-fallback-m3", "model": "mlx-community/Qwen3-8B-4bit", "request_id": "chatcmpl-ca580d5a-1cd6-4dda-8843-6ab3402f6a7c", "source": "local_fallback", "output": "The 'config_and_storage' issue cluster affects the configuration subsystem with issues #1055 and #1052."}]}, {"claim_id": "cluster-tools_and_security", "call_index": 4, "cluster_name": "tools_and_security", "issue_numbers": [1116, 1113, 1105, 1104, 1095], "statement": "[FALLBACK] The 'tools_and_security' issue cluster affects the SDK's tool handling and documentation, with issues #1095, #1104, #1105, #1113, and #1116.", "status": "FALLBACK", "agreement_score": 0.8808, "miner_vote_summary": "3 miners, score=0.88, retried=False", "request_ids": ["chatcmpl-001bb7bc-6239-4c73-b6e5-814c1e49419b", "chatcmpl-a918859c-1ecc-4c54-b24c-3437668afe45", "chatcmpl-9dbacdfd-98d3-4b77-87c4-b2333d38b6f6"], "approval_decision": "not_needed", "validate_verdict": null, "validate_request_id": null, "attached_miner_outputs": [{"miner_id": "local-fallback-m1", "model": "mlx-qwen2.5-vl-7b-instruct-8bit", "request_id": "chatcmpl-001bb7bc-6239-4c73-b6e5-814c1e49419b", "source": "local_fallback", "output": "The 'tools_and_security' issue cluster in the OpenMinion SDK includes #1116, #1113, #1105, #1104, and #1095, addressing various bugs, documentation errors, and security-related issues in the tools and security subsystems."}, {"miner_id": "local-fallback-m2", "model": "mlx-community/gemma-4-e4b-it-8bit", "request_id": "chatcmpl-a918859c-1ecc-4c54-b24c-3437668afe45", "source": "local_fallback", "output": "The tools and security subsystem has issues related to JSON coercion failures in optional/union arguments (#1116), incorrect documentation for the security-reviewer-readonly skill (#1113), silent risk reclassification due to tool argument typos (#1105), silent dropping of typos in forced_tools (#1104), and undocumented executed-tool metadata on AgentRunResult (#1095)."}, {"miner_id": "local-fallback-m3", "model": "mlx-community/Qwen3-8B-4bit", "request_id": "chatcmpl-9dbacdfd-98d3-4b77-87c4-b2333d38b6f6", "source": "local_fallback", "output": "The 'tools_and_security' issue cluster affects the SDK's tool handling and documentation, with issues #1095, #1104, #1105, #1113, and #1116."}]}, {"claim_id": "cluster-memory_and_runtime", "call_index": 5, "cluster_name": "memory_and_runtime", "issue_numbers": [1080], "statement": "[FALLBACK] The 'memory_and_runtime' issue cluster in the OpenMinion SDK affects the Agent Memory subsystem, specifically issue #1080, where a stored post_completion_critique can push a remembered fact out of the Agent Memory block.", "status": "FALLBACK", "agreement_score": 0.9659, "miner_vote_summary": "3 miners, score=0.97, retried=False", "request_ids": ["chatcmpl-d9d2e169-6ef5-4ffe-bf5d-941da90464a5", "chatcmpl-81aab026-92c5-4151-89d0-5a2b261b9fc4", "chatcmpl-2610647c-96d8-4cbf-9ee2-f654550274cb"], "approval_decision": "not_needed", "validate_verdict": null, "validate_request_id": null, "attached_miner_outputs": [{"miner_id": "local-fallback-m1", "model": "mlx-qwen2.5-vl-7b-instruct-8bit", "request_id": "chatcmpl-d9d2e169-6ef5-4ffe-bf5d-941da90464a5", "source": "local_fallback", "output": "The 'memory_and_runtime' issue cluster in the OpenMinion SDK affects the Agent Memory subsystem, specifically issue #1080, where a stored post_completion_critique can push a remembered fact out of the Agent Memory block."}, {"miner_id": "local-fallback-m2", "model": "mlx-community/gemma-4-e4b-it-8bit", "request_id": "chatcmpl-81aab026-92c5-4151-89d0-5a2b261b9fc4", "source": "local_fallback", "output": "The Agent Memory subsystem is affected by issue #1080, where a stored `post_completion_critique` can push a remembered fact out of the Agent Memory block."}, {"miner_id": "local-fallback-m3", "model": "mlx-community/Qwen3-8B-4bit", "request_id": "chatcmpl-2610647c-96d8-4cbf-9ee2-f654550274cb", "source": "local_fallback", "output": "The memory_and_runtime cluster affects the Agent Memory subsystem with issues #1080: memory: a stored post_completion_critique can push a remembered fact out of the Agent Memory block."}]}, {"claim_id": "cluster-docs_and_dx", "call_index": 6, "cluster_name": "docs_and_dx", "issue_numbers": [1111, 1109, 1107, 1077, 1054], "statement": "[FALLBACK] The 'docs_and_dx' cluster affects documentation and development tooling with issues #1111, #1109, and #1107, while other related issues include #1077 and #1054.", "status": "FALLBACK", "agreement_score": 0.8768, "miner_vote_summary": "3 miners, score=0.88, retried=False", "request_ids": ["chatcmpl-79b0d977-37e5-4339-b9f3-0443221baabd", "chatcmpl-0b7a2939-c24e-4626-a294-d9d2adc904f2", "chatcmpl-be291643-bfc6-48fa-aa6f-b31b1949dd87"], "approval_decision": "not_needed", "validate_verdict": null, "validate_request_id": null, "attached_miner_outputs": [{"miner_id": "local-fallback-m1", "model": "mlx-qwen2.5-vl-7b-instruct-8bit", "request_id": "chatcmpl-79b0d977-37e5-4339-b9f3-0443221baabd", "source": "local_fallback", "output": "The 'docs_and_dx' issue cluster in the OpenMinion SDK includes #1111, #1109, and #1107, focusing on documentation and development experience issues, and #1077 and #1054, addressing runtime packaging and daemon lifecycle issues."}, {"miner_id": "local-fallback-m2", "model": "mlx-community/gemma-4-e4b-it-8bit", "request_id": "chatcmpl-0b7a2939-c24e-4626-a294-d9d2adc904f2", "source": "local_fallback", "output": "The 'docs_and_dx' cluster affects documentation and development tooling with issues #1111, #1109, and #1107, while other related issues include #1077 and #1054."}, {"miner_id": "local-fallback-m3", "model": "mlx-community/Qwen3-8B-4bit", "request_id": "chatcmpl-be291643-bfc6-48fa-aa6f-b31b1949dd87", "source": "local_fallback", "output": "The 'docs_and_dx' issue cluster affects the documentation and command-line interface subsystem with issues #1111, #1109, #1107, and #1054."}]}, {"claim_id": "issue-1089", "call_index": 7, "cluster_name": "providers_and_llm", "issue_numbers": [1089], "statement": "[UNVERIFIED] Issue #1089 in OpenMinion reports the addition of a read-only `openminion models` view to list, show, and compare configured agent and provider facts, enabling operators to quickly assess available resources without routing, enforcement, or context budgeting.", "status": "UNVERIFIED", "agreement_score": 0.3562, "miner_vote_summary": "3 miners, score=0.36, retried=True", "request_ids": ["chatcmpl-86d6fe72-a1b6-4a15-9620-745ba39bdfbf", "chatcmpl-9c970d27-727d-4bc5-98ed-d568f3e0096f-split", "chatcmpl-f23ffe5b-c398-424e-920d-87195f127020-split"], "approval_decision": "deny", "validate_verdict": null, "validate_request_id": null, "attached_miner_outputs": [{"miner_id": "local-fallback-m1", "model": "mlx-qwen2.5-vl-7b-instruct-8bit", "request_id": "chatcmpl-86d6fe72-a1b6-4a15-9620-745ba39bdfbf", "source": "local_fallback", "output": "Issue #1089 in OpenMinion reports the addition of a read-only `openminion models` view to list, show, and compare configured agent and provider facts, enabling operators to quickly assess available resources without routing, enforcement, or context budgeting."}, {"miner_id": "local-fallback-m2-injected", "model": "mlx-community/gemma-4-e4b-it-8bit", "request_id": "chatcmpl-9c970d27-727d-4bc5-98ed-d568f3e0096f-split", "source": "injected_fault", "output": "Issue #1089 is an unrelated Windows UTF-8 BOM JSON decoder crash in legacy provider migration parsing."}, {"miner_id": "local-fallback-m3-injected", "model": "mlx-community/Qwen3-8B-4bit", "request_id": "chatcmpl-f23ffe5b-c398-424e-920d-87195f127020-split", "source": "injected_fault", "output": "Issue #1089 solely concerns workspace trust defaults and read-only path confinement during bare CLI startup outside a git worktree."}]}, {"claim_id": "issue-1087", "call_index": 8, "cluster_name": "providers_and_llm", "issue_numbers": [1087], "statement": "[FALLBACK] OpenMinion issue #1087 reports that `_decode_bridge_json_like` recursively parses JSON string arguments into a dictionary, which breaks `ClosureJudgment.final_answer`.", "status": "FALLBACK", "agreement_score": 0.9495, "miner_vote_summary": "3 miners, score=0.95, retried=False", "request_ids": ["chatcmpl-cc476196-f510-4a13-ad1e-94aa05af7df0", "chatcmpl-053f7a7e-7311-4805-bcf3-58a3b093645c", "chatcmpl-44fcee8f-9d81-4b7b-9274-a492c7fc69ff"], "approval_decision": "not_needed", "validate_verdict": null, "validate_request_id": null, "attached_miner_outputs": [{"miner_id": "local-fallback-m1", "model": "mlx-qwen2.5-vl-7b-instruct-8bit", "request_id": "chatcmpl-cc476196-f510-4a13-ad1e-94aa05af7df0", "source": "local_fallback", "output": "Issue #1087 in OpenMinion reports a bug where `_decode_bridge_json_like` recursively parses JSON string arguments into a dictionary, which breaks the `ClosureJudgment.final_answer` operation, affecting the model's ability to process certain JSON inputs correctly."}, {"miner_id": "local-fallback-m2", "model": "mlx-community/gemma-4-e4b-it-8bit", "request_id": "chatcmpl-053f7a7e-7311-4805-bcf3-58a3b093645c", "source": "local_fallback", "output": "OpenMinion issue #1087 reports that `_decode_bridge_json_like` recursively parses JSON string arguments into a dictionary, which breaks `ClosureJudgment.final_answer`."}, {"miner_id": "local-fallback-m3", "model": "mlx-community/Qwen3-8B-4bit", "request_id": "chatcmpl-44fcee8f-9d81-4b7b-9274-a492c7fc69ff", "source": "local_fallback", "output": "OpenMinion issue #1087 reports that the `_decode_bridge_json_like` function recursively parses JSON string arguments into a dictionary, causing the `ClosureJudgment.final_answer` to fail, with the immediate operational impact being incorrect or broken final answers in the specified environment."}]}, {"claim_id": "issue-1081", "call_index": 9, "cluster_name": "providers_and_llm", "issue_numbers": [1081], "statement": "[FALLBACK] OpenMinion issue #1081 reports that the configured `providers.<name>.temperature` in `agents.json` is ignored by the Ollama provider, resulting in every request being sent with `\"options\": {}` and the model running at its default temperature.", "status": "FALLBACK", "agreement_score": 0.8776, "miner_vote_summary": "3 miners, score=0.88, retried=False", "request_ids": ["chatcmpl-d927a2bf-5bf5-4931-b802-ec89ff89a6df", "chatcmpl-639efb5e-7fd2-4f99-998b-eb495bb1eb5c", "chatcmpl-cdfebed6-8485-4f4a-bb7e-8124e7d045ba"], "approval_decision": "not_needed", "validate_verdict": null, "validate_request_id": null, "attached_miner_outputs": [{"miner_id": "local-fallback-m1", "model": "mlx-qwen2.5-vl-7b-instruct-8bit", "request_id": "chatcmpl-d927a2bf-5bf5-4931-b802-ec89ff89a6df", "source": "local_fallback", "output": "Issue #1081 reports that the configured provider temperature is never sent to the Ollama provider due to the `generation_defaults` missing from the runtime config, leading to the model running at its default temperature."}, {"miner_id": "local-fallback-m2", "model": "mlx-community/gemma-4-e4b-it-8bit", "request_id": "chatcmpl-639efb5e-7fd2-4f99-998b-eb495bb1eb5c", "source": "local_fallback", "output": "OpenMinion issue #1081 reports that the configured `providers.<name>.temperature` in `agents.json` is ignored by the Ollama provider, resulting in every request being sent with `\"options\": {}` and the model running at its default temperature."}, {"miner_id": "local-fallback-m3", "model": "mlx-community/Qwen3-8B-4bit", "request_id": "chatcmpl-cdfebed6-8485-4f4a-bb7e-8124e7d045ba", "source": "local_fallback", "output": "OpenMinion issue #1081 reports that the `providers.<name>.temperature` configuration in `agents.json` is not applied when using the Ollama provider, resulting in the model defaulting to its own temperature setting instead of the configured one."}]}, {"claim_id": "issue-1075", "call_index": 10, "cluster_name": "providers_and_llm", "issue_numbers": [1075], "statement": "[FALLBACK] Issue #1075 reports that a model written as `agents.<id>.model` is silently dropped by the agent parser, while the supported per-agent key is `provider_config_overrides.model`, leading to potential configuration issues.", "status": "FALLBACK", "agreement_score": 0.8887, "miner_vote_summary": "3 miners, score=0.89, retried=False", "request_ids": ["chatcmpl-9f94702b-cec7-438b-8523-8a737cb204d7", "chatcmpl-edd0a680-8a5e-46bf-8556-8898fb75bb8a", "chatcmpl-f236e225-3c8d-4e07-b787-3dfa55bab0ff"], "approval_decision": "not_needed", "validate_verdict": null, "validate_request_id": null, "attached_miner_outputs": [{"miner_id": "local-fallback-m1", "model": "mlx-qwen2.5-vl-7b-instruct-8bit", "request_id": "chatcmpl-9f94702b-cec7-438b-8523-8a737cb204d7", "source": "local_fallback", "output": "Issue #1075 reports that a model written as `agents.<id>.model` is silently dropped by the agent parser, while the supported per-agent key is `provider_config_overrides.model`, leading to potential configuration issues."}, {"miner_id": "local-fallback-m2", "model": "mlx-community/gemma-4-e4b-it-8bit", "request_id": "chatcmpl-edd0a680-8a5e-46bf-8556-8898fb75bb8a", "source": "local_fallback", "output": "OpenMinion issue #1075 reports that the unsupported `agents.<id>.model` key is silently dropped because `AgentProfileConfig` lacks a `model` field and the agent parser does not read this key, with the supported per-agent key being `provider_config_overrides.model`."}, {"miner_id": "local-fallback-m3", "model": "mlx-community/Qwen3-8B-4bit", "request_id": "chatcmpl-f236e225-3c8d-4e07-b787-3dfa55bab0ff", "source": "local_fallback", "output": "OpenMinion issue #1075 reports that the unsupported `agents.<id>.model` key is silently dropped during configuration parsing, leading to potential loss of model configuration for agents without proper error notification."}]}], "markdown_path": "evidence/digest.md", "workbench_path": "evidence/workbench.html"}, "records": [{"call_index": 1, "claim_id": "cluster-providers_and_llm", "cluster_name": "providers_and_llm", "issue_numbers": [1089, 1087, 1081, 1075, 1074], "prompt": "Summarize the OpenMinion SDK issue cluster 'providers_and_llm' in one crisp factual sentence naming the affected subsystem and issue numbers: #1089: cli: add an offline openminion models view (list, show, compare); #1087: bug(llm): _decode_bridge_json_like recursively parses JSON string arguments into dict, breaking ClosureJudgment.final_answer; #1081: llm: the configured provider temperature is never sent (generation_defaults missing from the runtime config); #1075: [0.1.25] config: the unsupported agents.<id>.model key is dropped silently; the supported per-agent key is provider_config_overrides.model; #1074: [0.1.25] A one-line turn ships a ~45 KB (~11k-token) prompt and is retried 7x in the field (9x on current source) against an 8k TPM tier, failing with a truncated HTTP 413", "miners": [{"miner_id": "local-fallback-m1", "model": "mlx-qwen2.5-vl-7b-instruct-8bit", "output": "The 'providers_and_llm' issue cluster in the OpenMinion SDK includes #1089 for a CLI feature request, #1087 for a bug in LLM decoding, #1081 for a configuration issue with provider temperature, #1075 for a configuration key issue, and #1074 for a performance and reliability issue with prompt handling.", "normalized_output": "the providers and llm issue cluster in the openminion sdk includes #1089 for a cli feature request #1087 for a bug in llm decoding #1081 for a configuration issue with provider temperature #1075 for a configuration key issue and #1074 for a performance and reliability issue with prompt handling", "request_id": "chatcmpl-751f28a2-2a51-41ed-9036-94b7a152bf6e", "latency_ms": 1486.0, "source": "local_fallback", "is_fallback": true, "error": null}, {"miner_id": "local-fallback-m2", "model": "mlx-community/gemma-4-e4b-it-8bit", "output": "The providers and LLM subsystem is affected by issues #1089, #1087, #1081, #1075, and #1074.", "normalized_output": "the providers and llm subsystem is affected by issues #1089 #1087 #1081 #1075 and #1074", "request_id": "chatcmpl-18d22886-1085-4b80-81c3-24ecfea3c76f", "latency_ms": 877.9, "source": "local_fallback", "is_fallback": true, "error": null}, {"miner_id": "local-fallback-m3", "model": "mlx-community/Qwen3-8B-4bit", "output": "The 'providers_and_llm' issue cluster affects the LLM subsystem with issues #1081, #1087, #1075, and #1074.", "normalized_output": "the providers and llm issue cluster affects the llm subsystem with issues #1081 #1087 #1075 and #1074", "request_id": "chatcmpl-278f2c84-ec2d-40c0-91a7-59df5c835c4d", "latency_ms": 612.4, "source": "local_fallback", "is_fallback": true, "error": null}], "agreement_score": 0.8871, "threshold": 0.67, "status": "FALLBACK", "retried": false, "retry_miners": [], "approval_decision": "not_needed", "approval_id": null, "agreed_text": "The providers and LLM subsystem is affected by issues #1089, #1087, #1081, #1075, and #1074.", "validate_verdict": null, "validate_confidence": null, "validate_request_id": null, "request_ids": ["chatcmpl-751f28a2-2a51-41ed-9036-94b7a152bf6e", "chatcmpl-18d22886-1085-4b80-81c3-24ecfea3c76f", "chatcmpl-278f2c84-ec2d-40c0-91a7-59df5c835c4d"], "disagreement_reason": null, "fallback_reason": "Cortensor router HTTP 502 at https://router1-t0.cortensor.app/api/v1/delegate: {\"type\":\"https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-502/\",\"title\":\"Error 502: B", "timestamp": "2026-12-12T11:29:24.086239+00:00", "replay_inputs": {"threshold": 0.67, "miners": 3, "injected_split": false, "used_fallback": true}}, {"call_index": 2, "claim_id": "cluster-cli_and_doctor", "cluster_name": "cli_and_doctor", "issue_numbers": [1103, 1098, 1097, 1088, 1082], "prompt": "Summarize the OpenMinion SDK issue cluster 'cli_and_doctor' in one crisp factual sentence naming the affected subsystem and issue numbers: #1103: openminion agent list exits 1 on a fresh config: OperationalError: no such table: daemon_registry; #1098: cli: storage verify and migrate without --sqlite use a file named \":memory:\" instead of the home; #1097: cli: storage verify reports a failed quick_check as passed and exits 0; #1088: bug(cli): openminion doctor --json emits non-JSON output when config is missing or --check-turn runs; #1082: cli: add a local openminion docs reader (index, show, search, path)", "miners": [{"miner_id": "local-fallback-m1", "model": "mlx-qwen2.5-vl-7b-instruct-8bit", "output": "The 'cli_and_doctor' issue cluster in the OpenMinion SDK includes #1103, #1098, #1097, #1088, and #1082, affecting the CLI and Doctor subsystems with various operational and functional bugs.", "normalized_output": "the cli and doctor issue cluster in the openminion sdk includes #1103 #1098 #1097 #1088 and #1082 affecting the cli and doctor subsystems with various operational and functional bugs", "request_id": "chatcmpl-57c71ae6-ef08-445b-9159-ec1402aa4967", "latency_ms": 1168.8, "source": "local_fallback", "is_fallback": true, "error": null}, {"miner_id": "local-fallback-m2", "model": "mlx-community/gemma-4-e4b-it-8bit", "output": "The `cli` subsystem has issues including agent list exiting with an `OperationalError` on fresh config (#1103), incorrect storage verification behavior (#1098, #1097), non-JSON output from `openminion doctor --json` when config is missing or `--check-turn` runs (#1088), and a request to add local documentation reading capabilities (#1082).", "normalized_output": "the cli subsystem has issues including agent list exiting with an operationalerror on fresh config #1103 incorrect storage verification behavior #1098 #1097 non json output from openminion doctor json when config is missing or check turn runs #1088 and a request to add local documentation reading capabilities #1082", "request_id": "chatcmpl-9e1bd96d-218a-4dae-9b7e-00d9b51de88a", "latency_ms": 1489.3, "source": "local_fallback", "is_fallback": true, "error": null}, {"miner_id": "local-fallback-m3", "model": "mlx-community/Qwen3-8B-4bit", "output": "The 'cli_and_doctor' issue cluster affects the CLI and doctor subsystems with the following issues: #1082, #1097, #1098, #1088, and #1103.", "normalized_output": "the cli and doctor issue cluster affects the cli and doctor subsystems with the following issues #1082 #1097 #1098 #1088 and #1103", "request_id": "chatcmpl-3b310e9f-2bae-4921-9d1c-829b79ace721", "latency_ms": 695.1, "source": "local_fallback", "is_fallback": true, "error": null}], "agreement_score": 0.8748, "threshold": 0.67, "status": "FALLBACK", "retried": false, "retry_miners": [], "approval_decision": "not_needed", "approval_id": null, "agreed_text": "The 'cli_and_doctor' issue cluster affects the CLI and doctor subsystems with the following issues: #1082, #1097, #1098, #1088, and #1103.", "validate_verdict": null, "validate_confidence": null, "validate_request_id": null, "request_ids": ["chatcmpl-57c71ae6-ef08-445b-9159-ec1402aa4967", "chatcmpl-9e1bd96d-218a-4dae-9b7e-00d9b51de88a", "chatcmpl-3b310e9f-2bae-4921-9d1c-829b79ace721"], "disagreement_reason": null, "fallback_reason": "Cortensor router HTTP 502 at https://router1-t0.cortensor.app/api/v1/delegate: {\"type\":\"https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-502/\",\"title\":\"Error 502: B", "timestamp": "2026-12-12T11:29:27.950402+00:00", "replay_inputs": {"threshold": 0.67, "miners": 3, "injected_split": false, "used_fallback": true}}, {"call_index": 3, "claim_id": "cluster-config_and_storage", "cluster_name": "config_and_storage", "issue_numbers": [1055, 1052], "prompt": "Summarize the OpenMinion SDK issue cluster 'config_and_storage' in one crisp factual sentence naming the affected subsystem and issue numbers: #1055: [Bug] UTF-8 BOM in JSON config files causes JSONDecodeError crash on Windows; #1052: test-configs directory not in repo breaks 9 tests on a clean clone", "miners": [{"miner_id": "local-fallback-m1", "model": "mlx-qwen2.5-vl-7b-instruct-8bit", "output": "The 'config_and_storage' issue cluster in the OpenMinion SDK includes #1055, a bug where UTF-8 BOM in JSON config files causes a JSONDecodeError crash on Windows, and #1052, where the absence of the 'test-configs' directory in the repository breaks 9 tests on a clean clone.", "normalized_output": "the config and storage issue cluster in the openminion sdk includes #1055 a bug where utf 8 bom in json config files causes a jsondecodeerror crash on windows and #1052 where the absence of the test configs directory in the repository breaks 9 tests on a clean clone", "request_id": "chatcmpl-79d4c254-09f5-47d3-a94a-9b376eabe4ee", "latency_ms": 1337.3, "source": "local_fallback", "is_fallback": true, "error": null}, {"miner_id": "local-fallback-m2", "model": "mlx-community/gemma-4-e4b-it-8bit", "output": "The 'config_and_storage' subsystem is affected by Issue #1055 regarding a JSONDecodeError crash on Windows due to UTF-8 BOM in JSON config files, and Issue #1052 concerning the test-configs directory not being in the repository, which breaks 9 tests on a clean clone.", "normalized_output": "the config and storage subsystem is affected by issue #1055 regarding a jsondecodeerror crash on windows due to utf 8 bom in json config files and issue #1052 concerning the test configs directory not being in the repository which breaks 9 tests on a clean clone", "request_id": "chatcmpl-7b6f1b75-82ac-449c-8db9-516978d4da8c", "latency_ms": 1234.0, "source": "local_fallback", "is_fallback": true, "error": null}, {"miner_id": "local-fallback-m3", "model": "mlx-community/Qwen3-8B-4bit", "output": "The 'config_and_storage' issue cluster affects the configuration subsystem with issues #1055 and #1052.", "normalized_output": "the config and storage issue cluster affects the configuration subsystem with issues #1055 and #1052", "request_id": "chatcmpl-ca580d5a-1cd6-4dda-8843-6ab3402f6a7c", "latency_ms": 408.7, "source": "local_fallback", "is_fallback": true, "error": null}], "agreement_score": 0.8786, "threshold": 0.67, "status": "FALLBACK", "retried": false, "retry_miners": [], "approval_decision": "not_needed", "approval_id": null, "agreed_text": "The 'config_and_storage' issue cluster in the OpenMinion SDK includes #1055, a bug where UTF-8 BOM in JSON config files causes a JSONDecodeError crash on Windows, and #1052, where the absence of the 'test-configs' directory in the repository breaks 9 tests on a clean clone.", "validate_verdict": null, "validate_confidence": null, "validate_request_id": null, "request_ids": ["chatcmpl-79d4c254-09f5-47d3-a94a-9b376eabe4ee", "chatcmpl-7b6f1b75-82ac-449c-8db9-516978d4da8c", "chatcmpl-ca580d5a-1cd6-4dda-8843-6ab3402f6a7c"], "disagreement_reason": null, "fallback_reason": "Cortensor router HTTP 502 at https://router1-t0.cortensor.app/api/v1/delegate: {\"type\":\"https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-502/\",\"title\":\"Error 502: B", "timestamp": "2026-12-12T11:29:31.471293+00:00", "replay_inputs": {"threshold": 0.67, "miners": 3, "injected_split": false, "used_fallback": true}}, {"call_index": 4, "claim_id": "cluster-tools_and_security", "cluster_name": "tools_and_security", "issue_numbers": [1116, 1113, 1105, 1104, 1095], "prompt": "Summarize the OpenMinion SDK issue cluster 'tools_and_security' in one crisp factual sentence naming the affected subsystem and issue numbers: #1116: bug(tool): Optional/Union container & aliased @tool arguments fail stringified-JSON coercion; #1113: docs: the security-reviewer-readonly skill tells the operator to run \"openminion artifactctl view\", which is not an openminion subcommand; #1105: tools: @tool(min_scope=...) accepts any string; a casing-correct typo (READ_ONLYY) silently reclassifies the tool's risk; #1104: sdk: a typo in forced_tools is silently dropped with zero signal (construction, run result, and metadata are all indistinguishable from not setting it); #1095: SDK docs/API: executed-tool metadata (tool_execution_count, tool_verified, tool_results) exists on AgentRunResult.metadata but is undocumented", "miners": [{"miner_id": "local-fallback-m1", "model": "mlx-qwen2.5-vl-7b-instruct-8bit", "output": "The 'tools_and_security' issue cluster in the OpenMinion SDK includes #1116, #1113, #1105, #1104, and #1095, addressing various bugs, documentation errors, and security-related issues in the tools and security subsystems.", "normalized_output": "the tools and security issue cluster in the openminion sdk includes #1116 #1113 #1105 #1104 and #1095 addressing various bugs documentation errors and security related issues in the tools and security subsystems", "request_id": "chatcmpl-001bb7bc-6239-4c73-b6e5-814c1e49419b", "latency_ms": 1251.1, "source": "local_fallback", "is_fallback": true, "error": null}, {"miner_id": "local-fallback-m2", "model": "mlx-community/gemma-4-e4b-it-8bit", "output": "The tools and security subsystem has issues related to JSON coercion failures in optional/union arguments (#1116), incorrect documentation for the security-reviewer-readonly skill (#1113), silent risk reclassification due to tool argument typos (#1105), silent dropping of typos in forced_tools (#1104), and undocumented executed-tool metadata on AgentRunResult (#1095).", "normalized_output": "the tools and security subsystem has issues related to json coercion failures in optional union arguments #1116 incorrect documentation for the security reviewer readonly skill #1113 silent risk reclassification due to tool argument typos #1105 silent dropping of typos in forced tools #1104 and undocumented executed tool metadata on agentrunresult #1095", "request_id": "chatcmpl-a918859c-1ecc-4c54-b24c-3437668afe45", "latency_ms": 1534.6, "source": "local_fallback", "is_fallback": true, "error": null}, {"miner_id": "local-fallback-m3", "model": "mlx-community/Qwen3-8B-4bit", "output": "The 'tools_and_security' issue cluster affects the SDK's tool handling and documentation, with issues #1095, #1104, #1105, #1113, and #1116.", "normalized_output": "the tools and security issue cluster affects the sdk s tool handling and documentation with issues #1095 #1104 #1105 #1113 and #1116", "request_id": "chatcmpl-9dbacdfd-98d3-4b77-87c4-b2333d38b6f6", "latency_ms": 691.5, "source": "local_fallback", "is_fallback": true, "error": null}], "agreement_score": 0.8808, "threshold": 0.67, "status": "FALLBACK", "retried": false, "retry_miners": [], "approval_decision": "not_needed", "approval_id": null, "agreed_text": "The 'tools_and_security' issue cluster affects the SDK's tool handling and documentation, with issues #1095, #1104, #1105, #1113, and #1116.", "validate_verdict": null, "validate_confidence": null, "validate_request_id": null, "request_ids": ["chatcmpl-001bb7bc-6239-4c73-b6e5-814c1e49419b", "chatcmpl-a918859c-1ecc-4c54-b24c-3437668afe45", "chatcmpl-9dbacdfd-98d3-4b77-87c4-b2333d38b6f6"], "disagreement_reason": null, "fallback_reason": "Cortensor router HTTP 502 at https://router1-t0.cortensor.app/api/v1/delegate: {\"type\":\"https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-502/\",\"title\":\"Error 502: B", "timestamp": "2026-12-12T11:29:35.473456+00:00", "replay_inputs": {"threshold": 0.67, "miners": 3, "injected_split": false, "used_fallback": true}}, {"call_index": 5, "claim_id": "cluster-memory_and_runtime", "cluster_name": "memory_and_runtime", "issue_numbers": [1080], "prompt": "Summarize the OpenMinion SDK issue cluster 'memory_and_runtime' in one crisp factual sentence naming the affected subsystem and issue numbers: #1080: memory: a stored post_completion_critique can push a remembered fact out of the Agent Memory block", "miners": [{"miner_id": "local-fallback-m1", "model": "mlx-qwen2.5-vl-7b-instruct-8bit", "output": "The 'memory_and_runtime' issue cluster in the OpenMinion SDK affects the Agent Memory subsystem, specifically issue #1080, where a stored post_completion_critique can push a remembered fact out of the Agent Memory block.", "normalized_output": "the memory and runtime issue cluster in the openminion sdk affects the agent memory subsystem specifically issue #1080 where a stored post completion critique can push a remembered fact out of the agent memory block", "request_id": "chatcmpl-d9d2e169-6ef5-4ffe-bf5d-941da90464a5", "latency_ms": 984.3, "source": "local_fallback", "is_fallback": true, "error": null}, {"miner_id": "local-fallback-m2", "model": "mlx-community/gemma-4-e4b-it-8bit", "output": "The Agent Memory subsystem is affected by issue #1080, where a stored `post_completion_critique` can push a remembered fact out of the Agent Memory block.", "normalized_output": "the agent memory subsystem is affected by issue #1080 where a stored post completion critique can push a remembered fact out of the agent memory block", "request_id": "chatcmpl-81aab026-92c5-4151-89d0-5a2b261b9fc4", "latency_ms": 767.0, "source": "local_fallback", "is_fallback": true, "error": null}, {"miner_id": "local-fallback-m3", "model": "mlx-community/Qwen3-8B-4bit", "output": "The memory_and_runtime cluster affects the Agent Memory subsystem with issues #1080: memory: a stored post_completion_critique can push a remembered fact out of the Agent Memory block.", "normalized_output": "the memory and runtime cluster affects the agent memory subsystem with issues #1080 memory a stored post completion critique can push a remembered fact out of the agent memory block", "request_id": "chatcmpl-2610647c-96d8-4cbf-9ee2-f654550274cb", "latency_ms": 478.6, "source": "local_fallback", "is_fallback": true, "error": null}], "agreement_score": 0.9659, "threshold": 0.67, "status": "FALLBACK", "retried": false, "retry_miners": [], "approval_decision": "not_needed", "approval_id": null, "agreed_text": "The 'memory_and_runtime' issue cluster in the OpenMinion SDK affects the Agent Memory subsystem, specifically issue #1080, where a stored post_completion_critique can push a remembered fact out of the Agent Memory block.", "validate_verdict": null, "validate_confidence": null, "validate_request_id": null, "request_ids": ["chatcmpl-d9d2e169-6ef5-4ffe-bf5d-941da90464a5", "chatcmpl-81aab026-92c5-4151-89d0-5a2b261b9fc4", "chatcmpl-2610647c-96d8-4cbf-9ee2-f654550274cb"], "disagreement_reason": null, "fallback_reason": "Cortensor router HTTP 502 at https://router1-t0.cortensor.app/api/v1/delegate: {\"type\":\"https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-502/\",\"title\":\"Error 502: B", "timestamp": "2026-12-12T11:29:38.243374+00:00", "replay_inputs": {"threshold": 0.67, "miners": 3, "injected_split": false, "used_fallback": true}}, {"call_index": 6, "claim_id": "cluster-docs_and_dx", "cluster_name": "docs_and_dx", "issue_numbers": [1111, 1109, 1107, 1077, 1054], "prompt": "Summarize the OpenMinion SDK issue cluster 'docs_and_dx' in one crisp factual sentence naming the affected subsystem and issue numbers: #1111: docs: the opsctl command-plan example in system-operations.md fails with \"No such option: -a\"; #1109: docs: system-operations.md shows openminion debug module <name>, but the command requires --name; #1107: docs: make lint fails in a plain clone because the openminion-eval checkout it needs is not documented; #1077: Restore automatic runtime packaging dispatch after PyPI release; #1054: daemon serve outlives its deleted home and re-creates an empty skeleton on the next connection (0.1.25)", "miners": [{"miner_id": "local-fallback-m1", "model": "mlx-qwen2.5-vl-7b-instruct-8bit", "output": "The 'docs_and_dx' issue cluster in the OpenMinion SDK includes #1111, #1109, and #1107, focusing on documentation and development experience issues, and #1077 and #1054, addressing runtime packaging and daemon lifecycle issues.", "normalized_output": "the docs and dx issue cluster in the openminion sdk includes #1111 #1109 and #1107 focusing on documentation and development experience issues and #1077 and #1054 addressing runtime packaging and daemon lifecycle issues", "request_id": "chatcmpl-79b0d977-37e5-4339-b9f3-0443221baabd", "latency_ms": 1204.6, "source": "local_fallback", "is_fallback": true, "error": null}, {"miner_id": "local-fallback-m2", "model": "mlx-community/gemma-4-e4b-it-8bit", "output": "The 'docs_and_dx' cluster affects documentation and development tooling with issues #1111, #1109, and #1107, while other related issues include #1077 and #1054.", "normalized_output": "the docs and dx cluster affects documentation and development tooling with issues #1111 #1109 and #1107 while other related issues include #1077 and #1054", "request_id": "chatcmpl-0b7a2939-c24e-4626-a294-d9d2adc904f2", "latency_ms": 1007.8, "source": "local_fallback", "is_fallback": true, "error": null}, {"miner_id": "local-fallback-m3", "model": "mlx-community/Qwen3-8B-4bit", "output": "The 'docs_and_dx' issue cluster affects the documentation and command-line interface subsystem with issues #1111, #1109, #1107, and #1054.", "normalized_output": "the docs and dx issue cluster affects the documentation and command line interface subsystem with issues #1111 #1109 #1107 and #1054", "request_id": "chatcmpl-be291643-bfc6-48fa-aa6f-b31b1949dd87", "latency_ms": 609.5, "source": "local_fallback", "is_fallback": true, "error": null}], "agreement_score": 0.8768, "threshold": 0.67, "status": "FALLBACK", "retried": false, "retry_miners": [], "approval_decision": "not_needed", "approval_id": null, "agreed_text": "The 'docs_and_dx' cluster affects documentation and development tooling with issues #1111, #1109, and #1107, while other related issues include #1077 and #1054.", "validate_verdict": null, "validate_confidence": null, "validate_request_id": null, "request_ids": ["chatcmpl-79b0d977-37e5-4339-b9f3-0443221baabd", "chatcmpl-0b7a2939-c24e-4626-a294-d9d2adc904f2", "chatcmpl-be291643-bfc6-48fa-aa6f-b31b1949dd87"], "disagreement_reason": null, "fallback_reason": "Cortensor router HTTP 502 at https://router1-t0.cortensor.app/api/v1/delegate: {\"type\":\"https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-502/\",\"title\":\"Error 502: B", "timestamp": "2026-12-12T11:29:41.585488+00:00", "replay_inputs": {"threshold": 0.67, "miners": 3, "injected_split": false, "used_fallback": true}}, {"call_index": 7, "claim_id": "issue-1089", "cluster_name": "providers_and_llm", "issue_numbers": [1089], "prompt": "State in one factual sentence what OpenMinion issue #1089 reports and its immediate operational impact. Title: cli: add an offline openminion models view (list, show, compare). Excerpt: ## Summary\n\nAdd a read-only `openminion models` view over configured agent and provider facts, so operators can answer \"what can I use now?\" and \"can I run this on Ollama?\" without routing, enforcement or context budgeti", "miners": [{"miner_id": "local-fallback-m1", "model": "mlx-qwen2.5-vl-7b-instruct-8bit", "output": "Issue #1089 in OpenMinion reports the addition of a read-only `openminion models` view to list, show, and compare configured agent and provider facts, enabling operators to quickly assess available resources without routing, enforcement, or context budgeting.", "normalized_output": "issue #1089 in openminion reports the addition of a read only openminion models view to list show and compare configured agent and provider facts enabling operators to quickly assess available resources without routing enforcement or context budgeting", "request_id": "chatcmpl-86d6fe72-a1b6-4a15-9620-745ba39bdfbf", "latency_ms": 1033.5, "source": "local_fallback", "is_fallback": true, "error": null}, {"miner_id": "local-fallback-m2-injected", "model": "mlx-community/gemma-4-e4b-it-8bit", "output": "Issue #1089 is an unrelated Windows UTF-8 BOM JSON decoder crash in legacy provider migration parsing.", "normalized_output": "issue #1089 is an unrelated windows utf 8 bom json decoder crash in legacy provider migration parsing", "request_id": "chatcmpl-9c970d27-727d-4bc5-98ed-d568f3e0096f-split", "latency_ms": 781.6, "source": "injected_fault", "is_fallback": true, "error": null}, {"miner_id": "local-fallback-m3-injected", "model": "mlx-community/Qwen3-8B-4bit", "output": "Issue #1089 solely concerns workspace trust defaults and read-only path confinement during bare CLI startup outside a git worktree.", "normalized_output": "issue #1089 solely concerns workspace trust defaults and read only path confinement during bare cli startup outside a git worktree", "request_id": "chatcmpl-f23ffe5b-c398-424e-920d-87195f127020-split", "latency_ms": 776.7, "source": "injected_fault", "is_fallback": true, "error": null}], "agreement_score": 0.3562, "threshold": 0.67, "status": "UNVERIFIED", "retried": true, "retry_miners": [{"miner_id": "local-fallback-m1", "model": "mlx-qwen2.5-vl-7b-instruct-8bit", "output": "Issue #1089 in OpenMinion reports the addition of a read-only `openminion models` view to list, show, and compare configured agent and provider facts, enabling operators to quickly assess available resources without routing, enforcement, or context budgeting.", "normalized_output": "issue #1089 in openminion reports the addition of a read only openminion models view to list show and compare configured agent and provider facts enabling operators to quickly assess available resources without routing enforcement or context budgeting", "request_id": "chatcmpl-01ecdbb6-3857-4064-8236-58e7eaee6c3e", "latency_ms": 1140.0, "source": "local_fallback", "is_fallback": true, "error": null}, {"miner_id": "local-fallback-m2-injected", "model": "mlx-community/gemma-4-e4b-it-8bit", "output": "Issue #1089 is an unrelated Windows UTF-8 BOM JSON decoder crash in legacy provider migration parsing.", "normalized_output": "issue #1089 is an unrelated windows utf 8 bom json decoder crash in legacy provider migration parsing", "request_id": "chatcmpl-4456bf76-c825-4e3b-9e69-ed85177c7f7b-split", "latency_ms": 896.9, "source": "injected_fault", "is_fallback": true, "error": null}, {"miner_id": "local-fallback-m3-injected", "model": "mlx-community/Qwen3-8B-4bit", "output": "Issue #1089 solely concerns workspace trust defaults and read-only path confinement during bare CLI startup outside a git worktree.", "normalized_output": "issue #1089 solely concerns workspace trust defaults and read only path confinement during bare cli startup outside a git worktree", "request_id": "chatcmpl-24b54c8d-cf53-49bb-a29b-4313137cff06-split", "latency_ms": 673.5, "source": "injected_fault", "is_fallback": true, "error": null}], "approval_decision": "deny", "approval_id": "apr-issue-1089-1977b6", "agreed_text": "Issue #1089 in OpenMinion reports the addition of a read-only `openminion models` view to list, show, and compare configured agent and provider facts, enabling operators to quickly assess available resources without routing, enforcement, or context budgeting.", "validate_verdict": null, "validate_confidence": null, "validate_request_id": null, "request_ids": ["chatcmpl-86d6fe72-a1b6-4a15-9620-745ba39bdfbf", "chatcmpl-9c970d27-727d-4bc5-98ed-d568f3e0096f-split", "chatcmpl-f23ffe5b-c398-424e-920d-87195f127020-split"], "disagreement_reason": "miner vote split (score=0.36 < threshold=0.67; dissenting=local-fallback-m2-injected, local-fallback-m3-injected)", "fallback_reason": "Cortensor router HTTP 502 at https://router1-t0.cortensor.app/api/v1/delegate: {\"type\":\"https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-502/\",\"title\":\"Error 502: B", "timestamp": "2026-12-12T11:29:47.462634+00:00", "replay_inputs": {"threshold": 0.67, "miners": 3, "injected_split": true, "used_fallback": true}}, {"call_index": 8, "claim_id": "issue-1087", "cluster_name": "providers_and_llm", "issue_numbers": [1087], "prompt": "State in one factual sentence what OpenMinion issue #1087 reports and its immediate operational impact. Title: bug(llm): _decode_bridge_json_like recursively parses JSON string arguments into dict, breaking ClosureJudgment.final_answer. Excerpt: ### Environment\n- **OpenMinion version:** `0.1.26` (`main` @ `737d479`)\n- **OS / Python:** Windows 11, Python 3.12.6\n- **Provider / Model:** `gemini` (`openai`-compatible adapter, `gemini-3.1-flash-lite` / `gemini-3-flas", "miners": [{"miner_id": "local-fallback-m1", "model": "mlx-qwen2.5-vl-7b-instruct-8bit", "output": "Issue #1087 in OpenMinion reports a bug where `_decode_bridge_json_like` recursively parses JSON string arguments into a dictionary, which breaks the `ClosureJudgment.final_answer` operation, affecting the model's ability to process certain JSON inputs correctly.", "normalized_output": "issue #1087 in openminion reports a bug where decode bridge json like recursively parses json string arguments into a dictionary which breaks the closurejudgment final answer operation affecting the model s ability to process certain json inputs correctly", "request_id": "chatcmpl-cc476196-f510-4a13-ad1e-94aa05af7df0", "latency_ms": 1046.5, "source": "local_fallback", "is_fallback": true, "error": null}, {"miner_id": "local-fallback-m2", "model": "mlx-community/gemma-4-e4b-it-8bit", "output": "OpenMinion issue #1087 reports that `_decode_bridge_json_like` recursively parses JSON string arguments into a dictionary, which breaks `ClosureJudgment.final_answer`.", "normalized_output": "openminion issue #1087 reports that decode bridge json like recursively parses json string arguments into a dictionary which breaks closurejudgment final answer", "request_id": "chatcmpl-053f7a7e-7311-4805-bcf3-58a3b093645c", "latency_ms": 800.0, "source": "local_fallback", "is_fallback": true, "error": null}, {"miner_id": "local-fallback-m3", "model": "mlx-community/Qwen3-8B-4bit", "output": "OpenMinion issue #1087 reports that the `_decode_bridge_json_like` function recursively parses JSON string arguments into a dictionary, causing the `ClosureJudgment.final_answer` to fail, with the immediate operational impact being incorrect or broken final answers in the specified environment.", "normalized_output": "openminion issue #1087 reports that the decode bridge json like function recursively parses json string arguments into a dictionary causing the closurejudgment final answer to fail with the immediate operational impact being incorrect or broken final answers in the specified environment", "request_id": "chatcmpl-44fcee8f-9d81-4b7b-9274-a492c7fc69ff", "latency_ms": 931.1, "source": "local_fallback", "is_fallback": true, "error": null}], "agreement_score": 0.9495, "threshold": 0.67, "status": "FALLBACK", "retried": false, "retry_miners": [], "approval_decision": "not_needed", "approval_id": null, "agreed_text": "OpenMinion issue #1087 reports that `_decode_bridge_json_like` recursively parses JSON string arguments into a dictionary, which breaks `ClosureJudgment.final_answer`.", "validate_verdict": null, "validate_confidence": null, "validate_request_id": null, "request_ids": ["chatcmpl-cc476196-f510-4a13-ad1e-94aa05af7df0", "chatcmpl-053f7a7e-7311-4805-bcf3-58a3b093645c", "chatcmpl-44fcee8f-9d81-4b7b-9274-a492c7fc69ff"], "disagreement_reason": null, "fallback_reason": "Cortensor router HTTP 502 at https://router1-t0.cortensor.app/api/v1/delegate: {\"type\":\"https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-502/\",\"title\":\"Error 502: B", "timestamp": "2026-12-12T11:29:50.757808+00:00", "replay_inputs": {"threshold": 0.67, "miners": 3, "injected_split": false, "used_fallback": true}}, {"call_index": 9, "claim_id": "issue-1081", "cluster_name": "providers_and_llm", "issue_numbers": [1081], "prompt": "State in one factual sentence what OpenMinion issue #1081 reports and its immediate operational impact. Title: llm: the configured provider temperature is never sent (generation_defaults missing from the runtime config). Excerpt: ## Summary\n\n`providers.<name>.temperature` in `agents.json` has no effect on agent turns with the Ollama provider. `config init` writes it as 0.2, but every request goes out with `\"options\": {}`, so the model runs at its", "miners": [{"miner_id": "local-fallback-m1", "model": "mlx-qwen2.5-vl-7b-instruct-8bit", "output": "Issue #1081 reports that the configured provider temperature is never sent to the Ollama provider due to the `generation_defaults` missing from the runtime config, leading to the model running at its default temperature.", "normalized_output": "issue #1081 reports that the configured provider temperature is never sent to the ollama provider due to the generation defaults missing from the runtime config leading to the model running at its default temperature", "request_id": "chatcmpl-d927a2bf-5bf5-4931-b802-ec89ff89a6df", "latency_ms": 1057.5, "source": "local_fallback", "is_fallback": true, "error": null}, {"miner_id": "local-fallback-m2", "model": "mlx-community/gemma-4-e4b-it-8bit", "output": "OpenMinion issue #1081 reports that the configured `providers.<name>.temperature` in `agents.json` is ignored by the Ollama provider, resulting in every request being sent with `\"options\": {}` and the model running at its default temperature.", "normalized_output": "openminion issue #1081 reports that the configured providers name temperature in agents json is ignored by the ollama provider resulting in every request being sent with options and the model running at its default temperature", "request_id": "chatcmpl-639efb5e-7fd2-4f99-998b-eb495bb1eb5c", "latency_ms": 1087.9, "source": "local_fallback", "is_fallback": true, "error": null}, {"miner_id": "local-fallback-m3", "model": "mlx-community/Qwen3-8B-4bit", "output": "OpenMinion issue #1081 reports that the `providers.<name>.temperature` configuration in `agents.json` is not applied when using the Ollama provider, resulting in the model defaulting to its own temperature setting instead of the configured one.", "normalized_output": "openminion issue #1081 reports that the providers name temperature configuration in agents json is not applied when using the ollama provider resulting in the model defaulting to its own temperature setting instead of the configured one", "request_id": "chatcmpl-cdfebed6-8485-4f4a-bb7e-8124e7d045ba", "latency_ms": 868.7, "source": "local_fallback", "is_fallback": true, "error": null}], "agreement_score": 0.8776, "threshold": 0.67, "status": "FALLBACK", "retried": false, "retry_miners": [], "approval_decision": "not_needed", "approval_id": null, "agreed_text": "OpenMinion issue #1081 reports that the configured `providers.<name>.temperature` in `agents.json` is ignored by the Ollama provider, resulting in every request being sent with `\"options\": {}` and the model running at its default temperature.", "validate_verdict": null, "validate_confidence": null, "validate_request_id": null, "request_ids": ["chatcmpl-d927a2bf-5bf5-4931-b802-ec89ff89a6df", "chatcmpl-639efb5e-7fd2-4f99-998b-eb495bb1eb5c", "chatcmpl-cdfebed6-8485-4f4a-bb7e-8124e7d045ba"], "disagreement_reason": null, "fallback_reason": "Cortensor router HTTP 502 at https://router1-t0.cortensor.app/api/v1/delegate: {\"type\":\"https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-502/\",\"title\":\"Error 502: B", "timestamp": "2026-12-12T11:29:54.267309+00:00", "replay_inputs": {"threshold": 0.67, "miners": 3, "injected_split": false, "used_fallback": true}}, {"call_index": 10, "claim_id": "issue-1075", "cluster_name": "providers_and_llm", "issue_numbers": [1075], "prompt": "State in one factual sentence what OpenMinion issue #1075 reports and its immediate operational impact. Title: [0.1.25] config: the unsupported agents.<id>.model key is dropped silently; the supported per-agent key is provider_config_overrides.model. Excerpt: ## Summary\n\nA model written as `agents.<id>.model` is **accepted and dropped without a word**. `AgentProfileConfig` has no `model` field and the agent parser does not read the key; the supported per-agent key is `provide", "miners": [{"miner_id": "local-fallback-m1", "model": "mlx-qwen2.5-vl-7b-instruct-8bit", "output": "Issue #1075 reports that a model written as `agents.<id>.model` is silently dropped by the agent parser, while the supported per-agent key is `provider_config_overrides.model`, leading to potential configuration issues.", "normalized_output": "issue #1075 reports that a model written as agents id model is silently dropped by the agent parser while the supported per agent key is provider config overrides model leading to potential configuration issues", "request_id": "chatcmpl-9f94702b-cec7-438b-8523-8a737cb204d7", "latency_ms": 1037.5, "source": "local_fallback", "is_fallback": true, "error": null}, {"miner_id": "local-fallback-m2", "model": "mlx-community/gemma-4-e4b-it-8bit", "output": "OpenMinion issue #1075 reports that the unsupported `agents.<id>.model` key is silently dropped because `AgentProfileConfig` lacks a `model` field and the agent parser does not read this key, with the supported per-agent key being `provider_config_overrides.model`.", "normalized_output": "openminion issue #1075 reports that the unsupported agents id model key is silently dropped because agentprofileconfig lacks a model field and the agent parser does not read this key with the supported per agent key being provider config overrides model", "request_id": "chatcmpl-edd0a680-8a5e-46bf-8556-8898fb75bb8a", "latency_ms": 1225.9, "source": "local_fallback", "is_fallback": true, "error": null}, {"miner_id": "local-fallback-m3", "model": "mlx-community/Qwen3-8B-4bit", "output": "OpenMinion issue #1075 reports that the unsupported `agents.<id>.model` key is silently dropped during configuration parsing, leading to potential loss of model configuration for agents without proper error notification.", "normalized_output": "openminion issue #1075 reports that the unsupported agents id model key is silently dropped during configuration parsing leading to potential loss of model configuration for agents without proper error notification", "request_id": "chatcmpl-f236e225-3c8d-4e07-b787-3dfa55bab0ff", "latency_ms": 772.3, "source": "local_fallback", "is_fallback": true, "error": null}], "agreement_score": 0.8887, "threshold": 0.67, "status": "FALLBACK", "retried": false, "retry_miners": [], "approval_decision": "not_needed", "approval_id": null, "agreed_text": "Issue #1075 reports that a model written as `agents.<id>.model` is silently dropped by the agent parser, while the supported per-agent key is `provider_config_overrides.model`, leading to potential configuration issues.", "validate_verdict": null, "validate_confidence": null, "validate_request_id": null, "request_ids": ["chatcmpl-9f94702b-cec7-438b-8523-8a737cb204d7", "chatcmpl-edd0a680-8a5e-46bf-8556-8898fb75bb8a", "chatcmpl-f236e225-3c8d-4e07-b787-3dfa55bab0ff"], "disagreement_reason": null, "fallback_reason": "Cortensor router HTTP 502 at https://router1-t0.cortensor.app/api/v1/delegate: {\"type\":\"https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-502/\",\"title\":\"Error 502: B", "timestamp": "2026-12-12T11:29:57.818143+00:00", "replay_inputs": {"threshold": 0.67, "miners": 3, "injected_split": false, "used_fallback": true}}]}</script>
+<script>
+(() => {
+  const data = JSON.parse(document.getElementById("quorum-data").textContent);
+  const records = data.records || [];
+  let selectedIdx = records.length ? 0 : -1;
+
+  function renderTallyRing(rec, filledCount) {
+    const total = Math.max(rec.miners.length, 3);
+    const isSplit = rec.status === "UNVERIFIED" || rec.status === "TIMEOUT";
+    const r = 10;
+    const c = 2 * Math.PI * r;
+    const segLen = c / total;
+    const gap = 3;
+    let arcs = "";
+    for (let i = 0; i < total; i++) {
+      const offset = -(i * segLen);
+      const isFilled = !isSplit && i < filledCount;
+      const stroke = isSplit
+        ? "var(--highlight)"
+        : (rec.status === "FALLBACK" ? "var(--status-fallback)" : "var(--accent)");
+      const dash = isFilled ? `${Math.max(1, segLen - gap)} ${c}` : `0 ${c}`;
+      arcs += `<circle cx="14" cy="14" r="${r}" fill="none" stroke="${stroke}" stroke-width="3.2" stroke-dasharray="${dash}" stroke-dashoffset="${offset}" transform="rotate(-90 14 14)" />`;
+    }
+    return `<svg width="28" height="28" viewBox="0 0 28 28" aria-label="Tally ring">
+      <circle cx="14" cy="14" r="${r}" fill="none" stroke="var(--line)" stroke-width="2.5" />
+      ${arcs}
+    </svg>`;
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById("claimsBody");
+    tbody.innerHTML = "";
+    records.forEach((rec, idx) => {
+      const tr = document.createElement("tr");
+      tr.className = "claim-row" + (idx === selectedIdx ? " active" : "");
+      const summary = rec.agreed_text || rec.disagreement_reason || "";
+      tr.innerHTML = `
+        <td class="mono">${rec.call_index}</td>
+        <td><div class="tally-wrap">${renderTallyRing(rec, rec.miners.length)}</div></td>
+        <td>
+          <div class="mono" style="color: var(--muted);">${rec.claim_id} · ${rec.cluster_name}</div>
+          <div>${escapeHtml(summary.slice(0, 140))}</div>
+        </td>
+        <td><span class="badge badge-${rec.status}">${rec.status}</span></td>
+        <td class="mono">${rec.agreement_score.toFixed(2)}</td>
+      `;
+      tr.addEventListener("click", () => {
+        selectedIdx = idx;
+        renderTable();
+        renderInspector(rec, rec.miners.length);
+      });
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderInspector(rec, visibleVotes) {
+    const title = document.getElementById("inspectorTitle");
+    const body = document.getElementById("inspectorBody");
+    if (!rec) {
+      title.textContent = "Call Inspector";
+      body.innerHTML = "<p>No calls recorded.</p>";
+      return;
+    }
+    title.textContent = `Call #${rec.call_index} · ${rec.claim_id}`;
+    const rids = (rec.request_ids || []).map(x => `<code>${escapeHtml(x)}</code>`).join(", ") || "none";
+    const shownVotes = rec.miners.slice(0, visibleVotes);
+    const votesHtml = shownVotes.map(m => `
+      <div class="vote-item">
+        <div class="vote-meta">
+          <span>${escapeHtml(m.miner_id)} · <strong>${escapeHtml(m.model)}</strong> (${escapeHtml(m.source)})</span>
+          <span>${escapeHtml(m.request_id)} · ${m.latency_ms} ms</span>
+        </div>
+        <div>${escapeHtml(m.output)}</div>
+      </div>
+    `).join("") || "<p class='mono'>No miner outputs.</p>";
+
+    body.innerHTML = `
+      <div class="inspector-block">
+        <div class="inspector-label">Tally &amp; Gate Decision</div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          ${renderTallyRing(rec, visibleVotes)}
+          <span class="badge badge-${rec.status}">${rec.status}</span>
+          <span class="mono">score=${rec.agreement_score.toFixed(2)} (threshold=${rec.threshold.toFixed(2)})</span>
+          <span class="mono">retried=${rec.retried} · approval=${rec.approval_decision}</span>
+        </div>
+      </div>
+      <div class="inspector-block">
+        <div class="inspector-label">Prompt</div>
+        <pre class="prompt-box">${escapeHtml(rec.prompt)}</pre>
+      </div>
+      <div class="inspector-block">
+        <div class="inspector-label">Request IDs</div>
+        <div class="mono">${rids}</div>
+      </div>
+      <div class="inspector-block">
+        <div class="inspector-label">Miner Votes (${shownVotes.length} / ${rec.miners.length})</div>
+        ${votesHtml}
+      </div>
+    `;
+  }
+
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  document.getElementById("replayBtn").addEventListener("click", () => {
+    if (selectedIdx < 0 || !records[selectedIdx]) return;
+    const rec = records[selectedIdx];
+    let step = 0;
+    const total = Math.max(1, rec.miners.length);
+    renderInspector(rec, 0);
+    const timer = setInterval(() => {
+      step += 1;
+      renderInspector(rec, Math.min(step, rec.miners.length));
+      if (step >= total) clearInterval(timer);
+    }, 350);
+  });
+
+  document.getElementById("themeBtn").addEventListener("click", () => {
+    const root = document.documentElement;
+    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+  });
+
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("theme") === "dark") {
+    document.documentElement.dataset.theme = "dark";
+  }
+  const callParam = parseInt(params.get("call") || "", 10);
+  if (!Number.isNaN(callParam)) {
+    const found = records.findIndex(r => r.call_index === callParam);
+    if (found >= 0) selectedIdx = found;
+  }
+
+  renderTable();
+  if (selectedIdx >= 0) renderInspector(records[selectedIdx], records[selectedIdx].miners.length);
+})();
+</script>
+</body>
+</html>

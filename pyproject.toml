@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "quorum-cortensor"
+version = "0.1.0"
+description = "Consensus-gated OpenMinion 0.1 agent on Cortensor (/delegate + /validate) producing verifiable issue digests."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [
+  { name = "Dr. Tharun Reddy Kandukuri", email = "info@thatched.ai" }
+]
+dependencies = [
+  "openminion==0.1.26",
+  "pydantic>=2.0,<3.0",
+  "httpx>=0.27",
+  "typer>=0.12",
+  "rich>=13.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+]
+
+[project.scripts]
+quorum = "quorum.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

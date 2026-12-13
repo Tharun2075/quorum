@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Cross-platform helper to pull & expose open models for Quorum's local fallback consensus.
+# Writes .env and prints one eval-able export line to stdout (status messages go to stderr).
+# Usage:
+#   eval "$(./scripts/start_local_miners.sh ollama)"   # Linux / macOS Ollama (single port, 3 distinct models)
+#   eval "$(./scripts/start_local_miners.sh mlx)"      # Apple Silicon macOS with mlx-lm installed
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+MODE="${1:-ollama}"
+ENV_FILE="$ROOT_DIR/.env"
+
+if [[ "$MODE" == "ollama" ]]; then
+  if ! command -v ollama >/dev/null 2>&1; then
+    echo "ollama CLI not found. Install from https://ollama.com or run: $0 mlx" >&2
+    exit 1
+  fi
+  echo "Pulling 3 distinct small open models via Ollama..." >&2
+  ollama pull qwen2.5:7b >&2
+  ollama pull gemma3:4b >&2
+  ollama pull qwen3:8b >&2
+  QUORUM_LOCAL_BASE_URL="http://127.0.0.1:11434/v1"
+  QUORUM_LOCAL_MODEL="qwen2.5:7b"
+  QUORUM_LOCAL_MINERS="http://127.0.0.1:11434/v1|qwen2.5:7b|m1;http://127.0.0.1:11434/v1|gemma3:4b|m2;http://127.0.0.1:11434/v1|qwen3:8b|m3"
+elif [[ "$MODE" == "mlx" ]]; then
+  if ! command -v mlx_lm.server >/dev/null 2>&1; then
+    echo "mlx_lm.server not found. Install via: pip install mlx-lm" >&2
+    exit 1
+  fi
+  M1_MODEL="${QUORUM_M1_MODEL:-mlx-community/Qwen2.5-VL-7B-Instruct-8bit}"
+  M2_MODEL="${QUORUM_M2_MODEL:-mlx-community/gemma-4-e4b-it-8bit}"
+  M3_MODEL="${QUORUM_M3_MODEL:-mlx-community/Qwen3-8B-4bit}"
+  echo "Starting 3 distinct MLX servers on :8082, :8091, :8092 (evidence models)..." >&2
+  mlx_lm.server --model "$M1_MODEL" --host 127.0.0.1 --port 8082 > /tmp/quorum-mlx-8082.log 2>&1 &
+  mlx_lm.server --model "$M2_MODEL" --host 127.0.0.1 --port 8091 > /tmp/quorum-mlx-8091.log 2>&1 &
+  mlx_lm.server --model "$M3_MODEL" --host 127.0.0.1 --port 8092 > /tmp/quorum-mlx-8092.log 2>&1 &
+  QUORUM_LOCAL_BASE_URL="http://127.0.0.1:8082/v1"
+  QUORUM_LOCAL_MODEL="$M1_MODEL"
+  QUORUM_LOCAL_MINERS="http://127.0.0.1:8082/v1|$M1_MODEL|m1;http://127.0.0.1:8091/v1|$M2_MODEL|m2;http://127.0.0.1:8092/v1|$M3_MODEL|m3"
+  echo "Servers launching in background (logs in /tmp/quorum-mlx-*.log). Verify with: quorum probe" >&2
+else
+  echo "Unknown mode: $MODE (choose 'ollama' or 'mlx')" >&2
+  exit 1
+fi
+
+# Local servers ignore the key, but OpenMinion `doctor` fails without a non-empty one.
+QUORUM_LOCAL_API_KEY="${QUORUM_LOCAL_API_KEY:-local-mlx}"
+
+cat > "$ENV_FILE" <<EOF
+QUORUM_LOCAL_API_KEY="$QUORUM_LOCAL_API_KEY"
+QUORUM_LOCAL_BASE_URL="$QUORUM_LOCAL_BASE_URL"
+QUORUM_LOCAL_MODEL="$QUORUM_LOCAL_MODEL"
+QUORUM_LOCAL_MINERS="$QUORUM_LOCAL_MINERS"
+EOF
+echo "Wrote $ENV_FILE. Run quorum probe or quorum digest directly." >&2
+printf 'export QUORUM_LOCAL_API_KEY=%q QUORUM_LOCAL_BASE_URL=%q QUORUM_LOCAL_MODEL=%q QUORUM_LOCAL_MINERS=%q\n' \
+  "$QUORUM_LOCAL_API_KEY" "$QUORUM_LOCAL_BASE_URL" "$QUORUM_LOCAL_MODEL" "$QUORUM_LOCAL_MINERS"
