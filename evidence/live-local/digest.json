@@ -1,16 +1,17 @@
 {
   "repo": "openminion/openminion",
-  "session_id": "quorum-5d609e7797",
-  "generated_at": "2026-12-13T10:18:42.289865+00:00",
+  "session_id": "quorum-77cfceb6a3",
+  "generated_at": "2026-12-13T13:29:07.469751+00:00",
   "notice": "AI-generated issue digest; not professional, security, or legal advice. Verify critical claims against upstream source records.",
-  "used_fallback": false,
-  "fallback_reason": null,
+  "used_standin": false,
+  "standin_reason": null,
   "total_claims": 10,
-  "verified_count": 6,
-  "unverified_count": 4,
+  "verified_count": 8,
+  "unverified_count": 2,
   "fallback_count": 0,
+  "overridden_count": 0,
   "timeout_count": 0,
-  "split_rate": 0.4,
+  "split_rate": 0.2,
   "claims": [
     {
       "claim_id": "cluster-providers_and_llm",
@@ -23,14 +24,14 @@
         1068,
         1050
       ],
-      "statement": "Issues in the OpenMinion SDK's LLM providers and JSON handling, including recursive parsing, missing configuration parameters, prompt truncation, and invalid port handling.",
+      "statement": "The providers_and_llm subsystem has issues with JSON parsing, temperature configuration, prompt size limits, IPv6 proxy handling, and closure judgment failures, affecting issue numbers 1050, 1068, 1074, 1081, and 1087.",
       "status": "VERIFIED",
-      "agreement_score": 0.9583,
+      "agreement_score": 0.964,
       "miner_vote_summary": "3 miners, score=0.96, retried=False",
       "request_ids": [
-        "chatcmpl-ce36c7b4-ac75-4f2d-a2b4-415cfbf300a5",
-        "chatcmpl-ba661649-2851-4a91-aed8-9a4de0715758",
-        "chatcmpl-a7072587-c94e-41f0-8802-0aa6af203835"
+        "chatcmpl-3594dda2-9970-49c0-84ea-3dd394b0188e",
+        "chatcmpl-5e7409b0-b979-4c4b-894a-1d3a6a15ac94",
+        "chatcmpl-9de3df09-618e-4443-81cf-a0b341f43c4e"
       ],
       "approval_decision": "not_needed",
       "validate_verdict": null,
@@ -48,14 +49,14 @@
         1089,
         1088
       ],
-      "statement": "The cli_and_doctor subsystem has multiple issues related to command-line interface functionality and diagnostics, including errors in storage verification, incorrect exit codes, and JSON output problems.",
+      "statement": "CLI commands for storage verification and migration, doctor checks, and model views are inconsistent and incomplete, with issues in version 0.1.24-0.1.26 and dev branch.",
       "status": "VERIFIED",
-      "agreement_score": 0.9567,
-      "miner_vote_summary": "3 miners, score=0.96, retried=False",
+      "agreement_score": 1.0,
+      "miner_vote_summary": "3 miners, score=1.00, retried=False",
       "request_ids": [
-        "chatcmpl-c2af232a-2806-4969-bba8-f189f4eb8ec6",
-        "chatcmpl-2e12b478-b09a-4cd4-9ed7-17b4cad5ccd0",
-        "chatcmpl-28f291c7-2142-42b5-8fc1-91b35100b63b"
+        "chatcmpl-4d4acb2a-4a16-4270-a8a2-fbbcbae81603",
+        "chatcmpl-a2b20c5e-e466-40ff-a1de-2a113b1e40f9",
+        "chatcmpl-be409a05-f30b-4009-99bc-5b8e1dc4b218"
       ],
       "approval_decision": "not_needed",
       "validate_verdict": null,
@@ -71,41 +72,19 @@
         1066,
         1055
       ],
-      "statement": "[UNVERIFIED] Issues #1075, #1066, and #1055 in the OpenMinion SDK relate to configuration and storage, specifically handling unsupported agent keys, legacy provider errors, and UTF-8 BOM in JSON config files.",
-      "status": "UNVERIFIED",
-      "agreement_score": 0.6502,
-      "miner_vote_summary": "3 miners, score=0.65, retried=True",
+      "statement": "The config_and_storage subsystem has issues with agent model key handling, legacy provider error, and UTF-8 BOM causing JSONDecodeError on Windows in version 0.1.25.",
+      "status": "VERIFIED",
+      "agreement_score": 0.9783,
+      "miner_vote_summary": "3 miners, score=0.98, retried=False",
       "request_ids": [
-        "chatcmpl-10ca6974-4949-4c52-9547-82b92ecf639d",
-        "chatcmpl-72ac9bbe-2753-4462-bd80-4be028a0a3c5",
-        "chatcmpl-d1171a6f-7eba-4630-9e1b-f757116cfb09"
+        "chatcmpl-abd2fc0e-b6a1-433f-bd02-15c4c86d17ed",
+        "chatcmpl-6d78bb98-93b0-4d3a-88e5-06209bbcfffb",
+        "chatcmpl-119df266-212a-423a-a3e1-b23ffa50bb65"
       ],
-      "approval_decision": "deny",
+      "approval_decision": "not_needed",
       "validate_verdict": null,
       "validate_request_id": null,
-      "attached_miner_outputs": [
-        {
-          "miner_id": "local-fallback-m1",
-          "model": "mlx-community/Qwen2.5-VL-7B-Instruct-8bit",
-          "request_id": "chatcmpl-10ca6974-4949-4c52-9547-82b92ecf639d",
-          "source": "local_fallback",
-          "output": "{\n  \"label\": \"config_and_storage\",\n  \"issues\": [1075, 1066, 1055],\n  \"summary\": \"Issues #1075, #1066, and #1055 in the OpenMinion SDK relate to configuration and storage, specifically handling unsupported agent keys, legacy provider errors, and UTF-8 BOM in JSON config files.\",\n  \"priority\": \"P2\",\n  \"next_action\": \"Update the configuration handling to properly validate and handle agent keys and provider overrides, and address the JSONDecodeError crash due to UTF-8 BOM in Windows.\"\n}"
-        },
-        {
-          "miner_id": "local-fallback-m2",
-          "model": "mlx-community/gemma-4-e4b-it-8bit",
-          "request_id": "chatcmpl-72ac9bbe-2753-4462-bd80-4be028a0a3c5",
-          "source": "local_fallback",
-          "output": "{\"label\": \"config_and_storage\", \"issues\": [1075, 1066, 1055], \"summary\": \"The config subsystem has issues with silently dropping unsupported agent model keys (#1075), legacy provider configuration handling (#1066), and JSON decoding crashes due to UTF-8 BOM in config files (#1055).\", \"priority\": \"P2\", \"next_action\": \"Update OpenMinionConfig.from_dict() to explicitly handle or reject the legacy 'provider' key as per issue #1066.\"}"
-        },
-        {
-          "miner_id": "local-fallback-m3",
-          "model": "mlx-community/Qwen3-8B-4bit",
-          "request_id": "chatcmpl-d1171a6f-7eba-4630-9e1b-f757116cfb09",
-          "source": "local_fallback",
-          "output": "{\"label\": \"config_and_storage\", \"issues\": [1055, 1066, 1075], \"summary\": \"The config_and_storage subsystem has issues with config key handling and UTF-8 BOM decoding causing crashes on Windows (issues #1055, #1066, #1075).\", \"priority\": \"P1\", \"next_action\": \"Fix JSONDecodeError handling in config parsing and update legacy provider error messages in OpenMinionConfig.from_dict()\"}"
-        }
-      ]
+      "attached_miner_outputs": []
     },
     {
       "claim_id": "cluster-tools_and_security",
@@ -117,41 +96,19 @@
         1104,
         1086
       ],
-      "statement": "[UNVERIFIED] The OpenMinion SDK exhibits multiple security and tooling issues, including JSON coercion failures, typo-induced misclassification, and inadequate command detection.",
-      "status": "UNVERIFIED",
-      "agreement_score": 0.6332,
-      "miner_vote_summary": "3 miners, score=0.63, retried=True",
+      "statement": "Security and tooling issues in OpenMinion SDK, including JSON coercion bugs, typo-related tool misclassification, forced tool silent drop, and dangerous command detection limitations.",
+      "status": "VERIFIED",
+      "agreement_score": 0.9605,
+      "miner_vote_summary": "3 miners, score=0.96, retried=False",
       "request_ids": [
-        "chatcmpl-422dc4db-1b27-439e-9002-3391aa7b18e0",
-        "chatcmpl-beb5094a-cf74-4abb-9e40-fd56dfc0092a",
-        "chatcmpl-00224c06-8484-4332-92a6-192f6fffcf4e"
+        "chatcmpl-3fa9961c-0355-4d9d-82ad-8208f768e173",
+        "chatcmpl-8c1aad99-558a-4318-bff3-cf2c4858c193",
+        "chatcmpl-f6406edb-6e28-4786-b0b0-544b0e6fa53f"
       ],
-      "approval_decision": "deny",
+      "approval_decision": "not_needed",
       "validate_verdict": null,
       "validate_request_id": null,
-      "attached_miner_outputs": [
-        {
-          "miner_id": "local-fallback-m1",
-          "model": "mlx-community/Qwen2.5-VL-7B-Instruct-8bit",
-          "request_id": "chatcmpl-422dc4db-1b27-439e-9002-3391aa7b18e0",
-          "source": "local_fallback",
-          "output": "{\n  \"label\": \"tools_and_security\",\n  \"issues\": [1116, 1105, 1104, 1086],\n  \"summary\": \"The OpenMinion SDK exhibits multiple security and tooling issues, including JSON coercion failures, typo-induced misclassification, and inadequate command detection.\",\n  \"priority\": \"P2\",\n  \"next_action\": \"Update documentation and fix JSON coercion in the SDK's tool arguments handling.\"\n}"
-        },
-        {
-          "miner_id": "local-fallback-m2",
-          "model": "mlx-community/gemma-4-e4b-it-8bit",
-          "request_id": "chatcmpl-beb5094a-cf74-4abb-9e40-fd56dfc0092a",
-          "source": "local_fallback",
-          "output": "{\"label\": \"tools_and_security\", \"issues\": [1116, 1105, 1104, 1086], \"summary\": \"The tools and security subsystem exhibits issues with JSON coercion of tool arguments (#1116), silent risk misclassification due to typos in tool definitions (#1105), silent dropping of misspelled forced tools (#1104), and failure of the dangerous-command detector against shell allowlisted variants (#1086).\", \"priority\": \"P2\", \"next_action\": \"Review the argument parsing logic in the tool definition module to ensure strict validation for tool arguments.\"}"
-        },
-        {
-          "miner_id": "local-fallback-m3",
-          "model": "mlx-community/Qwen3-8B-4bit",
-          "request_id": "chatcmpl-00224c06-8484-4332-92a6-192f6fffcf4e",
-          "source": "local_fallback",
-          "output": "{\"label\": \"tools_and_security\", \"issues\": [1086, 1084, 1104, 1105, 1116], \"summary\": \"The tools_and_security subsystem has multiple issues including coercion failures, risk misclassification, typo-related silent errors, and dangerous command detection flaws.\", \"priority\": \"P1\", \"next_action\": \"Fix the dangerous-command detector to account for shell allowlists and common variants in the security module.\"}"
-        }
-      ]
+      "attached_miner_outputs": []
     },
     {
       "claim_id": "cluster-memory_and_runtime",
@@ -163,14 +120,14 @@
         1054,
         1046
       ],
-      "statement": "Memory and runtime issues in OpenMinion SDK include thread replaying, memory management, daemon persistence, and HTTP handler errors (issues #1084, #1080, #1054, #1046).",
+      "statement": "Issues #1084, #1080, #1054, and #1046 in the OpenMinion SDK pertain to memory management and runtime behavior, including thread replay, memory block issues, daemon persistence, and HTTP handler bugs.",
       "status": "VERIFIED",
-      "agreement_score": 0.9528,
-      "miner_vote_summary": "3 miners, score=0.95, retried=False",
+      "agreement_score": 1.0,
+      "miner_vote_summary": "3 miners, score=1.00, retried=False",
       "request_ids": [
-        "chatcmpl-c668fc75-8ece-4eb7-bb62-05736b638820",
-        "chatcmpl-26bd3702-969f-40ef-a8ff-93079e3e5155",
-        "chatcmpl-b7000ff4-6f68-45cc-8750-99707dde87b6"
+        "chatcmpl-08ed4cbe-2420-4ed2-9f96-7b786596f723",
+        "chatcmpl-40502d8a-1b1c-472b-b1ca-85016ed86e85",
+        "chatcmpl-972e701b-ee91-48e9-9eed-633a9794c98c"
       ],
       "approval_decision": "not_needed",
       "validate_verdict": null,
@@ -186,14 +143,14 @@
         1052,
         1051
       ],
-      "statement": "CI and release subsystem issues include automatic runtime packaging dispatch (#1077), test-configs directory not in repo (#1052), and opt-in closed run test failure (#1051).",
+      "statement": "CI and release issues include #1077 for runtime packaging dispatch, #1052 for missing test-configs directory, and #1051 for opt-in closed run test failures.",
       "status": "VERIFIED",
-      "agreement_score": 0.9516,
-      "miner_vote_summary": "3 miners, score=0.95, retried=False",
+      "agreement_score": 1.0,
+      "miner_vote_summary": "3 miners, score=1.00, retried=False",
       "request_ids": [
-        "chatcmpl-34bffefb-50dd-46f2-b40d-3899f23a1235",
-        "chatcmpl-ed5643f3-a138-48eb-91d6-9f042d56fe95",
-        "chatcmpl-2803b04e-3fef-4fb0-8544-58aeeedc0a9a"
+        "chatcmpl-abfe0457-e6d6-4309-b5a3-00eea214a9b3",
+        "chatcmpl-9db1d722-d6d5-4654-8c1b-60215781311e",
+        "chatcmpl-c4ef1cda-6d8d-4862-ab71-bfa09ec9ac49"
       ],
       "approval_decision": "not_needed",
       "validate_verdict": null,
@@ -211,37 +168,37 @@
         1107,
         1095
       ],
-      "statement": "[UNVERIFIED] Documentation and development experience issues in the OpenMinion SDK, including missing or incorrect command examples and undocumented metadata fields.",
+      "statement": "[UNVERIFIED] Documentation issues in the OpenMinion SDK include incorrect or missing command examples, undocumented options, and missing documentation for certain commands and metadata fields.",
       "status": "UNVERIFIED",
       "agreement_score": 0.2,
       "miner_vote_summary": "3 miners, score=0.20, retried=True",
       "request_ids": [
-        "chatcmpl-c1207215-d53c-4e34-b79c-e83805cb61d7",
-        "chatcmpl-018ff3ad-b4e6-4479-bdb3-8c8cca435b0f-split",
-        "chatcmpl-71d56aac-1413-4e72-845d-771c678274c3-split"
+        "chatcmpl-8bcfc183-f588-4f50-9066-3ed57e2fa51c",
+        "chatcmpl-3f4e5b9e-0a63-401b-976a-27320a7f2e68-split",
+        "chatcmpl-5299c601-622e-4488-8ecb-6a202575de54-split"
       ],
       "approval_decision": "deny",
       "validate_verdict": null,
       "validate_request_id": null,
       "attached_miner_outputs": [
         {
-          "miner_id": "local-fallback-m1",
+          "miner_id": "local-standin-m1",
           "model": "mlx-community/Qwen2.5-VL-7B-Instruct-8bit",
-          "request_id": "chatcmpl-c1207215-d53c-4e34-b79c-e83805cb61d7",
-          "source": "local_fallback",
-          "output": "{\n  \"label\": \"docs_and_dx\",\n  \"issues\": [1113, 1111, 1109, 1107, 1095],\n  \"summary\": \"Documentation and development experience issues in the OpenMinion SDK, including missing or incorrect command examples and undocumented metadata fields.\",\n  \"priority\": \"P3\",\n  \"next_action\": \"Update the SDK documentation to correct the command examples and add documentation for the metadata fields.\"\n}"
+          "request_id": "chatcmpl-8bcfc183-f588-4f50-9066-3ed57e2fa51c",
+          "source": "local_standin",
+          "output": "{\n  \"label\": \"docs_and_dx\",\n  \"issues\": [1113, 1111, 1109, 1107, 1095],\n  \"summary\": \"Documentation issues in the OpenMinion SDK include incorrect or missing command examples, undocumented options, and missing documentation for certain commands and metadata fields.\",\n  \"priority\": \"P3\",\n  \"next_action\": \"Update the documentation to correct the examples and add missing details.\"\n}"
         },
         {
-          "miner_id": "local-fallback-m2-injected",
+          "miner_id": "local-standin-m2-injected",
           "model": "mlx-community/gemma-4-e4b-it-8bit",
-          "request_id": "chatcmpl-018ff3ad-b4e6-4479-bdb3-8c8cca435b0f-split",
+          "request_id": "chatcmpl-3f4e5b9e-0a63-401b-976a-27320a7f2e68-split",
           "source": "injected_fault",
           "output": "{\"label\": \"ci_and_release\", \"issues\": [1113], \"summary\": \"Issue #1113 is an unrelated Windows UTF-8 BOM JSON decoder crash in legacy provider migration parsing.\"}"
         },
         {
-          "miner_id": "local-fallback-m3-injected",
+          "miner_id": "local-standin-m3-injected",
           "model": "mlx-community/Qwen3-8B-4bit",
-          "request_id": "chatcmpl-71d56aac-1413-4e72-845d-771c678274c3-split",
+          "request_id": "chatcmpl-5299c601-622e-4488-8ecb-6a202575de54-split",
           "source": "injected_fault",
           "output": "{\"label\": \"tools_and_security\", \"issues\": [1113], \"summary\": \"Issue #1113 solely concerns workspace trust defaults and read-only path confinement during bare CLI startup outside a git worktree.\"}"
         }
@@ -259,9 +216,9 @@
       "agreement_score": 0.9703,
       "miner_vote_summary": "3 miners, score=0.97, retried=False",
       "request_ids": [
-        "chatcmpl-9752773e-8bcc-421b-a37f-dbc2d48cb06d",
-        "chatcmpl-c02dd47d-874c-4427-a811-42a02df2a611",
-        "chatcmpl-5dfb9186-5119-486d-bebd-42df485e1f99"
+        "chatcmpl-a36c350f-94d7-42b3-a8b2-2c4e3b08e220",
+        "chatcmpl-242bb3fe-cdcd-46cb-bdc9-8ad2683e51bc",
+        "chatcmpl-682dbef3-95b3-44b9-ab6f-160d0c8cbaff"
       ],
       "approval_decision": "not_needed",
       "validate_verdict": null,
@@ -275,14 +232,14 @@
       "issue_numbers": [
         1081
       ],
-      "statement": "Issue #1081 reports that the configured provider temperature is not sent to the Ollama provider, leading to the model running at its default temperature.",
+      "statement": "OpenMinion issue #1081 reports that the configured provider temperature in `agents.json` is not applied when using the Ollama provider, leading to the model running at its default temperature instead of the specified value.",
       "status": "VERIFIED",
       "agreement_score": 0.973,
       "miner_vote_summary": "3 miners, score=0.97, retried=False",
       "request_ids": [
-        "chatcmpl-61ad153f-de0b-427f-a0cb-a8a7964a204b",
-        "chatcmpl-ac04e8c6-853c-452f-9510-1638a1e43e93",
-        "chatcmpl-d09b40b5-fc4c-4aa7-8cbe-0e89933a0c2d"
+        "chatcmpl-f31179ab-fabb-44dc-b881-5d26aff15535",
+        "chatcmpl-b2768c82-c506-4d3c-b081-d3ee59a27c43",
+        "chatcmpl-23b16f78-dc26-4f36-8191-9701921e777c"
       ],
       "approval_decision": "not_needed",
       "validate_verdict": null,
@@ -298,36 +255,36 @@
       ],
       "statement": "[UNVERIFIED] Issue #1074 reports a one-line SDK turn shipping a 45 KB prompt, exceeding the 8k TPM tier limit, causing repeated retries and HTTP 413 errors.",
       "status": "UNVERIFIED",
-      "agreement_score": 0.5732,
-      "miner_vote_summary": "3 miners, score=0.57, retried=True",
+      "agreement_score": 0.6,
+      "miner_vote_summary": "3 miners, score=0.60, retried=True",
       "request_ids": [
-        "chatcmpl-2d696395-24a5-4960-9970-9c1a10ce2655",
-        "chatcmpl-e93d3a6b-0086-4fd7-b723-6ae1921d914f",
-        "chatcmpl-ceb67e24-bc02-451b-a868-b0725264976a"
+        "chatcmpl-2dfea52b-18a5-46f3-ba96-34da17332563",
+        "chatcmpl-44e21f47-3cfb-4b69-811a-e0c9e52c048f",
+        "chatcmpl-f2f806a5-b176-4064-b7aa-c3b5157f80c1"
       ],
       "approval_decision": "deny",
       "validate_verdict": null,
       "validate_request_id": null,
       "attached_miner_outputs": [
         {
-          "miner_id": "local-fallback-m1",
+          "miner_id": "local-standin-m1",
           "model": "mlx-community/Qwen2.5-VL-7B-Instruct-8bit",
-          "request_id": "chatcmpl-2d696395-24a5-4960-9970-9c1a10ce2655",
-          "source": "local_fallback",
+          "request_id": "chatcmpl-2dfea52b-18a5-46f3-ba96-34da17332563",
+          "source": "local_standin",
           "output": "{\n  \"label\": \"providers_and_llm\",\n  \"issues\": [1074],\n  \"summary\": \"Issue #1074 reports a one-line SDK turn shipping a 45 KB prompt, exceeding the 8k TPM tier limit, causing repeated retries and HTTP 413 errors.\",\n  \"priority\": \"P2\",\n  \"next_action\": \"Update the SDK to handle prompt sizes within the tier limits.\"\n}"
         },
         {
-          "miner_id": "local-fallback-m2",
+          "miner_id": "local-standin-m2",
           "model": "mlx-community/gemma-4-e4b-it-8bit",
-          "request_id": "chatcmpl-e93d3a6b-0086-4fd7-b723-6ae1921d914f",
-          "source": "local_fallback",
-          "output": "{\"label\": \"providers_and_llm\", \"issues\": [1074], \"summary\": \"Issue #1074 reports that a one-line SDK turn sends a ~45 KB prompt (11k tokens) which repeatedly fails with a truncated HTTP 413 when targeting an 8k token tier.\", \"priority\": \"P2\", \"next_action\": \"Review the request size handling in the SDK turn logic to prevent oversized prompts from being sent to constrained tiers.\"}"
+          "request_id": "chatcmpl-44e21f47-3cfb-4b69-811a-e0c9e52c048f",
+          "source": "local_standin",
+          "output": "{\"label\": \"providers_and_llm\", \"issues\": [1074], \"summary\": \"Issue #1074 reports that a one-line SDK turn sends a ~45 KB prompt (11k tokens) which repeatedly fails with a truncated HTTP 413 when hitting an 8k token tier.\", \"priority\": \"P2\", \"next_action\": \"Review the request size handling in the SDK turn logic to prevent oversized prompts from being sent to the provider.\"}"
         },
         {
-          "miner_id": "local-fallback-m3",
+          "miner_id": "local-standin-m3",
           "model": "mlx-community/Qwen3-8B-4bit",
-          "request_id": "chatcmpl-ceb67e24-bc02-451b-a868-b0725264976a",
-          "source": "local_fallback",
+          "request_id": "chatcmpl-f2f806a5-b176-4064-b7aa-c3b5157f80c1",
+          "source": "local_standin",
           "output": "{\"label\": \"memory_and_runtime\", \"issues\": [1074], \"summary\": \"OpenMinion issue #1074 reports that a one-line SDK turn generates a ~45 KB (~11k-token) prompt that exceeds the 8k TPM tier limit, leading to repeated HTTP 413 errors due to truncation.\", \"priority\": \"P2\", \"next_action\": \"Review the prompt generation logic in the SDK's turn handling to ensure token limits are respected.\"}"
         }
       ]
