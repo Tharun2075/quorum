@@ -18,7 +18,9 @@ VoteSource = Literal[
     "local_standin",
     "injected_fault",
 ]
-ClaimStatus = Literal["VERIFIED", "UNVERIFIED", "FALLBACK", "TIMEOUT"]
+# OVERRIDDEN: miners split (below threshold) and an operator allowed the claim anyway (allow_once).
+# It is a human decision, not consensus, so it is never shown as VERIFIED or TRIAGED.
+ClaimStatus = Literal["VERIFIED", "UNVERIFIED", "OVERRIDDEN", "FALLBACK", "TIMEOUT"]
 ApprovalDecision = Literal["not_needed", "allow_once", "deny"]
 
 
@@ -117,6 +119,7 @@ class IssueDigestReport(BaseModel):
     verified_count: int = 0
     unverified_count: int = 0
     fallback_count: int = 0
+    overridden_count: int = 0
     timeout_count: int = 0
     split_rate: float = 0.0
     claims: list[DigestClaim] = Field(default_factory=list)

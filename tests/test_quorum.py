@@ -193,7 +193,8 @@ def test_t2_split_vote_retry_and_approval_deny_vs_allow(tmp_path: Path) -> None:
         assert deny_sdk["summary"]["gated_write_permitted"] is False
         assert any(ev["event"] == "tool.approval_denied_blocked" for ev in deny_sdk["events"])
 
-        # Path B: allow_once -> ships VERIFIED and permits WRITE_SAFE gated write_issue_digest
+        # Path B: allow_once -> the split claim is OVERRIDDEN (never VERIFIED), so the fail-closed
+        # gate still refuses gated_verified_digest.md
         dir_allow = tmp_path / "allow"
         cfg_allow = AdapterConfig(router_url=router_url, miners=3, timeout_s=5.0, inject_split_call=2)
         res_allow = run_digest(
@@ -209,11 +210,10 @@ def test_t2_split_vote_retry_and_approval_deny_vs_allow(tmp_path: Path) -> None:
         call2_a = next(r for r in lines_a if r["call_index"] == 2)
         assert call2_a["retried"] is True
         assert call2_a["approval_decision"] == "allow_once"
-        assert call2_a["status"] == "VERIFIED"
-        assert (dir_allow / "gated_verified_digest.md").exists()
+        assert call2_a["status"] == "OVERRIDDEN"
+        assert not (dir_allow / "gated_verified_digest.md").exists()
         allow_sdk = json.loads((dir_allow / "sdk_events.json").read_text(encoding="utf-8"))
-        assert allow_sdk["summary"]["gated_write_permitted"] is True
-        assert any(ev["event"] == "tool.approval_allowed_and_written" for ev in allow_sdk["events"])
+        assert allow_sdk["summary"]["gated_write_permitted"] is False
     finally:
         srv.shutdown()
         srv.server_close()

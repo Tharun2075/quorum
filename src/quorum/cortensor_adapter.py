@@ -1029,7 +1029,8 @@ class CortensorConsensusClient:
                 approval_decision = decision
                 approval_id = aid
                 if decision == "allow_once":
-                    status = "FALLBACK" if used_standin else "VERIFIED"
+                    # The operator's allow is recorded, but a split never becomes VERIFIED or FALLBACK.
+                    status = "OVERRIDDEN"
                 else:
                     status = "UNVERIFIED"
             else:
@@ -1217,8 +1218,8 @@ def replay_consensus_record(record: dict[str, Any]) -> ConsensusResult:
         return stored
     reeval = score_miner_votes(stored.miners, threshold=stored.threshold)
     replayed_status = stored.status
-    if reeval.is_split and stored.approval_decision != "allow_once":
-        replayed_status = "UNVERIFIED"
+    if reeval.is_split:
+        replayed_status = "OVERRIDDEN" if stored.approval_decision == "allow_once" else "UNVERIFIED"
     return stored.model_copy(
         update={
             "agreement_score": reeval.agreement_score,

@@ -223,6 +223,7 @@ def render_workbench_html(
   }}
   .badge-VERIFIED {{ color: var(--success); }}
   .badge-UNVERIFIED {{ color: var(--highlight); }}
+  .badge-OVERRIDDEN {{ color: var(--highlight); }}
   .badge-FALLBACK {{ color: var(--status-fallback); }}
   .badge-TIMEOUT {{ color: var(--error); }}
   .inspector {{ padding: 16px; }}
@@ -398,7 +399,7 @@ def render_workbench_html(
 
   function renderTallyRing(rec, filledCount) {{
     const total = Math.max(rec.miners.length, 3);
-    const isSplit = rec.status === "UNVERIFIED" || rec.status === "TIMEOUT";
+    const isSplit = rec.status === "UNVERIFIED" || rec.status === "OVERRIDDEN" || rec.status === "TIMEOUT";
     const r = 10;
     const c = 2 * Math.PI * r;
     const segLen = c / total;

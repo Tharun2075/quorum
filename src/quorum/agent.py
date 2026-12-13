@@ -204,7 +204,7 @@ def _write_disagreement_artifacts(
 ) -> tuple[Path, Path]:
     """Publish the Per-Call Miner Disagreement Table (markdown + JSON)."""
     total = len(records)
-    splits = sum(1 for r in records if r.retried or r.status == "UNVERIFIED")
+    splits = sum(1 for r in records if r.retried or r.status in ("UNVERIFIED", "OVERRIDDEN"))
     fallbacks = sum(1 for r in records if r.status == "FALLBACK")
     timeouts = sum(1 for r in records if r.status == "TIMEOUT")
     avg_score = round(sum(r.agreement_score for r in records) / total, 4) if total else 0.0
@@ -395,7 +395,7 @@ def _build_maintainer_triage_rows(
         # The disposition follows the cluster's own claim; split per-issue claims are listed beside it
         # so one disputed issue never turns a verified cluster into HOLD.
         cluster_rec = next((r for r in crecs if r.claim_id == f"cluster-{cname}"), crecs[0] if crecs else None)
-        held_issues = [r for r in crecs if r is not cluster_rec and r.status == "UNVERIFIED"]
+        held_issues = [r for r in crecs if r is not cluster_rec and r.status in ("UNVERIFIED", "OVERRIDDEN")]
         held_note = ""
         if held_issues:
             held_nums = ", ".join(f"#{n}" for r in held_issues for n in (r.issue_numbers or [])[:1]) or "per-issue claims"
@@ -405,6 +405,10 @@ def _build_maintainer_triage_rows(
         elif cluster_rec.status == "UNVERIFIED":
             hold_detail = cluster_rec.disagreement_reason or "split or rejected validation"
             disposition = f"HOLD — {hold_detail} (`UNVERIFIED`; human review required).{held_note}"
+        elif cluster_rec.status == "OVERRIDDEN":
+            disposition = (f"OVERRIDE/HOLD — miners split (score={cluster_rec.agreement_score:.2f} < "
+                           f"{cluster_rec.threshold:.2f}); an operator allowed it once (`OVERRIDDEN`), "
+                           f"not consensus-verified; human-owned.{held_note}")
         elif cluster_rec.status == "TIMEOUT":
             disposition = f"QUEUED — miners timed out (`TIMEOUT`); re-run before acting.{held_note}"
         else:
@@ -459,6 +463,9 @@ def _build_digest_report(
     for r in records:
         if r.status == "UNVERIFIED":
             stmt = f"[UNVERIFIED] {r.agreed_text or 'Split miner consensus denied by operator.'}"
+        elif r.status == "OVERRIDDEN":
+            stmt = (f"[OVERRIDDEN] {r.agreed_text or 'Split miner consensus.'} "
+                    f"(operator allow_once at score {r.agreement_score:.2f} < {r.threshold:.2f}; not consensus)")
         elif r.status == "TIMEOUT":
             stmt = f"[TIMEOUT] Turn exceeded budget ({r.disagreement_reason}); queued for resume."
         elif r.status == "FALLBACK":
@@ -490,7 +497,7 @@ def _build_digest_report(
                 approval_decision=r.approval_decision,
                 validate_verdict=r.validate_verdict,
                 validate_request_id=r.validate_request_id,
-                attached_miner_outputs=attached if r.status in {"UNVERIFIED", "FALLBACK"} else [],
+                attached_miner_outputs=attached if r.status in {"UNVERIFIED", "OVERRIDDEN", "FALLBACK"} else [],
             )
         )
 
@@ -498,8 +505,9 @@ def _build_digest_report(
     verified = sum(1 for r in records if r.status == "VERIFIED")
     unverified = sum(1 for r in records if r.status == "UNVERIFIED")
     fallback = sum(1 for r in records if r.status == "FALLBACK")
+    overridden = sum(1 for r in records if r.status == "OVERRIDDEN")
     timeout = sum(1 for r in records if r.status == "TIMEOUT")
-    splits = sum(1 for r in records if r.retried or r.status == "UNVERIFIED")
+    splits = sum(1 for r in records if r.retried or r.status in ("UNVERIFIED", "OVERRIDDEN"))
     used_fb = fallback > 0
     fb_reason = next((r.standin_reason for r in records if r.standin_reason), None)
 
@@ -516,6 +524,7 @@ def _build_digest_report(
         verified_count=verified,
         unverified_count=unverified,
         fallback_count=fallback,
+        overridden_count=overridden,
         timeout_count=timeout,
         split_rate=round(splits / total, 4) if total else 0.0,
         claims=claims,
@@ -536,7 +545,7 @@ def _build_digest_report(
         "",
         f"- **Session ID:** `{session_id}`",
         f"- **Generated:** `{report.generated_at}`",
-        f"- **Counts:** `{total}` claims | `{verified}` VERIFIED | `{unverified}` UNVERIFIED | `{fallback}` FALLBACK | `{timeout}` TIMEOUT",
+        f"- **Counts:** `{total}` claims | `{verified}` VERIFIED | `{unverified}` UNVERIFIED | `{overridden}` OVERRIDDEN | `{fallback}` FALLBACK | `{timeout}` TIMEOUT",
         f"- **Miner Roster ({len(set(miner_roster.values()))} distinct models):** {roster_text}",
     ]
     portal_total = sum(1 for r in records for m in r.miners if m.source == "cortensor_portal")
@@ -1380,6 +1389,7 @@ def run_digest(
             "verified": sum(1 for r in records if r.status == "VERIFIED"),
             "unverified": sum(1 for r in records if r.status == "UNVERIFIED"),
             "fallback": sum(1 for r in records if r.status == "FALLBACK"),
+            "overridden": sum(1 for r in records if r.status == "OVERRIDDEN"),
             "claims": {r.claim_id: r.status for r in records},
         })
         bundle = export_bundle(
