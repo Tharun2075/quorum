@@ -24,13 +24,23 @@ Every reachable route probed on `2026-12-12` is recorded with UTC timestamps in 
 
 Running the 3 miners on **three genuinely distinct local models** (`mlx-qwen2.5-vl-7b-instruct-8bit` on `:8082`, `mlx-community/gemma-4-e4b-it-8bit` on `:8091`, and `mlx-community/Qwen3-8B-4bit` on `:8092`) surfaced two practical engineering lessons:
 1. **Reasoning / Thinking Tokens Exhaust Small `max_tokens` Budgets:** `Qwen3-8B` and `Gemma-4-E4B` emit `<think>` reasoning tokens by default under `mlx_lm.server`, returning `message.content = None` at `max_tokens=120`. Passing `chat_template_kwargs={"enable_thinking": False}` and `max_tokens=320` yields crisp factual summaries across all three architectures.
-2. **Length Asymmetry vs. Factual Drift in Consensus Scoring:** Pure set-Jaccard falsely flagged honest paraphrases between concise `Qwen3-8B` and detailed `Gemma-4-E4B` answers as splits, whereas blending Dice with Szymkiewicz-Simpson overlap (`0.55 * dice + 0.45 * overlap`) gated by `#issue-ID` Jaccard keeps multi-model agreement naturally in `0.86–0.97` while catching injected/divergent splits (`0.36` on Call #7).
+2. **Length Asymmetry vs. Factual Drift in Consensus Scoring:** Pure set-Jaccard falsely flagged honest paraphrases between concise `Qwen3-8B` and detailed `Gemma-4-E4B` answers as splits, whereas blending Dice with Szymkiewicz-Simpson overlap (`0.55 * dice + 0.45 * overlap`) gated by `#issue-ID` Jaccard keeps multi-model agreement naturally in `0.86–0.97` while catching injected/divergent splits (`0.20` on Call #7).
 
 ---
 
-## 3. Four SDK Findings in `openminion==0.1.26` (Deduplicated Against `#1009–#1015` & `#1028`)
+## 3. Six Upstream Issues Filed in `openminion==0.1.26`
 
-Audited on `2026-12-12` against open upstream issues `#1009–#1012` / PRs `#1013–#1015` and `#1028` / PR `#1033` (`_resolve_max_tokens()` in `#1010`/`#1014` and `probe_provider_session()` env overrides in `#1028`/`#1033` are classified as cross-references only). Our **4 patched findings** (Finding 2: same function as `#967`; Finding 3: independently confirms `openminion#872`) live in [BUILDING_BLOCKS_TESTED.md](BUILDING_BLOCKS_TESTED.md), [tests/test_sdk_findings.py](tests/test_sdk_findings.py), [docs/UPSTREAM_ISSUE_AND_FIX.md](docs/UPSTREAM_ISSUE_AND_FIX.md), and [docs/patches/openminion-0.1.26-fixes.patch](docs/patches/openminion-0.1.26-fixes.patch).
+We filed 6 issues in `openminion/openminion`, each with an offline repro in [tests/test_upstream_issues.py](tests/test_upstream_issues.py) or [tests/test_sdk_findings.py](tests/test_sdk_findings.py):
+- [#1131](https://github.com/openminion/openminion/issues/1131): `@tool` on an instance method never binds `self`.
+- [#1132](https://github.com/openminion/openminion/issues/1132): `import_bundle()` returns a summary, stores nothing, and accepts any version.
+- [#1133](https://github.com/openminion/openminion/issues/1133): the default Cortensor `session_id=1` passes the `doctor` probe.
+- [#1134](https://github.com/openminion/openminion/issues/1134): `APIRuntime` has `close()` but no `with` support.
+- [#1137](https://github.com/openminion/openminion/issues/1137): a watch-target denial raises out of `execute_calls` and the sibling call never runs; a failed `ToolExecutionResult` is reported as ok.
+- [#1138](https://github.com/openminion/openminion/issues/1138): a supersede import leaves both versions active; a full export with `scopes=[]` drops candidates.
+
+Finding 2 is the same function as `#967` and Finding 3 confirms `#872`; both are confirmations, not new filings. Finding 1 is withdrawn (PR #971). Proposed fixes live in [docs/patches/upstream/](docs/patches/upstream/README.md) and [docs/patches/openminion-0.1.26-fixes.patch](docs/patches/openminion-0.1.26-fixes.patch).
+
+**6/6 issues independently reproduced by an openminion maintainer at dev 8744a8a (2026-12-13); fixes are proposals, not merged.**
 
 ---
 

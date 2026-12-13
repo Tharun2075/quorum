@@ -1,0 +1,156 @@
+"""Offline repros of the issues we filed in openminion/openminion.
+
+Each test asserts the CURRENT (buggy) behaviour of installed openminion 0.1.26,
+using the repro from the issue body. When upstream fixes an issue, its test
+fails here and should be flipped to assert the fixed behaviour.
+
+#1133 and #1134 are covered in tests/test_sdk_findings.py.
+"""
+
+from __future__ import annotations
+
+import pytest
+from pydantic import BaseModel
+
+NOW = "2026-01-01T00:00:00+00:00"
+
+
+class _NoArgs(BaseModel):
+    pass
+
+
+class _WatchArgs(BaseModel):
+    target_id: str = ""
+
+
+def test_issue_1131_tool_decorator_on_instance_method_never_binds_self() -> None:
+    """#1131: `@tool` on an instance method hides `self` from the schema but never binds it."""
+    from openminion import Agent
+    from openminion.modules.tool.framework import derive_tool_specs
+    from openminion.tools.decorator import tool
+
+    class Shop:
+        def __init__(self) -> None:
+            self.stock = {"apple": 3}
+
+        @tool(min_scope="READ_ONLY", idempotent=True)
+        def lookup(self, item: str) -> int:
+            """Return stock for an item."""
+            return self.stock.get(item, 0)
+
+    shop = Shop()
+    Agent(tools=[shop.lookup])  # accepted at registration time
+    spec = derive_tool_specs(shop.lookup.tool_family_spec())[0]
+    assert list(spec.args_model.model_fields) == ["item"]
+    with pytest.raises(TypeError, match="self"):
+        spec.handler({"item": "apple"}, None)
+
+
+def test_issue_1132_import_bundle_reports_items_but_stores_nothing() -> None:
+    """#1132: import_bundle() returns a success-shaped result, takes no store, accepts any version."""
+    from openminion import MemoryBundle
+    from openminion.modules.memory.portability import import_bundle
+
+    bundle = MemoryBundle(items=[{"text": "user likes tea"}], version="999-unknown")
+    result = import_bundle(bundle)
+    assert result["item_count"] == 1
+    assert result["bundle_version"] == "999-unknown"  # unknown version accepted
+    assert "imported" not in result  # nothing says the items were not stored
+
+
+def _registry(*specs):
+    from openminion.modules.tool.registry import ToolRegistry
+
+    reg = ToolRegistry()
+    for spec in specs:
+        reg.add(spec)
+    return reg
+
+
+def test_issue_1137a_watch_target_mismatch_raises_out_of_execute_calls() -> None:
+    """#1137 A: a watch-target denial escapes execute_calls and the sibling call never runs."""
+    from openminion.modules.tool.base import ToolExecutionContext
+    from openminion.modules.tool.contracts.provider_types import ProviderToolCall
+    from openminion.modules.tool.registry.catalog import ToolSpec
+    from openminion.modules.tool.errors import ToolRuntimeError
+
+    reg = _registry(
+        ToolSpec(name="watch_probe", args_model=_WatchArgs, min_scope="READ_ONLY",
+                 handler=lambda args, ctx: {"seen": args.get("target_id")}),
+        ToolSpec(name="ping", args_model=_NoArgs, min_scope="READ_ONLY",
+                 handler=lambda args, ctx: {"pong": True}),
+    )
+    ctx = ToolExecutionContext(channel="cron", target="routine", session_id="s",
+                               metadata={"watch_target_id": "T1"})
+    calls = [ProviderToolCall(name="watch_probe", arguments={"target_id": "T2"}, id="c1"),
+             ProviderToolCall(name="ping", arguments={}, id="c2")]
+    with pytest.raises(ToolRuntimeError, match="does not match the bound target"):
+        reg.execute_calls(calls, context=ctx)
+
+
+def test_issue_1137b_failed_tool_execution_result_reported_as_ok() -> None:
+    """#1137 B: a handler's own ToolExecutionResult(ok=False) comes back as ok=True."""
+    from openminion.modules.tool.base import ToolExecutionContext, ToolExecutionResult
+    from openminion.modules.tool.contracts.provider_types import ProviderToolCall
+    from openminion.modules.tool.registry.catalog import ToolSpec
+
+    def failing(args, ctx):
+        return ToolExecutionResult(tool_name="fail_tool", ok=False, content="",
+                                   verified=False, error="disk full")
+
+    reg = _registry(ToolSpec(name="fail_tool", args_model=_NoArgs, min_scope="READ_ONLY",
+                             handler=failing))
+    ctx = ToolExecutionContext(channel="cli", target="t", session_id="s")
+    r = reg.execute_calls([ProviderToolCall(name="fail_tool", arguments={}, id="c1")],
+                          context=ctx).results[0]
+    assert r.ok is True
+    assert r.error == ""
+    assert "result" in (r.data or {})
+
+
+def _memory_service():
+    from openminion.modules.memory.service.base import MemoryService
+    from openminion.modules.memory.storage.memory import InMemoryMemoryStore
+
+    return MemoryService(store=InMemoryMemoryStore())
+
+
+def _record(record_id: str, content: str):
+    from openminion.modules.memory.models import MemoryRecord
+
+    return MemoryRecord(id=record_id, scope="project:p1", type="fact", content=content,
+                        created_at=NOW, updated_at=NOW)
+
+
+def test_issue_1138a_supersede_import_leaves_both_versions_active() -> None:
+    """#1138 A: conflict_mode="supersede" on an exact-id conflict never supersedes the old record."""
+    from openminion.modules.memory.portability.models import (
+        MemoryBundleImportOptions,
+        MemoryBundleSnapshot,
+    )
+
+    svc = _memory_service()
+    svc._store.put(_record("mem_1", "old value"))
+    res = svc.import_bundle_snapshot(
+        MemoryBundleSnapshot(manifest={}, records=[_record("mem_1", "new value")]),
+        MemoryBundleImportOptions(trust_mode="direct", conflict_mode="supersede"),
+    )
+    assert res.applied is True
+    assert res.imported_records == 1
+    assert res.conflicts == []
+    assert svc._store.get("mem_1").superseded_by_id is None
+
+
+def test_issue_1138b_full_export_empty_scopes_drops_candidates() -> None:
+    """#1138 B: export with scopes=[] (all scopes) has no candidates; a one-scope export has them."""
+    from openminion.modules.memory.portability.models import MemoryBundleExportOptions
+
+    svc = _memory_service()
+    svc._store.put(_record("mem_1", "v"))
+    svc.stage_candidate(scope="project:p1", record_type="fact", title="t", content="pending fact")
+    full = svc.export_bundle_snapshot(MemoryBundleExportOptions(scopes=[], include_candidates=True))
+    scoped = svc.export_bundle_snapshot(
+        MemoryBundleExportOptions(scopes=["project:p1"], include_candidates=True))
+    assert len(full.records) == 1 and len(scoped.records) == 1
+    assert len(full.candidates) == 0
+    assert len(scoped.candidates) == 1

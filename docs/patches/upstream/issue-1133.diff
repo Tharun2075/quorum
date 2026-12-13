@@ -1,0 +1,110 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 13c167e5..ef9d6b23 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -7,6 +7,11 @@ This file tracks package-facing release notes for `openminion`.
+ 
+ ## Unreleased
+ 
++- `providers.cortensor.session_id` now defaults to `0` (unset) instead of `1`,
++  so a config that never names a session reports the Cortensor session probe
++  as not configured instead of silently targeting session 1. Configs that set
++  `session_id`, `session_ids` or `CORTENSOR_SESSION_ID` are unchanged.
++  (Refs #1133)
+ - Documented how `runtime.mcp_publish` selects tools: an omitted or empty
+   `include_tools` behaves like `["*"]` and publishes every eligible runtime
+   tool, `exclude_tools` wins over `include_tools`, and nothing is published
+diff --git a/src/openminion/base/config/parser/providers.py b/src/openminion/base/config/parser/providers.py
+index e31b2afc..a7ac4cc0 100644
+--- a/src/openminion/base/config/parser/providers.py
++++ b/src/openminion/base/config/parser/providers.py
+@@ -132,7 +132,7 @@ _PROVIDER_SPECS: dict[str, tuple[type[Any], dict[str, tuple[str, Any]]]] = {
+             "api_key_env": (_KIND_STR, "CORTENSOR_API_KEY"),
+             "tool_call_strategy": (_KIND_STR, "hybrid"),
+             "api_mode": (_KIND_STR, "auto"),
+-            "session_id": (_KIND_INT, 1),
++            "session_id": (_KIND_INT, 0),
+             "session_ids": (_KIND_INT_LIST, []),
+             "session_pool": (_KIND_STR, "auto"),
+             "dedicated_session_ids": (_KIND_INT_LIST, []),
+diff --git a/src/openminion/base/config/providers.py b/src/openminion/base/config/providers.py
+index cc7de691..385c9b90 100644
+--- a/src/openminion/base/config/providers.py
++++ b/src/openminion/base/config/providers.py
+@@ -106,7 +106,7 @@ class CortensorProviderConfig:
+     api_key_env: str = "CORTENSOR_API_KEY"
+     tool_call_strategy: str = "hybrid"
+     api_mode: str = "auto"
+-    session_id: int = 1
++    session_id: int = 0
+     session_ids: list[int] = field(default_factory=list)
+     session_pool: str = "auto"
+     dedicated_session_ids: list[int] = field(default_factory=list)
+diff --git a/tests/test_api_health.py b/tests/test_api_health.py
+index 746acdfc..df42e7c2 100644
+--- a/tests/test_api_health.py
++++ b/tests/test_api_health.py
+@@ -731,6 +731,7 @@ class APIHealthTests(unittest.TestCase):
+             config.providers.cortensor.api_key_env = (
+                 "OPENMINION_TEST_CORTENSOR_KEY_MISSING"
+             )
++            config.providers.cortensor.session_id = 1
+             config.storage.path = str(tmp_path / "state" / "health.db")
+             save_config(config, str(config_path))
+ 
+diff --git a/tests/test_doctor_command.py b/tests/test_doctor_command.py
+index 68817b95..267351a5 100644
+--- a/tests/test_doctor_command.py
++++ b/tests/test_doctor_command.py
+@@ -906,6 +906,7 @@ class DoctorCommandTests(unittest.TestCase):
+             config.runtime.log_level = "ERROR"
+             config.providers.cortensor.api_key = ""
+             config.providers.cortensor.api_key_env = "OPENMINION_TEST_CORTENSOR_KEY"
++            config.providers.cortensor.session_id = 1
+             config.storage.path = str(Path(tmp) / "state" / "doctor.db")
+             save_config(config, str(config_path))
+ 
+@@ -966,6 +967,43 @@ class DoctorCommandTests(unittest.TestCase):
+                 check_by_id["provider.cortensor.session_id"]["status"], "fail"
+             )
+ 
++    def test_doctor_cortensor_completion_mode_without_session_reports_unconfigured(
++        self,
++    ) -> None:
++        with tempfile.TemporaryDirectory() as tmp:
++            config_path = Path(tmp) / "config.json"
++            config = OpenMinionConfig()
++            _csc_install_default_agent(config, provider="cortensor")
++            config.runtime.log_level = "ERROR"
++            config.providers.cortensor.api_mode = "cortensor_completion"
++            config.storage.path = str(Path(tmp) / "state" / "doctor.db")
++            save_config(config, str(config_path))
++            # Simulate a config that never set a session id.
++            raw = json.loads(config_path.read_text())
++            cortensor_raw = raw["providers"]["cortensor"]
++            cortensor_raw.pop("session_id", None)
++            config_path.write_text(json.dumps(raw))
++
++            args = Namespace(
++                config=str(config_path),
++                check_turn=False,
++                message="doctor ping",
++                target="doctor",
++                channel=None,
++                json=True,
++            )
++            buf = io.StringIO()
++            with mock.patch.dict(os.environ, {}, clear=False), redirect_stdout(buf):
++                os.environ.pop("CORTENSOR_SESSION_ID", None)
++                code = run_doctor(args)
++
++            payload = json.loads(buf.getvalue())
++            check_by_id = {check["id"]: check for check in payload["checks"]}
++            self.assertEqual(code, 1)
++            self.assertEqual(
++                check_by_id["provider.cortensor.session_id"]["status"], "fail"
++            )
++
+     def test_doctor_cortensor_completion_mode_accepts_session_ids_list(self) -> None:
+         with tempfile.TemporaryDirectory() as tmp:
+             config_path = Path(tmp) / "config.json"

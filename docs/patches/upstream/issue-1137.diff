@@ -1,0 +1,172 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 13c167e5..21bdb471 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -7,6 +7,11 @@ This file tracks package-facing release notes for `openminion`.
+ 
+ ## Unreleased
+ 
++- Fixed tool-spec execution failure paths: a watch-target binding mismatch now
++  returns a `POLICY_DENIED` tool result (`reason_code=watch_target_mismatch`)
++  instead of raising out of `execute_calls`, so sibling calls still run, and a
++  handler that returns a `ToolExecutionResult` keeps its own `ok`/`error`
++  instead of being wrapped as a success. (Refs #1137)
+ - Documented how `runtime.mcp_publish` selects tools: an omitted or empty
+   `include_tools` behaves like `["*"]` and publishes every eligible runtime
+   tool, `exclude_tools` wins over `include_tools`, and nothing is published
+diff --git a/src/openminion/modules/tool/runtime/registry_toolspec.py b/src/openminion/modules/tool/runtime/registry_toolspec.py
+index 21080054..fd4153c0 100644
+--- a/src/openminion/modules/tool/runtime/registry_toolspec.py
++++ b/src/openminion/modules/tool/runtime/registry_toolspec.py
+@@ -2,6 +2,7 @@ import copy
+ import inspect
+ import json
+ import os
++from dataclasses import replace
+ from pathlib import Path
+ from typing import Any
+ from collections.abc import Mapping
+@@ -190,6 +191,8 @@ def _json_safe_tool_value(value: Any) -> Any:
+ 
+ 
+ def _tool_result_from_payload(*, tool_name: str, payload: Any) -> ToolExecutionResult:
++    if isinstance(payload, ToolExecutionResult):
++        return payload if payload.tool_name else replace(payload, tool_name=tool_name)
+     payload_dict = (
+         dict(payload)
+         if isinstance(payload, Mapping)
+@@ -284,7 +287,17 @@ def execute_tool_spec_call(
+     )
+     if isinstance(validated_args, ToolExecutionResult):
+         return validated_args
+-    enforce_watch_target_binding(validated_args, context.metadata)
++    try:
++        enforce_watch_target_binding(validated_args, context.metadata)
++    except ToolRuntimeError as exc:
++        return ToolExecutionResult(
++            tool_name=tool_name,
++            ok=False,
++            content="",
++            verified=False,
++            error=exc.message,
++            data={"error_code": exc.code, "details": dict(exc.details or {})},
++        )
+     owned_artifactctl = None
+     artifactctl = context.artifactctl
+     if artifactctl is None:
+diff --git a/tests/modules/tool/test_registry_toolspec_runtime.py b/tests/modules/tool/test_registry_toolspec_runtime.py
+index 955baf32..37fb99de 100644
+--- a/tests/modules/tool/test_registry_toolspec_runtime.py
++++ b/tests/modules/tool/test_registry_toolspec_runtime.py
+@@ -597,3 +597,111 @@ def test_tool_result_from_payload_serializes_basemodel_values(
+     assert serialized[2]["error"] == "refused"
+     assert serialized[3]["data"] == {"true": "value"}
+     assert serialized[4]["data"] == {"null": 1}
++
++
++def test_execute_tool_spec_call_returns_watch_target_mismatch_as_denial(
++    tmp_path, monkeypatch
++) -> None:
++    from pydantic import BaseModel
++
++    from openminion.modules.tool.contracts.provider_types import ProviderToolCall
++    from openminion.modules.tool.registry import ToolRegistry
++    from openminion.modules.tool.registry.catalog import ToolSpec
++
++    monkeypatch.setenv("OPENMINION_HOME", str(tmp_path))
++    monkeypatch.setenv("OPENMINION_DATA_ROOT", str(tmp_path / ".openminion"))
++
++    class _WatchArgs(BaseModel):
++        target_id: str = ""
++
++    class _NoArgs(BaseModel):
++        pass
++
++    registry = ToolRegistry()
++    registry.add(
++        ToolSpec(
++            name="watch_probe",
++            args_model=_WatchArgs,
++            min_scope="READ_ONLY",
++            handler=lambda args, ctx: {"seen": args.get("target_id")},
++        )
++    )
++    registry.add(
++        ToolSpec(
++            name="ping",
++            args_model=_NoArgs,
++            min_scope="READ_ONLY",
++            handler=lambda args, ctx: {"pong": True},
++        )
++    )
++    ctx = ToolExecutionContext(
++        channel="cron",
++        target="routine",
++        session_id="s",
++        metadata={"watch_target_id": "T1"},
++    )
++
++    batch = registry.execute_calls(
++        [
++            ProviderToolCall(
++                name="watch_probe", arguments={"target_id": "T2"}, id="c1"
++            ),
++            ProviderToolCall(name="ping", arguments={}, id="c2"),
++            ProviderToolCall(
++                name="watch_probe", arguments={"target_id": "T1"}, id="c3"
++            ),
++        ],
++        context=ctx,
++    )
++
++    results = {result.call_id: result for result in batch.results}
++    assert results["c1"].ok is False
++    assert results["c1"].data["error_code"] == "POLICY_DENIED"
++    assert results["c1"].data["details"]["reason_code"] == "watch_target_mismatch"
++    assert results["c2"].ok is True
++    assert results["c3"].ok is True
++
++
++def test_tool_result_from_payload_keeps_handler_tool_execution_result(
++    tmp_path, monkeypatch
++) -> None:
++    from openminion.modules.tool.base import ToolExecutionResult
++
++    monkeypatch.setenv("OPENMINION_HOME", str(tmp_path))
++    monkeypatch.setenv("OPENMINION_DATA_ROOT", str(tmp_path / ".openminion"))
++
++    class _ResultTool:
++        name = "test.result_tool"
++        args_model = dict
++
++        def __init__(self, result):
++            self.result = result
++
++        def handler(self, _arguments, _ctx):
++            return self.result
++
++    failed = execute_tool_spec_call(
++        tool=_ResultTool(
++            ToolExecutionResult(
++                tool_name="test.result_tool",
++                ok=False,
++                content="",
++                verified=False,
++                error="disk full",
++            )
++        ),
++        arguments={},
++        context=_context(tmp_path, {}),
++    )
++    assert failed.ok is False
++    assert failed.error == "disk full"
++    assert "result" not in failed.data
++
++    unnamed = execute_tool_spec_call(
++        tool=_ResultTool(ToolExecutionResult(tool_name="", ok=True, content="done")),
++        arguments={},
++        context=_context(tmp_path, {}),
++    )
++    assert unnamed.ok is True
++    assert unnamed.tool_name == "test.result_tool"
++    assert unnamed.content == "done"

@@ -1,0 +1,71 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 13c167e5..f0a8fe54 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -7,6 +7,10 @@ This file tracks package-facing release notes for `openminion`.
+ 
+ ## Unreleased
+ 
++- `openminion.modules.memory.portability.import_bundle()` now says it is a
++  planning helper: its summary carries `"imported": False`, the docstring points
++  to `MemoryService.import_bundle_snapshot`, and an unknown bundle version raises
++  `InvalidArgumentError`. (Refs #1132)
+ - Documented how `runtime.mcp_publish` selects tools: an omitted or empty
+   `include_tools` behaves like `["*"]` and publishes every eligible runtime
+   tool, `exclude_tools` wins over `include_tools`, and nothing is published
+diff --git a/src/openminion/modules/memory/portability/bundle.py b/src/openminion/modules/memory/portability/bundle.py
+index d04c697a..bce25cc4 100644
+--- a/src/openminion/modules/memory/portability/bundle.py
++++ b/src/openminion/modules/memory/portability/bundle.py
+@@ -56,12 +56,23 @@ def import_bundle(
+     *,
+     trust_mode: str = "direct",
+ ) -> dict[str, Any]:
++    """Validate a bundle and describe what an import would do.
++
++    This helper does not write to any memory store; ``imported`` is always
++    False. Use ``MemoryService.import_bundle_snapshot`` to apply items.
++    """
+     normalised = trust_mode.lower().strip()
+     if normalised not in {"direct", "candidate"}:
+         raise InvalidArgumentError(
+             f"trust_mode must be 'direct' or 'candidate', got {trust_mode!r}"
+         )
++    if bundle.version != MEMORY_BUNDLE_VERSION:
++        raise InvalidArgumentError(
++            f"unsupported memory bundle version {bundle.version!r}; "
++            f"expected {MEMORY_BUNDLE_VERSION!r}"
++        )
+     return {
++        "imported": False,
+         "trust_mode": normalised,
+         "bundle_version": bundle.version,
+         "item_count": len(bundle.items),
+diff --git a/tests/memory/test_public_portability.py b/tests/memory/test_public_portability.py
+index 2bb8c3a2..ee442891 100644
+--- a/tests/memory/test_public_portability.py
++++ b/tests/memory/test_public_portability.py
+@@ -41,6 +41,7 @@ def test_import_bundle_returns_planning_summary() -> None:
+     bundle = export_bundle(_sample_items(), metadata={"agent": "primary"})
+     summary = import_bundle(bundle, trust_mode="direct")
+     assert summary == {
++        "imported": False,
+         "trust_mode": "direct",
+         "bundle_version": bundle.version,
+         "item_count": 2,
+@@ -71,3 +72,15 @@ def test_memory_bundle_from_json_tolerates_missing_optional_fields() -> None:
+     bundle = MemoryBundle.from_json('{"items": [{"id": "x"}]}')
+     assert bundle.items == [{"id": "x"}]
+     assert bundle.metadata == {}
++
++
++def test_import_bundle_reports_nothing_imported() -> None:
++    summary = import_bundle(export_bundle(_sample_items()))
++    assert summary["imported"] is False
++    assert summary["item_count"] == 2
++
++
++def test_import_bundle_rejects_unknown_bundle_version() -> None:
++    bundle = MemoryBundle(items=_sample_items(), version="999-unknown")
++    with pytest.raises(InvalidArgumentError, match="bundle version"):
++        import_bundle(bundle)
