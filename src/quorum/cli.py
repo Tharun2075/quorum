@@ -28,8 +28,8 @@ def digest(
     repo: str = typer.Option("openminion/openminion", help="Public GitHub repository to summarize."),
     miners: int = typer.Option(3, min=1, max=9, help="Number of miner votes per claim."),
     router_url: Optional[str] = typer.Option(None, help="Cortensor router base URL."),
-    local_url: Optional[str] = typer.Option(None, help="Local OpenAI-compatible fallback URL."),
-    local_model: Optional[str] = typer.Option(None, help="Local fallback model identifier."),
+    local_url: Optional[str] = typer.Option(None, help="Local OpenAI-compatible stand-in URL."),
+    local_model: Optional[str] = typer.Option(None, help="Local stand-in model identifier."),
     local_miners: Optional[str] = typer.Option(
         None,
         help="Multi-model local miner spec (`url|model|label;...` or JSON list).",
@@ -144,11 +144,11 @@ def replay(
 @app.command()
 def probe(
     router_url: Optional[str] = typer.Option(None, help="Cortensor router base URL."),
-    local_url: Optional[str] = typer.Option(None, help="Local OpenAI-compatible fallback URL."),
+    local_url: Optional[str] = typer.Option(None, help="Local OpenAI-compatible stand-in URL."),
     local_miners: Optional[str] = typer.Option(None, help="Multi-model local miner spec."),
     log: Optional[Path] = typer.Option(None, help="Optional JSONL path to append probe snapshot."),
 ) -> None:
-    """Probe Cortensor router (/mcp, /delegate, /validate), Portal health, and local fallback."""
+    """Probe Cortensor router (/mcp, /delegate, /validate), Portal health, and local stand-in."""
     cfg = AdapterConfig.from_env(
         router_url=router_url,
         local_base_url=local_url,

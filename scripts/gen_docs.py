@@ -25,6 +25,9 @@ DATE = r"\d{4}-\d\d-\d\d"
 
 # ---------------------------------------------------------------- facts
 
+# Recorded runs before 2026-12-13 named the parent's own summary event handoff.fallback_direct.
+_LEGACY_EVENT = {"handoff.fallback_direct": "handoff.parent_direct"}
+
 def _run(folder: Path) -> dict:
     digest = json.loads((folder / "digest.json").read_text())
     sdk = json.loads((folder / "sdk_events.json").read_text())
@@ -35,7 +38,7 @@ def _run(folder: Path) -> dict:
             by_call[rec["call_index"]] = rec
     recs = [by_call[k] for k in sorted(by_call)]
     cnt = collections.Counter(r["status"] for r in recs)
-    events = collections.Counter(e.get("event", e.get("type")) for e in sdk["events"])
+    events = collections.Counter(_LEGACY_EVENT.get(k, k) for k in (e.get("event", e.get("type")) for e in sdk["events"]))
     dupes = sum(n - 1 for n in collections.Counter(r["claim_id"] for r in recs).values())
     return {
         "sid": digest["session_id"], "date": digest["generated_at"][:10], "recs": recs,
@@ -104,7 +107,7 @@ def sdk_ranges() -> dict[str, list[tuple[str, int, int, tuple[str, ...]]]]:
     gate_a = _func(AGENT, "_gated_write")
     gate_b = _func(AGENT, "_make_write_approval_callback")
     return {
-        "apiruntime": [(AGENT, *_span(AGENT, r"runtime = APIRuntime\.from_config_path\(", r"^\s*}\s*,?\s*$",
+        "apiruntime": [(AGENT, *_span(AGENT, r"booted\[\"runtime\"\] = APIRuntime\.from_config_path\(", r"^\s*}\s*,?\s*$",
                                       after=r'"runtime_mode"'), ("APIRuntime", "runtime_posture"))],
         "handoff": [(AGENT, *_span(AGENT, r"cluster_handoff = Handoff\(",
                                    r'sdk_turn_summary\["subagent_output"\] = cluster_summaries'), ("Handoff",))],
@@ -160,7 +163,7 @@ def block_sdk(main, gated, write, resume, ranges) -> str:
         f"| OpenMinion 0.1 Building Block | How It Drives the Digest Workflow | Exact Call-Site `file:line` & Evidence | Live event ({ev}, session `{main['sid']}`) |",
         "|---|---|---|---|",
         f"| `APIRuntime` & `runtime_posture` | Boots SQLite, `PolicyCtl`, and {s['tool_inventory_count']}-tool inventory (`runtime_mode: \"{mode}\"`) | {_cite(ranges['apiruntime'])} · {ev} | `apiruntime.booted` at {boot_ts} (no run id on this event) |",
-        f"| `subagent` & `Handoff` execution | Executes `worker_subagent.run()` inside isolated `SubagentRunContext` to produce typed `IssueClusterSummary` embedded in `digest.md` | {_cite(ranges['handoff'])} · [evidence/digest.md](evidence/digest.md) | `{main['events']['handoff.dispatched']}` `handoff.dispatched` (parent + child run ids), `{main['events']['handoff.fallback_direct']}` `handoff.fallback_direct` |",
+        f"| `subagent` & `Handoff` execution | Executes `worker_subagent.run()` inside isolated `SubagentRunContext` to produce typed `IssueClusterSummary` embedded in `digest.md` | {_cite(ranges['handoff'])} · [evidence/digest.md](evidence/digest.md) | `{main['events']['handoff.dispatched']}` `handoff.dispatched` (parent + child run ids), `{main['events']['handoff.parent_direct']}` `handoff.parent_direct` |",
         f"| `ToolRegistry.execute_calls` (`READ_ONLY`) | Drives `fetch_openminion_issues` + all {main['n']} `quorum_consensus_call` calls (`tools_executed_count: {s['tools_executed_count']}`) through OpenMinion's `ToolRegistry` | {_cite(ranges['tools'])} | `tool.executed` ({main['events']['tool.executed']} events) |",
         f"| `PolicyCtl` approval gate, refused (`WRITE_SAFE + dangerous`) | Checks `write_issue_digest`; only the gated `gated_verified_digest.md` write needs every claim VERIFIED. Here {gated['V']} VERIFIED and {gated['U']} UNVERIFIED, so it refuses that file; `digest.md` is still written, with the unverified claims stamped `UNVERIFIED` | {_cite(ranges['policy'])} | [evidence/live-local-gated/](evidence/live-local-gated/): `gated_write_permitted: {str(gated['summary']['gated_write_permitted']).lower()}`, {'a' if gated_file else 'no'} `gated_verified_digest.md`; per-claim deny record `decision: rejected`, `file_written: false` |",
         f"| `PolicyCtl` approval gate, allowed | Same check with {write['V']}/{write['n']} VERIFIED claims: `REQUIRE_CONFIRM` becomes `ALLOW` and the gated file is written | same call sites | [evidence/live-local-gated-write/](evidence/live-local-gated-write/): event `tool.approval_allowed_and_written`, grant `{grant[:8]}…`, [gated_verified_digest.md](evidence/live-local-gated-write/gated_verified_digest.md), `gated_write_permitted: {str(write['summary']['gated_write_permitted']).lower()}` |",
@@ -200,7 +203,7 @@ def facts() -> dict:
 
 def _subs(f) -> dict[str, list[tuple[str, str]]]:
     m, g, w, r, t = f["main"], f["gated"], f["write"], f["resume"], f["tests"]
-    disp, fb = m["events"]["handoff.dispatched"], m["events"]["handoff.fallback_direct"]
+    disp, fb = m["events"]["handoff.dispatched"], m["events"]["handoff.parent_direct"]
     first = next(e for e in m["sdk"]["events"] if e.get("event", e.get("type")) == "handoff.dispatched")
     grant = next(e["grant_id"] for e in w["sdk"]["events"]
                  if e.get("event", e.get("type")) == "tool.approval_allowed_and_written")
@@ -209,7 +212,7 @@ def _subs(f) -> dict[str, list[tuple[str, str]]]:
         (r"`\d+` VERIFIED, `\d+` UNVERIFIED, `\d+` FALLBACK, `\d+` TIMEOUT",
          f"`{m['V']}` VERIFIED, `{m['U']}` UNVERIFIED, `{m['F']}` FALLBACK, `{m['T']}` TIMEOUT"),
         (r"`\d+` `handoff\.dispatched`", f"`{disp}` `handoff.dispatched`"),
-        (r"`\d+` `handoff\.fallback_direct`", f"`{fb}` `handoff.fallback_direct`"),
+        (r"`\d+` `handoff\.parent_direct`", f"`{fb}` `handoff.parent_direct`"),
         (r"`tools_executed_count: \d+`", f"`tools_executed_count: {m['summary']['tools_executed_count']}`"),
         (rf"`quorum resume {SID}", f"`quorum resume {r['sid']}"),
     ]

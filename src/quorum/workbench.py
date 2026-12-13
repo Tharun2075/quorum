@@ -32,22 +32,22 @@ def render_workbench_html(
         "records": [r.model_dump(mode="json") for r in records],
     }
     safe_json = json.dumps(payload, ensure_ascii=True).replace("</", "<\\/")
-    fallback_banner = ""
+    standin_banner = ""
     portal_route = any(m.source == "cortensor_portal" for r in records for m in r.miners)
-    if report.used_fallback and portal_route:
-        reason = html.escape(report.fallback_reason or "Portal slot unavailable")
-        fallback_banner = (
-            '<div class="fallback-banner" role="alert">'
-            f"<strong>CORTENSOR PORTAL ROUTE:</strong> miners ran on Portal models; some slots fell back to local open models ({reason}). "
-            "Every fallback vote is stamped <code>FALLBACK</code> and its claim is never shown as VERIFIED."
+    if report.used_standin and portal_route:
+        reason = html.escape(report.standin_reason or "Portal slot unavailable")
+        standin_banner = (
+            '<div class="standin-banner" role="alert">'
+            f"<strong>CORTENSOR PORTAL ROUTE:</strong> miners ran on Portal models; some slots used local stand-in models ({reason}). "
+            "A claim with any stand-in vote is stamped <code>FALLBACK</code> and is never shown as VERIFIED."
             "</div>"
         )
-    elif report.used_fallback:
-        reason = html.escape(report.fallback_reason or "Cortensor router unreachable")
-        fallback_banner = (
-            '<div class="fallback-banner" role="alert">'
-            f"<strong>TESTED FALLBACK MODE ACTIVE:</strong> Hosted Cortensor routes unavailable ({reason}; "
-            "Portal optional per Hackathon #5 rules). Miners 1–3 ran on 3 distinct local open models and every fallback claim below is explicitly stamped <code>FALLBACK</code>."
+    elif report.used_standin:
+        reason = html.escape(report.standin_reason or "Cortensor router unreachable")
+        standin_banner = (
+            '<div class="standin-banner" role="alert">'
+            f"<strong>LOCAL STAND-IN MODE ACTIVE:</strong> Hosted Cortensor routes unavailable ({reason}; "
+            "Portal optional per Hackathon #5 rules). Miners 1–3 ran on 3 distinct local open models and every claim below with a stand-in vote is explicitly stamped <code>FALLBACK</code>."
             "</div>"
         )
 
@@ -126,7 +126,7 @@ def render_workbench_html(
     color: var(--surface);
     border-color: var(--accent);
   }}
-  .fallback-banner {{
+  .standin-banner {{
     background: var(--error);
     color: var(--bg);
     padding: 12px 16px;
@@ -134,7 +134,7 @@ def render_workbench_html(
     margin-bottom: 16px;
     font-size: 0.88rem;
   }}
-  .fallback-banner code {{
+  .standin-banner code {{
     background: color-mix(in srgb, var(--bg) 18%, transparent);
     padding: 1px 5px;
     border-radius: 4px;
@@ -324,7 +324,7 @@ def render_workbench_html(
     </div>
   </header>
 
-  {fallback_banner}
+  {standin_banner}
 
   <section class="roster-bar" aria-label="Miner Roster and Models">
     <span class="roster-label">Miner Roster ({len(set(miner_models.values()))} Distinct Models)</span>

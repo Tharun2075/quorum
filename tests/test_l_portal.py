@@ -66,11 +66,11 @@ def _install_fake_portal(monkeypatch, behaviour):
             normalized_output=ca.normalize_text(ANSWER),
             request_id=f"local-{call_index}-{miner_slot}",
             latency_ms=5.0,
-            source="local_fallback",
-            is_fallback=True,
+            source="local_standin",
+            is_standin=True,
         )
 
-    monkeypatch.setattr(CortensorConsensusClient, "_call_local_fallback_once", fake_local)
+    monkeypatch.setattr(CortensorConsensusClient, "_call_local_standin_once", fake_local)
     return seen
 
 
@@ -103,7 +103,7 @@ def test_portal_happy_path_three_distinct_models(tmp_path, monkeypatch):
     rec = _run(client)
     assert sorted(seen) == ["gemma4", "oss-20b", "qwen"]
     assert rec.status == "VERIFIED"
-    assert all(v.source == "cortensor_portal" and not v.is_fallback for v in rec.miners)
+    assert all(v.source == "cortensor_portal" and not v.is_standin for v in rec.miners)
     assert sorted(v.request_id for v in rec.miners) == ["gw-gemma4-1", "gw-oss-20b-1", "gw-qwen-1"]
     assert rec.replay_inputs["portal_votes"] == 3
     lines = (tmp_path / "portal_calls.jsonl").read_text().splitlines()
@@ -114,9 +114,9 @@ def test_portal_timeout_slot_falls_back_labelled(tmp_path, monkeypatch):
     _install_fake_portal(monkeypatch, lambda m: "timeout" if m == "qwen" else "ok")
     client, _ = _client(tmp_path, monkeypatch)
     rec = _run(client)
-    fb = [v for v in rec.miners if v.is_fallback]
-    assert len(fb) == 1 and fb[0].miner_id.startswith("FALLBACK")
-    assert "qwen" in fb[0].fallback_reason and "timed out" in fb[0].fallback_reason
+    fb = [v for v in rec.miners if v.is_standin]
+    assert len(fb) == 1 and fb[0].miner_id.startswith("STANDIN")
+    assert "qwen" in fb[0].standin_reason and "timed out" in fb[0].standin_reason
     assert rec.status == "FALLBACK" and rec.agreement_score == 1.0
     assert sum(v.source == "cortensor_portal" for v in rec.miners) == 2
 
@@ -133,8 +133,8 @@ def test_portal_429_falls_back(tmp_path, monkeypatch):
     _install_fake_portal(monkeypatch, lambda m: "429")
     client, _ = _client(tmp_path, monkeypatch)
     rec = _run(client)
-    assert all(v.is_fallback and v.miner_id.startswith("FALLBACK") for v in rec.miners)
-    assert all("429" in v.fallback_reason for v in rec.miners)
+    assert all(v.is_standin and v.miner_id.startswith("STANDIN") for v in rec.miners)
+    assert all("429" in v.standin_reason for v in rec.miners)
     assert rec.status == "FALLBACK"
 
 
@@ -201,8 +201,8 @@ def test_empty_thinking_answer_is_failed_slot_not_dissent(tmp_path, monkeypatch)
     client, _ = _client(tmp_path, monkeypatch)
     rec = _run(client)
     assert all("choices" not in v.output for v in rec.miners)
-    fb = [v for v in rec.miners if v.is_fallback]
-    assert len(fb) == 1 and "gemma4" in fb[0].fallback_reason and "empty" in fb[0].fallback_reason
+    fb = [v for v in rec.miners if v.is_standin]
+    assert len(fb) == 1 and "gemma4" in fb[0].standin_reason and "empty" in fb[0].standin_reason
     assert rec.status == "FALLBACK" and not rec.retried
     log = [json.loads(x) for x in (tmp_path / "portal_calls.jsonl").read_text().splitlines()]
     assert any(e["model"] == "gemma4" and e["outcome"] == "empty" for e in log)
@@ -213,7 +213,7 @@ def test_prose_answer_is_failed_slot(tmp_path, monkeypatch):
     client, _ = _client(tmp_path, monkeypatch)
     rec = _run(client)
     assert rec.status == "FALLBACK"
-    assert [v.miner_id for v in rec.miners if v.is_fallback] == ["FALLBACK-m2"]
+    assert [v.miner_id for v in rec.miners if v.is_standin] == ["STANDIN-m2"]
 
 
 def test_injected_call7_splits_retries_denied(tmp_path, monkeypatch):

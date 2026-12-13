@@ -127,7 +127,7 @@ def test_s2_only_verified_may_write(statuses: list[str], ok: bool) -> None:
 
 def test_s2_allow_once_cannot_write_unverified_records(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # Dead local router -> FALLBACK records; operator allow_once must not open the gated write.
-    # The local fallback is faked so the test does not depend on a live local model's speed.
+    # The local stand-in is faked so the test does not depend on a live local model's speed.
     from quorum import cortensor_adapter as ca
 
     def fake_local(self, *, prompt, call_index, miner_slot, timeout_s, temperature=0.15):
@@ -135,10 +135,10 @@ def test_s2_allow_once_cannot_write_unverified_records(tmp_path: Path, monkeypat
         return ca.MinerVote(
             miner_id=f"local-m{miner_slot}", model="mlx-fake", output=text,
             normalized_output=ca.normalize_text(text), request_id=f"local-{call_index}-{miner_slot}",
-            latency_ms=1.0, source="local_fallback", is_fallback=True,
+            latency_ms=1.0, source="local_standin", is_standin=True,
         )
 
-    monkeypatch.setattr(ca.CortensorConsensusClient, "_call_local_fallback_once", fake_local)
+    monkeypatch.setattr(ca.CortensorConsensusClient, "_call_local_standin_once", fake_local)
     run_digest(
         repo="openminion/openminion",
         out_dir=tmp_path,

@@ -51,7 +51,7 @@ def build_quorum_tools(
         prompt: str,
         issue_numbers_json: str = "[]",
     ) -> str:
-        """Run a prompt across N Cortensor miners (/delegate + /validate) or local fallback."""
+        """Run a prompt across N Cortensor miners (/delegate + /validate) or local stand-in."""
         try:
             parsed_nums = [int(x) for x in json.loads(issue_numbers_json)]
         except Exception:

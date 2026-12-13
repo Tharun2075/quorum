@@ -3,14 +3,19 @@
 from __future__ import annotations
 
 from typing import Any, Literal
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, BaseModel, Field, field_validator
+
+# Words: FALLBACK is only a claim status. A local open model that answers a miner slot when
+# Cortensor cannot is a "stand-in". Runs recorded before 2026-12-13 used the old field names
+# (is_fallback, fallback_reason, used_fallback, source local_fallback); they still load.
+_LEGACY_SOURCE = {"local_fallback": "local_standin"}
 
 
 VoteSource = Literal[
     "cortensor_delegate",
     "cortensor_validate",
     "cortensor_portal",
-    "local_fallback",
+    "local_standin",
     "injected_fault",
 ]
 ClaimStatus = Literal["VERIFIED", "UNVERIFIED", "FALLBACK", "TIMEOUT"]
@@ -27,10 +32,15 @@ class MinerVote(BaseModel):
     request_id: str
     latency_ms: float = 0.0
     source: VoteSource = "cortensor_delegate"
-    is_fallback: bool = False
+    is_standin: bool = Field(default=False, validation_alias=AliasChoices("is_standin", "is_fallback"))
     error: str | None = None
-    # Why a Portal slot was answered by the local fallback miner (vote still counts).
-    fallback_reason: str | None = None
+    # Why a Portal slot was answered by the local stand-in miner (vote still counts).
+    standin_reason: str | None = Field(default=None, validation_alias=AliasChoices("standin_reason", "fallback_reason"))
+
+    @field_validator("source", mode="before")
+    @classmethod
+    def _legacy_source(cls, v: object) -> object:
+        return _LEGACY_SOURCE.get(v, v) if isinstance(v, str) else v
 
 
 class ConsensusResult(BaseModel):
@@ -58,7 +68,7 @@ class ConsensusResult(BaseModel):
     validate_request_id: str | None = None
     request_ids: list[str] = Field(default_factory=list)
     disagreement_reason: str | None = None
-    fallback_reason: str | None = None
+    standin_reason: str | None = Field(default=None, validation_alias=AliasChoices("standin_reason", "fallback_reason"))
     timestamp: str = ""
     replay_inputs: dict[str, Any] = Field(default_factory=dict)
 
@@ -101,8 +111,8 @@ class IssueDigestReport(BaseModel):
         "AI-generated issue digest; not professional, security, or legal advice. "
         "Verify critical claims against upstream source records."
     )
-    used_fallback: bool = False
-    fallback_reason: str | None = None
+    used_standin: bool = Field(default=False, validation_alias=AliasChoices("used_standin", "used_fallback"))
+    standin_reason: str | None = Field(default=None, validation_alias=AliasChoices("standin_reason", "fallback_reason"))
     total_claims: int = 0
     verified_count: int = 0
     unverified_count: int = 0

@@ -1,4 +1,4 @@
-"""Cortensor /delegate + /validate adapter with local open-model fallback."""
+"""Cortensor /delegate + /validate adapter with local open-model stand-ins."""
 
 from __future__ import annotations
 
@@ -104,7 +104,7 @@ DECISION_SYSTEM_PROMPT = (
 
 @dataclass
 class AdapterConfig:
-    """Runtime configuration for Quorum's Cortensor + fallback adapter."""
+    """Runtime configuration for Quorum's Cortensor + stand-in adapter."""
 
     router_url: str = "https://router1-t0.cortensor.app"
     cortensor_api_key: str = ""
@@ -291,7 +291,7 @@ class CortensorConsensusClient:
         return self._resolved_local_miners
 
     def probe_endpoints(self) -> dict[str, Any]:
-        """Probe Cortensor routers (/mcp, /delegate, /validate), Portal, and local fallback models."""
+        """Probe Cortensor routers (/mcp, /delegate, /validate), Portal, and local stand-in models."""
         local_roster = self.resolve_local_miners()
         results: dict[str, Any] = {
             "timestamp": _utc_now(),
@@ -544,7 +544,7 @@ class CortensorConsensusClient:
                 request_id=actual_req_id if not replica_rows else f"{actual_req_id}-r{i + 1}",
                 latency_ms=latency_ms,
                 source="cortensor_delegate",
-                is_fallback=False,
+                is_standin=False,
             ))
         if not votes:
             raise ProviderError("Cortensor delegate returned no replica output")
@@ -597,7 +597,7 @@ class CortensorConsensusClient:
             pass
         return None, None, None
 
-    def _call_local_fallback_once(
+    def _call_local_standin_once(
         self,
         *,
         prompt: str,
@@ -634,16 +634,16 @@ class CortensorConsensusClient:
                 resp = client.post(url, json=payload, headers=headers)
         except httpx.TimeoutException as exc:
             raise TurnTimeoutError(
-                f"Local fallback model timed out after {timeout_s:.1f}s"
+                f"Local stand-in model timed out after {timeout_s:.1f}s"
             ) from exc
         except httpx.HTTPError as exc:
             raise ProviderError(
-                f"Local fallback endpoint unreachable at {_safe_url(url)}: {exc}"
+                f"Local stand-in endpoint unreachable at {_safe_url(url)}: {exc}"
             ) from exc
 
         latency_ms = round((time.perf_counter() - t0) * 1000, 1)
         if resp.status_code >= 400:
-            raise ProviderError(f"Local fallback HTTP {resp.status_code} at {_safe_url(url)}")
+            raise ProviderError(f"Local stand-in HTTP {resp.status_code} at {_safe_url(url)}")
 
         body = resp.json()
         choices = body.get("choices") or []
@@ -656,14 +656,14 @@ class CortensorConsensusClient:
             model_used = target["display_model"]
         actual_id = str(body.get("id") or req_id)
         return MinerVote(
-            miner_id=f"local-fallback-m{miner_slot}",
+            miner_id=f"local-standin-m{miner_slot}",
             model=model_used,
             output=content,
             normalized_output=normalize_text(content),
             request_id=actual_id,
             latency_ms=latency_ms,
-            source="local_fallback",
-            is_fallback=True,
+            source="local_standin",
+            is_standin=True,
         )
 
     def _scrub(self, text: str) -> str:
@@ -772,7 +772,7 @@ class CortensorConsensusClient:
             request_id=gw_id or str(body.get("id") or f"portal-{call_index}-m{miner_slot}"),
             latency_ms=latency_ms,
             source="cortensor_portal",
-            is_fallback=False,
+            is_standin=False,
         )
 
     def _portal_slot_vote(self, *, prompt: str, call_index: int, miner_slot: int, timeout_s: float) -> MinerVote:
@@ -785,7 +785,7 @@ class CortensorConsensusClient:
             )
         except (TurnTimeoutError, ProviderError) as exc:
             reason = self._scrub(str(exc))
-        fb = self._call_local_fallback_once(
+        fb = self._call_local_standin_once(
             prompt=prompt,
             call_index=call_index,
             miner_slot=miner_slot,
@@ -793,9 +793,9 @@ class CortensorConsensusClient:
             temperature=0.05 if miner_slot == 1 else 0.15,
         )
         return fb.model_copy(update={
-            "miner_id": f"FALLBACK-m{miner_slot}",
+            "miner_id": f"STANDIN-m{miner_slot}",
             "model": f"FALLBACK:{fb.model}",
-            "fallback_reason": f"portal {model} -> local fallback: {reason}"[:300],
+            "standin_reason": f"portal {model} -> local stand-in: {reason}"[:300],
         })
 
     @staticmethod
@@ -825,13 +825,13 @@ class CortensorConsensusClient:
         approval_callback: Callable[[ConsensusResult], tuple[str, str]] | None = None,
         timeout_override_s: float | None = None,
     ) -> ConsensusResult:
-        """Run N-miner consensus via Cortensor (/delegate+/validate) with fallback, retry, and approval gate."""
+        """Run N-miner consensus via Cortensor (/delegate+/validate) with stand-ins, retry, and approval gate."""
         effective_timeout = timeout_override_s if timeout_override_s is not None else self.config.timeout_s
         if self.config.force_timeout_call == call_index:
             effective_timeout = min(effective_timeout, 0.001)
 
-        used_fallback = False
-        fallback_reason: str | None = None
+        used_standin = False
+        standin_reason: str | None = None
         votes: list[MinerVote] = []
 
         try:
@@ -862,8 +862,8 @@ class CortensorConsensusClient:
                 },
             )
         except ProviderError as exc:
-            used_fallback = True
-            fallback_reason = str(exc)
+            used_standin = True
+            standin_reason = str(exc)
             try:
                 votes = self._collect_votes(
                     prompt=prompt,
@@ -882,8 +882,8 @@ class CortensorConsensusClient:
                     agreement_score=0.0,
                     threshold=self.config.threshold,
                     status="TIMEOUT",
-                    fallback_reason=fallback_reason,
-                    disagreement_reason=f"TurnTimeoutError during fallback: {fb_to}",
+                    standin_reason=standin_reason,
+                    disagreement_reason=f"TurnTimeoutError during stand-in call: {fb_to}",
                     timestamp=_utc_now(),
                     replay_inputs={
                         "threshold": self.config.threshold,
@@ -893,9 +893,9 @@ class CortensorConsensusClient:
                 )
 
         portal = self.config.backend == "portal"
-        if portal and any(v.is_fallback for v in votes) and not used_fallback:
-            used_fallback = True
-            fallback_reason = next((v.fallback_reason for v in votes if v.fallback_reason), "portal slot fell back to local")
+        if portal and any(v.is_standin for v in votes) and not used_standin:
+            used_standin = True
+            standin_reason = next((v.standin_reason for v in votes if v.standin_reason), "portal slot fell back to local")
 
         # Inject split-vote fault on the target call if requested (T2 test/demo).
         injected_split = False
@@ -916,11 +916,11 @@ class CortensorConsensusClient:
                     prompt=prompt,
                     call_index=call_index,
                     timeout_s=effective_timeout,
-                    use_cortensor=(portal or not used_fallback) and self.config.prefer_cortensor,
+                    use_cortensor=(portal or not used_standin) and self.config.prefer_cortensor,
                 )
             except ProviderError as exc:
-                used_fallback = True
-                fallback_reason = fallback_reason or str(exc)
+                used_standin = True
+                standin_reason = standin_reason or str(exc)
                 retry_votes = self._collect_votes(
                     prompt=prompt,
                     call_index=call_index,
@@ -930,15 +930,15 @@ class CortensorConsensusClient:
             if injected_split and len(retry_votes) >= 2:
                 retry_votes = self._apply_split_fault(retry_votes, issue_numbers)
             final_votes = retry_votes
-            if portal and any(v.is_fallback for v in retry_votes) and not used_fallback:
-                used_fallback = True
-                fallback_reason = next((v.fallback_reason for v in retry_votes if v.fallback_reason), "portal slot fell back to local")
+            if portal and any(v.is_standin for v in retry_votes) and not used_standin:
+                used_standin = True
+                standin_reason = next((v.standin_reason for v in retry_votes if v.standin_reason), "portal slot fell back to local")
             final_eval = score_miner_votes(retry_votes, threshold=self.config.threshold)
 
         validate_verdict = None
         validate_conf = None
         validate_req_id = None
-        if not portal and not used_fallback and not final_eval.is_split and final_votes:
+        if not portal and not used_standin and not final_eval.is_split and final_votes:
             validate_verdict, validate_conf, validate_req_id = self._call_cortensor_validate(
                 prompt=prompt,
                 candidate_output=final_eval.agreed_text,
@@ -981,7 +981,7 @@ class CortensorConsensusClient:
                 validate_confidence=validate_conf,
                 validate_request_id=validate_req_id,
                 disagreement_reason=hold_reason,
-                fallback_reason=fallback_reason,
+                standin_reason=standin_reason,
                 request_ids=req_ids,
                 timestamp=_utc_now(),
             )
@@ -990,13 +990,13 @@ class CortensorConsensusClient:
                 approval_decision = decision
                 approval_id = aid
                 if decision == "allow_once":
-                    status = "FALLBACK" if used_fallback else "VERIFIED"
+                    status = "FALLBACK" if used_standin else "VERIFIED"
                 else:
                     status = "UNVERIFIED"
             else:
                 status = "UNVERIFIED"
         else:
-            status = "FALLBACK" if used_fallback else "VERIFIED"
+            status = "FALLBACK" if used_standin else "VERIFIED"
 
         return ConsensusResult(
             call_index=call_index,
@@ -1021,16 +1021,16 @@ class CortensorConsensusClient:
             validate_request_id=validate_req_id,
             request_ids=req_ids,
             disagreement_reason=hold_reason,
-            fallback_reason=fallback_reason,
+            standin_reason=standin_reason,
             timestamp=_utc_now(),
             replay_inputs={
                 "threshold": self.config.threshold,
                 "miners": self.config.miners,
                 "backend": self.config.backend,
                 "portal_votes": sum(1 for v in final_votes if v.source == "cortensor_portal"),
-                "fallback_votes": sum(1 for v in final_votes if v.is_fallback),
+                "standin_votes": sum(1 for v in final_votes if v.is_standin),
                 "injected_split": injected_split,
-                "used_fallback": used_fallback,
+                "used_standin": used_standin,
             },
         )
 
@@ -1075,7 +1075,7 @@ class CortensorConsensusClient:
                 )[: self.config.miners - len(votes)])
             return votes
         for slot in range(1, self.config.miners + 1):
-            votes.append(self._call_local_fallback_once(
+            votes.append(self._call_local_standin_once(
                 prompt=prompt,
                 call_index=call_index,
                 miner_slot=slot,
@@ -1119,8 +1119,8 @@ class CortensorConsensusClient:
             request_id=f"{votes[-1].request_id}-split",
             latency_ms=votes[-1].latency_ms,
             source="injected_fault",
-            is_fallback=votes[-1].is_fallback,
-            fallback_reason=votes[-1].fallback_reason,
+            is_standin=votes[-1].is_standin,
+            standin_reason=votes[-1].standin_reason,
         )
         if len(updated) >= 3:
             updated[-2] = MinerVote(
@@ -1131,8 +1131,8 @@ class CortensorConsensusClient:
                 request_id=f"{votes[-2].request_id}-split",
                 latency_ms=votes[-2].latency_ms,
                 source="injected_fault",
-                is_fallback=votes[-2].is_fallback,
-                fallback_reason=votes[-2].fallback_reason,
+                is_standin=votes[-2].is_standin,
+                standin_reason=votes[-2].standin_reason,
             )
         return updated
 

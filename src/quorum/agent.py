@@ -88,7 +88,7 @@ def _build_portable_runtime_config(
     openai_cfg["model"] = effective_model
     openai_cfg["api_key_env"] = "QUORUM_LOCAL_API_KEY"
     openai_cfg["timeout_seconds"] = max(45, int(adapter_config.timeout_s))
-    # fallback = parse tool calls from text; set QUORUM_TOOL_CALL_STRATEGY=native|hybrid for a
+    # OpenMinion's strategy value "fallback" (its name, not ours) = parse tool calls from text; set QUORUM_TOOL_CALL_STRATEGY=native|hybrid for a
     # local model whose server returns OpenAI tool_calls (e.g. Qwen3 on mlx_lm.server).
     tool_strategy = os.environ.get("QUORUM_TOOL_CALL_STRATEGY", "").strip().lower() or "fallback"
     openai_cfg["tool_call_strategy"] = tool_strategy
@@ -246,7 +246,7 @@ def _write_disagreement_artifacts(
     ]
     for r in records:
         rids = ", ".join(r.request_ids[:3]) or "-"
-        note = r.disagreement_reason or r.fallback_reason or "consensus agreed"
+        note = r.disagreement_reason or r.standin_reason or "consensus agreed"
         md_lines.append(
             f"| {r.call_index} | `{r.claim_id}` | `{r.cluster_name}` | {r.agreement_score:.2f} | "
             f"{'yes' if r.retried else 'no'} | **{r.status}** | `{r.approval_decision}` | `{rids}` | {note[:90]} |"
@@ -312,7 +312,7 @@ def _build_maintainer_triage_rows(
         top_links = ", ".join(f"[#{i.number}]({i.url})" for i in items[:4])
         crecs = rec_by_cluster.get(cname, [])
         # Priority and next action come from the miners' vote; the cluster claim (first record) wins,
-        # then any verified claim of the cluster. The keyword guess is only a labelled fallback.
+        # then any verified claim of the cluster. The keyword guess is only a labelled guess.
         voted = sorted(
             (r for r in crecs if r.priority),
             key=lambda r: (r is not crecs[0], r.status not in ("VERIFIED", "FALLBACK")),
@@ -362,7 +362,7 @@ def _build_maintainer_triage_rows(
             disposition = f"QUEUED — miners timed out (`TIMEOUT`); re-run before acting.{held_note}"
         else:
             val_note = f", validate={cluster_rec.validate_verdict}" if cluster_rec.validate_verdict else ""
-            ready = "Ready for targeted fix PR" if cluster_rec.status == "VERIFIED" else "single-model fallback, confirm before acting"
+            ready = "Ready for targeted fix PR" if cluster_rec.status == "VERIFIED" else "FALLBACK (stand-in vote), confirm before acting"
             disposition = (f"TRIAGED ({cluster_rec.status}, score={cluster_rec.agreement_score:.2f}{val_note}) — "
                            f"{ready}.{held_note}")
         rows.append({
@@ -378,7 +378,7 @@ def _build_maintainer_triage_rows(
 
 def _vote_summary(r: ConsensusResult) -> str:
     portal = sum(1 for m in r.miners if m.source == "cortensor_portal")
-    fb = sum(1 for m in r.miners if m.miner_id.startswith("FALLBACK-"))
+    fb = sum(1 for m in r.miners if m.miner_id.startswith(("STANDIN-", "FALLBACK-")))
     route = f" ({portal} Portal, {fb} FALLBACK)" if portal or fb else ""
     return f"{len(r.miners)} miners{route}, score={r.agreement_score:.2f}, retried={r.retried}"
 
@@ -453,7 +453,7 @@ def _build_digest_report(
     timeout = sum(1 for r in records if r.status == "TIMEOUT")
     splits = sum(1 for r in records if r.retried or r.status == "UNVERIFIED")
     used_fb = fallback > 0
-    fb_reason = next((r.fallback_reason for r in records if r.fallback_reason), None)
+    fb_reason = next((r.standin_reason for r in records if r.standin_reason), None)
 
     md_path = out_dir / "digest.md"
     wb_path = out_dir / "workbench.html"
@@ -462,8 +462,8 @@ def _build_digest_report(
         repo=repo,
         session_id=session_id,
         generated_at=_utc_now(),
-        used_fallback=used_fb,
-        fallback_reason=fb_reason,
+        used_standin=used_fb,
+        standin_reason=fb_reason,
         total_claims=total,
         verified_count=verified,
         unverified_count=unverified,
@@ -492,7 +492,7 @@ def _build_digest_report(
         f"- **Miner Roster ({len(set(miner_roster.values()))} distinct models):** {roster_text}",
     ]
     portal_total = sum(1 for r in records for m in r.miners if m.source == "cortensor_portal")
-    portal_fb = sum(1 for r in records for m in r.miners if m.miner_id.startswith("FALLBACK-"))
+    portal_fb = sum(1 for r in records for m in r.miners if m.miner_id.startswith(("STANDIN-", "FALLBACK-")))
     if portal_total or portal_fb:
         md_lines.append(
             f"- **Cortensor Portal route:** `{portal_total}` final votes answered by Portal models "
@@ -882,7 +882,7 @@ def _run_cluster_handoffs(
     """Run one real parent `Agent.run` turn per cluster; each turn dispatches the `Handoff` to cluster_worker.
 
     If the parent model answers without calling the handoff tool, the worker is run
-    directly for that cluster and the event says so (`handoff.fallback_direct`).
+    directly for that cluster and the event says so (`handoff.parent_direct`).
     """
     handoff_results: list[Any] = []
     original_run = worker_subagent.run
@@ -928,8 +928,8 @@ def _run_cluster_handoffs(
                 sdk_events.append(turn_event)
                 turns.append(turn_event)
                 if len(handoff_results) == before:
-                    via = "direct_fallback"
-                    sdk_events.append({"event": "handoff.fallback_direct", "cluster": cname,
+                    via = "parent_direct"
+                    sdk_events.append({"event": "handoff.parent_direct", "cluster": cname,
                                        "reason": "parent turn ended without calling delegate_cluster_summary"})
                     worker_subagent.run(message, session_id=f"{sid}-sub", timeout_seconds=timeout_s)
                 child = handoff_results[-1]
@@ -1346,7 +1346,7 @@ def run_digest(
         "disagreement_md": str(dis_md),
         "disagreement_json": str(dis_json),
         "memory_bundle": str(memory_path),
-        "used_fallback": report.used_fallback,
+        "used_standin": report.used_standin,
         "digest_written": digest_written,
         "sdk_summary": sdk_turn_summary,
     }

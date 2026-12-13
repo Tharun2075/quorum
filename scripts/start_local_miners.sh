@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Cross-platform helper to pull & expose open models for Quorum's local fallback consensus.
+# Cross-platform helper to pull & expose open models for Quorum's local stand-in consensus.
 # Writes .env and prints one eval-able export line to stdout (status messages go to stderr).
 # Usage:
 #   eval "$(./scripts/start_local_miners.sh ollama)"   # Linux / macOS Ollama (single port, 3 distinct models)

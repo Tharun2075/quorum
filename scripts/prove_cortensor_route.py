@@ -132,8 +132,8 @@ def case_pipeline_call7() -> None:
         by = {r["call_index"]: r for r in rows if "call_index" in r and "status" in r}
         c7 = by.get(7, {})
         others = [r["status"] for i, r in by.items() if i != 7]
-        check("pipeline: 10-claim digest ran on the stub, no local fallback",
-              res["completed_claims"] >= 10 and res["used_fallback"] is False,
+        check("pipeline: 10-claim digest ran on the stub, no local stand-in",
+              res["completed_claims"] >= 10 and res["used_standin"] is False,
               f"claims={res['completed_claims']}")
         check("pipeline: call 7 split -> retried -> UNVERIFIED",
               c7.get("status") == "UNVERIFIED" and c7.get("retried") is True, str(c7.get("status")))

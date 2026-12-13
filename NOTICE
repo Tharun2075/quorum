@@ -18,13 +18,13 @@ Third-Party Software & Dependency Notices:
    - Portal is optional for hackathon qualification. "Cortensor" is used in plain text only;
      Quorum does not imply official Cortensor endorsement.
 
-3. Local Open Model Fallback (optional local inference dependency)
+3. Local Open Model Stand-ins (optional local inference dependency)
    - Supports any local OpenAI-compatible runtime (e.g., Ollama or MLX local server) when the
      Cortensor router is unreachable; all outputs produced via fallback are stamped `FALLBACK`.
 
 4. Fonts referenced in the HTML Workbench (`docs/index.html` / `evidence/workbench.html`)
    - Space Grotesk, Inter, JetBrains Mono: SIL Open Font License 1.1 (SIL OFL 1.1), with local
-     system sans/monospace fallback stacks.
+     system sans/monospace font stacks.
 
 5. Python Dependencies (MIT / BSD / Apache-2.0 / ISC)
    - pydantic (MIT), httpx (BSD-3-Clause), typer (MIT), rich (MIT), pytest (MIT).

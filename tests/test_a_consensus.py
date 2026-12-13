@@ -19,8 +19,8 @@ def _vote(miner: str, text: str) -> MinerVote:
         output=text,
         normalized_output=normalize_text(text),
         request_id=f"req-{miner}",
-        source="local_fallback",
-        is_fallback=True,
+        source="local_standin",
+        is_standin=True,
     )
 
 

@@ -68,8 +68,8 @@ class _CortensorContractHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
 
-class _LocalFallbackHandler(BaseHTTPRequestHandler):
-    """Local OpenAI-compatible fallback endpoint for offline router-down tests."""
+class _LocalStandinHandler(BaseHTTPRequestHandler):
+    """Local OpenAI-compatible stand-in endpoint for offline router-down tests."""
 
     def log_message(self, format: str, *args: Any) -> None:
         return
@@ -82,7 +82,7 @@ class _LocalFallbackHandler(BaseHTTPRequestHandler):
         tokens = [tok for tok in user_msg.split() if tok.startswith("#")]
         tag = ", ".join(tokens[:2]) if tokens else "#0"
         payload = {
-            "id": "chatcmpl-local-fallback-test",
+            "id": "chatcmpl-local-standin-test",
             "model": "local-open-model",
             "choices": [
                 {
@@ -90,7 +90,7 @@ class _LocalFallbackHandler(BaseHTTPRequestHandler):
                     "finish_reason": "stop",
                     "message": {
                         "role": "assistant",
-                        "content": f"Local fallback summary for {tag} verified across fallback voters.",
+                        "content": f"Local stand-in summary for {tag} verified across stand-in voters.",
                     },
                 }
             ],
@@ -154,7 +154,7 @@ def test_t1_cortensor_delegate_validate_10_claims(tmp_path: Path) -> None:
             run_sdk_turn=False,
         )
         assert res["completed_claims"] >= 10
-        assert res["used_fallback"] is False
+        assert res["used_standin"] is False
         digest_text = Path(res["digest_md"]).read_text(encoding="utf-8")
         assert "AI-generated" in digest_text
         assert "FALLBACK" not in digest_text.split("## Claims", 1)[1]
@@ -219,10 +219,10 @@ def test_t2_split_vote_retry_and_approval_deny_vs_allow(tmp_path: Path) -> None:
         srv.server_close()
 
 
-def test_t3_router_down_fallback_banner_and_stamp(tmp_path: Path) -> None:
-    fb_srv, fb_url = _start_server(_LocalFallbackHandler)
+def test_t3_router_down_standin_banner_and_stamp(tmp_path: Path) -> None:
+    fb_srv, fb_url = _start_server(_LocalStandinHandler)
     try:
-        # Closed port forces ProviderError -> local fallback
+        # Closed port forces ProviderError -> local stand-in
         cfg = AdapterConfig(
             router_url="http://127.0.0.1:9",
             local_base_url=fb_url,
@@ -238,9 +238,9 @@ def test_t3_router_down_fallback_banner_and_stamp(tmp_path: Path) -> None:
             offline_issues=True,
             run_sdk_turn=False,
         )
-        assert res["used_fallback"] is True
+        assert res["used_standin"] is True
         html = Path(res["workbench_html"]).read_text(encoding="utf-8")
-        assert "FALLBACK MODE ACTIVE" in html
+        assert "LOCAL STAND-IN MODE ACTIVE" in html
         assert "badge-FALLBACK" in html
         assert "#26416B" in html and "#D98E04" in html
     finally:
@@ -366,7 +366,7 @@ def test_workbench_brand_tokens_and_secret_hygiene(tmp_path: Path) -> None:
         repo="openminion/openminion",
         session_id="s-brand",
         generated_at="2026-12-12T10:00:00+00:00",
-        used_fallback=False,
+        used_standin=False,
         total_claims=1,
         verified_count=1,
     )
@@ -394,9 +394,9 @@ def test_multimodel_local_miners_routing_and_canonical_names(tmp_path: Path) -> 
     ) == "mlx-community/Qwen3-8B-4bit"
     assert canonical_model_name("/Users/Shared/models/mlx-qwen2.5-vl-7b-instruct-8bit") == "mlx-qwen2.5-vl-7b-instruct-8bit"
 
-    # Spin up two distinct local fallback HTTP servers and route 3 miners across them cleanly.
-    srv_a = HTTPServer(("127.0.0.1", 0), _LocalFallbackHandler)
-    srv_b = HTTPServer(("127.0.0.1", 0), _LocalFallbackHandler)
+    # Spin up two distinct local stand-in HTTP servers and route 3 miners across them cleanly.
+    srv_a = HTTPServer(("127.0.0.1", 0), _LocalStandinHandler)
+    srv_b = HTTPServer(("127.0.0.1", 0), _LocalStandinHandler)
     t_a = threading.Thread(target=srv_a.serve_forever, daemon=True)
     t_b = threading.Thread(target=srv_b.serve_forever, daemon=True)
     t_a.start()
@@ -434,7 +434,7 @@ def test_multimodel_local_miners_routing_and_canonical_names(tmp_path: Path) -> 
             repo="openminion/openminion",
             session_id="s-multi",
             generated_at="2026-12-12T11:00:00+00:00",
-            used_fallback=True,
+            used_standin=True,
             total_claims=1,
             fallback_count=1,
         )

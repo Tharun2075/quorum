@@ -46,7 +46,7 @@ def test_error_text_has_no_body_or_credentials(call: str) -> None:
             if call == "delegate":
                 client._call_cortensor_delegate_once(prompt="p", call_index=1, miner_slot=1, timeout_s=3.0)
             else:
-                client._call_local_fallback_once(prompt="p", call_index=1, miner_slot=1, timeout_s=3.0)
+                client._call_local_standin_once(prompt="p", call_index=1, miner_slot=1, timeout_s=3.0)
     finally:
         srv.shutdown()
         srv.server_close()
