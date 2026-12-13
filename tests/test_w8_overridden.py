@@ -41,7 +41,8 @@ def test_sub_threshold_claim_never_triaged_or_verified(tmp_path: Path, mode: str
         assert rows, f"no HOLD row for split cluster {cname}"
         if mode == "allow_once":
             assert any("OVERRIDE/HOLD" in ln for ln in rows)
-    assert not (tmp_path / "gated_verified_digest.md").exists()
+    gated = (tmp_path / "gated_verified_digest.md").read_text(encoding="utf-8")
+    assert f"[VERIFIED] {split['claim_id']}" not in gated
 
 
 @pytest.mark.parametrize("stored_status", ["VERIFIED", "FALLBACK", "OVERRIDDEN"])

@@ -6,7 +6,10 @@ import json
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+from datetime import datetime, timezone
 from typing import Any
+
+from quorum.consensus import ISSUE_BODY_CAP
 
 _FIXTURE_PATH = Path(__file__).resolve().parent / "fixtures" / "openminion_issues.json"
 
@@ -21,44 +24,63 @@ class GitHubIssue:
     url: str
 
 
+GH_ISSUE_FIELDS = "number,title,body,labels,createdAt,url"
+
+
+class LiveIssueFetchError(RuntimeError):
+    """Live issues were asked for and GitHub could not serve them; never replaced by the snapshot silently."""
+
+
+def gh_issue_query(repo: str, limit: int) -> list[str]:
+    return ["gh", "issue", "list", "--repo", repo, "--state", "open", "--limit", str(limit), "--json", GH_ISSUE_FIELDS]
+
+
+def fetch_issues_with_meta(
+    repo: str = "openminion/openminion",
+    *,
+    limit: int = 30,
+    offline: bool = False,
+) -> tuple[list[GitHubIssue], dict[str, Any]]:
+    """Read-only fetch. Live: `gh issue list` (GitHub REST API) -> source=github_api with the query,
+    fetch time and pinned issue numbers. Offline: the bundled snapshot -> source=fixture.
+    A failed live fetch raises LiveIssueFetchError instead of falling back to the snapshot."""
+    fetched_at = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    if offline:
+        raw_items = json.loads(_FIXTURE_PATH.read_text(encoding="utf-8"))[:limit] if _FIXTURE_PATH.exists() else []
+        issues = _parse_issues(raw_items)
+        meta = {"source": "fixture", "fixture": _FIXTURE_PATH.name, "repo": repo}
+    else:
+        query = gh_issue_query(repo, limit)
+        try:
+            proc = subprocess.run(query, capture_output=True, text=True, timeout=30, check=True)
+            raw_items = json.loads(proc.stdout)
+        except (OSError, subprocess.SubprocessError, ValueError) as exc:
+            raise LiveIssueFetchError(
+                f"live GitHub issue fetch failed ({type(exc).__name__}); "
+                "check `gh auth status` or rerun with --offline-issues to use the bundled snapshot"
+            ) from exc
+        issues = _parse_issues(raw_items)
+        meta = {"source": "github_api", "repo": repo, "query": " ".join(query), "fetched_at": fetched_at}
+    meta["issue_count"] = len(issues)
+    meta["issue_numbers"] = sorted(i.number for i in issues)
+    meta["raw_issues"] = raw_items
+    return issues, meta
+
+
 def fetch_issues(
     repo: str = "openminion/openminion",
     *,
     limit: int = 30,
     offline: bool = False,
 ) -> tuple[list[GitHubIssue], str]:
-    """Fetch public open issues read-only via `gh` CLI, or fall back to snapshot."""
-    if not offline:
-        try:
-            proc = subprocess.run(
-                [
-                    "gh",
-                    "issue",
-                    "list",
-                    "--repo",
-                    repo,
-                    "--state",
-                    "open",
-                    "--limit",
-                    str(limit),
-                    "--json",
-                    "number,title,body,labels,createdAt,url",
-                ],
-                capture_output=True,
-                text=True,
-                timeout=15,
-                check=True,
-            )
-            raw_items = json.loads(proc.stdout)
-            return _parse_issues(raw_items), f"gh:{repo}"
-        except Exception:
-            pass
+    """Fetch public open issues read-only; returns (issues, "github_api:<repo>" or "fixture:<file>")."""
+    issues, meta = fetch_issues_with_meta(repo, limit=limit, offline=offline)
+    label = meta["repo"] if meta["source"] == "github_api" else meta["fixture"]
+    return issues, f"{meta['source']}:{label}"
 
-    if _FIXTURE_PATH.exists():
-        raw_items = json.loads(_FIXTURE_PATH.read_text(encoding="utf-8"))[:limit]
-        return _parse_issues(raw_items), f"snapshot:{_FIXTURE_PATH.name}"
 
-    return [], "empty"
+def issues_from_raw(raw_items: list[dict[str, Any]]) -> list[GitHubIssue]:
+    return _parse_issues(raw_items)
 
 
 def _parse_issues(raw_items: list[dict[str, Any]]) -> list[GitHubIssue]:
@@ -73,7 +95,7 @@ def _parse_issues(raw_items: list[dict[str, Any]]) -> list[GitHubIssue]:
             GitHubIssue(
                 number=int(item.get("number", 0)),
                 title=str(item.get("title", "")).strip(),
-                body=str(item.get("body", "") or "")[:600].strip(),
+                body=str(item.get("body", "") or "")[:ISSUE_BODY_CAP].strip(),
                 labels=labels,
                 created_at=str(item.get("createdAt", "")),
                 url=str(item.get("url", "")),

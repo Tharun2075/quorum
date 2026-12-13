@@ -57,7 +57,7 @@ def test_bundle_applies_clean_to_pinned_sdk_and_fixes_every_filed_bug(tmp_path: 
 def test_bundle_covers_every_filed_issue() -> None:
     text = BUNDLE.read_text()
     for path in ("tools/decorator.py", "portability/bundle.py", "config/providers.py",
-                 "api/runtime.py", "registry_toolspec.py", "portability/merger.py",
+                 "api/core/bootstrap.py", "registry_toolspec.py", "portability/merger.py",
                  "portability/service.py"):
         assert f"+++ b/src/openminion/{path}" in text or path in text, path
     readme = (BUNDLE.parent / "README.md").read_text()

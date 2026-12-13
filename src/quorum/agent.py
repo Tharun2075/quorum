@@ -43,7 +43,7 @@ from quorum.cortensor_adapter import (
     CortensorConsensusClient,
     replay_consensus_record,
 )
-from quorum.github_issues import GitHubIssue, cluster_issues, fetch_issues
+from quorum.github_issues import GitHubIssue, cluster_issues, fetch_issues, fetch_issues_with_meta, issues_from_raw
 from quorum.models import (
     ConsensusResult,
     DigestClaim,
@@ -726,9 +726,49 @@ def _think_off() -> str:
     return " /no_think" if "qwen3" in os.environ.get("QUORUM_LOCAL_MODEL", "").lower() else ""
 
 
-def _only_verified(records: list[ConsensusResult]) -> bool:
-    """Fail closed: write only when every claim is VERIFIED (TIMEOUT, FALLBACK, errors and unknown count as unverified)."""
-    return bool(records) and all(r.status == "VERIFIED" for r in records)
+HELD_CLAIMS_FILENAME = "held_claims.md"
+WRITABLE_STATUSES = ("VERIFIED", "OVERRIDDEN")
+
+
+def _gate_rows(records: list[ConsensusResult]) -> tuple[list[ConsensusResult], list[ConsensusResult]]:
+    """Per-claim gate: (written, held). VERIFIED and OVERRIDDEN claims may be written; every other
+    status (UNVERIFIED, TIMEOUT, FALLBACK, errors, unknown) is held for review, never dropped."""
+    written = [r for r in records if r.status in WRITABLE_STATUSES]
+    held = [r for r in records if r.status not in WRITABLE_STATUSES]
+    return written, held
+
+
+def _gated_row(r: ConsensusResult) -> str:
+    if r.status == "OVERRIDDEN":
+        return f"- [OVERRIDDEN: operator allow_once, not consensus-verified] {r.claim_id}: {r.agreed_text}"
+    return f"- [VERIFIED] {r.claim_id}: {r.agreed_text}"
+
+
+def _gated_content(records: list[ConsensusResult]) -> str:
+    written, held = _gate_rows(records)
+    lines = [_gated_row(r) for r in written]
+    if held:
+        lines.append(f"<!-- {len(held)} claim(s) held for review in {HELD_CLAIMS_FILENAME}; not written here -->")
+    return "\n".join(lines) + "\n"
+
+
+def _write_held_claims(out_dir: Path, records: list[ConsensusResult]) -> int:
+    """Held claims go to their own file with their real status; they are never shown as settled."""
+    target = out_dir / HELD_CLAIMS_FILENAME
+    _, held = _gate_rows(records)
+    if not held:
+        if target.exists():
+            target.unlink()
+        return 0
+    lines = ["# Held claims (not settled; human review required)", ""]
+    for r in held:
+        nums = ", ".join(f"#{n}" for n in (r.issue_numbers or []))
+        cmp = "<" if r.agreement_score < r.threshold else ">="
+        why = f"; held because {r.disagreement_reason}" if r.disagreement_reason else ""
+        lines.append(f"- [{r.status}: held] {r.claim_id} ({nums}) score {r.agreement_score:.2f} "
+                     f"{cmp} threshold {r.threshold:.2f}{why}: {r.agreed_text}")
+    target.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return len(held)
 
 
 def _make_write_approval_callback(
@@ -752,7 +792,7 @@ def _make_write_approval_callback(
             and dict(args) == expected_args
             and policy.decision in {"REQUIRE_CONFIRM", "ALLOW"}
             and not any(d["approved"] for d in decisions)
-            and _only_verified(records)
+            and bool(_gate_rows(records)[0])
         )
         decisions.append({
             "tool_name": tool_name,
@@ -788,7 +828,16 @@ def _run_claim_summary_step(
     gated_target = out_dir / GATED_DIGEST_FILENAME
     if gated_target.exists():
         gated_target.unlink()
-    gated_content = "\n".join(f"- [{r.status}] {r.claim_id}: {r.agreed_text}" for r in records) + "\n"
+    gated_content = _gated_content(records)
+    written_rows, held_rows = _gate_rows(records)
+    sdk_turn_summary["gated_rows_written"] = len(written_rows)
+    sdk_turn_summary["gated_rows_held"] = _write_held_claims(out_dir, records)
+    if held_rows:
+        sdk_events.append({
+            "event": "claims.held_for_review",
+            "held_path": str(out_dir / HELD_CLAIMS_FILENAME),
+            "claims": [{"claim_id": r.claim_id, "status": r.status} for r in held_rows],
+        })
     write_args = {"filename": GATED_DIGEST_FILENAME, "content": gated_content}
     inv = {"tool": "write_issue_digest", "method": "write_issue_digest", "args": write_args}
     pctx = {"agent_id": "quorum", "session_id": sid}
@@ -826,22 +875,33 @@ def _run_claim_summary_step(
             for r in records
         ]}, ensure_ascii=True)
         sdk_events.append({"event": "claim_summary.turn", "agent": summary_agent.name, "session_id": sid})
-        try:
-            result = summary_agent.run(
-                message, session_id=sid, timeout_seconds=int(timeout_s), approval_callback=approve
-            )
-        except AgentOutputValidationError as exc:
-            result = None
-            reject_reason = f"output_validation: {str(exc)[:160]}"
-        except (ProviderError, TurnTimeoutError, RuntimeError, OSError) as exc:
-            result = None
-            reject_reason = f"{type(exc).__name__}: {str(exc)[:160]}"
-        else:
-            reject_reason = (
-                "" if isinstance(getattr(result, "output", None), IssueClusterSummary)
-                else "output is not an IssueClusterSummary"
-            )
+        for attempt in (1, 2):
+            decisions.clear()
+            try:
+                result = summary_agent.run(
+                    message, session_id=sid, timeout_seconds=int(timeout_s), approval_callback=approve
+                )
+            except AgentOutputValidationError as exc:
+                result = None
+                reject_reason = f"output_validation: {str(exc)[:160]}"
+            except (ProviderError, TurnTimeoutError, RuntimeError, OSError) as exc:
+                result = None
+                reject_reason = f"{type(exc).__name__}: {str(exc)[:160]}"
+            else:
+                reject_reason = (
+                    "" if isinstance(getattr(result, "output", None), IssueClusterSummary)
+                    else "output is not an IssueClusterSummary"
+                )
+            if attempt == 2 or not reject_reason.startswith("output_validation"):
+                break
+            # One retry that shows the model its own validation error; the write args stay ours.
+            sdk_events.append({"event": "claim_summary.retry_after_validation_error", "reason": reject_reason})
+            message = json.dumps({"previous_reply_rejected": reject_reason, **json.loads(message)},
+                                 ensure_ascii=True)
         approved = bool(decisions) and all(d["approved"] for d in decisions)
+        # A failed summary (malformed JSON, empty reply, timeout) is rejected and recorded, but it never
+        # hides the verified rows: their write still goes through the same callback and PolicyCtl gate.
+        fall_through = bool(reject_reason) and result is None
         if reject_reason:
             if gated_target.exists():
                 gated_target.unlink()
@@ -856,37 +916,66 @@ def _run_claim_summary_step(
                 "tool_name": "write_issue_digest",
                 "initial_policy_decision": policy_decision.decision,
                 "decision": "rejected",
-                "callback_decisions": decisions,
+                "callback_decisions": list(decisions),
                 "file_written": gated_target.exists(),
             })
+            if not fall_through:
+                return
+            decisions.clear()
+            sdk_events.append({"event": "claim_summary.direct_gate_after_summary_failure", "reason": reject_reason})
+        else:
+            _record_summary_turn(
+                result=result, summary_agent=summary_agent, approved=approved, decisions=decisions,
+                gated_target=gated_target, approval_id=approval_id, policy_decision=policy_decision,
+                sdk_events=sdk_events, sdk_turn_summary=sdk_turn_summary, approval_records=approval_records,
+            )
             return
-        sdk_turn_summary["claim_summary"] = result.output.model_dump()
-        sdk_turn_summary["tools_executed_count"] += 1 if decisions else 0
-        sdk_turn_summary["gated_write_permitted"] = approved and gated_target.exists()
-        sdk_events.append({
-            "event": "claim_summary.validated",
-            "agent": summary_agent.name,
-            "run_id": getattr(result, "run_id", None),
-            "output_type": "IssueClusterSummary",
-        })
-        approval_records.append({
-            "tool_name": "write_issue_digest",
-            "initial_policy_decision": policy_decision.decision,
-            "decision": "allow_once" if approved else "deny",
-            "callback_decisions": decisions,
-            "file_written": gated_target.exists(),
-        })
-        sdk_events.append({
-            "event": "tool.approval_allowed_and_written" if approved else "tool.approval_denied_blocked",
-            "tool_name": "write_issue_digest",
-            "approval_id": decisions[0]["approval_id"] if decisions else approval_id,
-            "written_path" if approved else "blocked_error": (
-                str(gated_target) if approved else "Tool execution denied by operator."
-            ),
-            "file_written": gated_target.exists(),
-        })
-        return
 
+    _direct_gated_write(
+        runtime=runtime, approve=approve, write_args=write_args, inv=inv, pctx=pctx, sid=sid,
+        read_ctx=read_ctx, gated_target=gated_target, approval_id=approval_id, policy_decision=policy_decision,
+        sdk_events=sdk_events, sdk_turn_summary=sdk_turn_summary, approval_records=approval_records,
+    )
+
+
+def _record_summary_turn(
+    *, result: Any, summary_agent: Agent, approved: bool, decisions: list[dict[str, Any]], gated_target: Path,
+    approval_id: str, policy_decision: Any, sdk_events: list[dict[str, Any]],
+    sdk_turn_summary: dict[str, Any], approval_records: list[dict[str, Any]],
+) -> None:
+    sdk_turn_summary["claim_summary"] = result.output.model_dump()
+    sdk_turn_summary["tools_executed_count"] += 1 if decisions else 0
+    sdk_turn_summary["gated_write_permitted"] = approved and gated_target.exists()
+    sdk_events.append({
+        "event": "claim_summary.validated",
+        "agent": summary_agent.name,
+        "run_id": getattr(result, "run_id", None),
+        "output_type": "IssueClusterSummary",
+    })
+    approval_records.append({
+        "tool_name": "write_issue_digest",
+        "initial_policy_decision": policy_decision.decision,
+        "decision": "allow_once" if approved else "deny",
+        "callback_decisions": decisions,
+        "file_written": gated_target.exists(),
+    })
+    sdk_events.append({
+        "event": "tool.approval_allowed_and_written" if approved else "tool.approval_denied_blocked",
+        "tool_name": "write_issue_digest",
+        "approval_id": decisions[0]["approval_id"] if decisions else approval_id,
+        "written_path" if approved else "blocked_error": (
+            str(gated_target) if approved else "Tool execution denied by operator."
+        ),
+        "file_written": gated_target.exists(),
+    })
+
+
+def _direct_gated_write(
+    *, runtime: APIRuntime, approve: Callable[[str, dict[str, Any], str], bool], write_args: dict[str, Any],
+    inv: dict[str, Any], pctx: dict[str, Any], sid: str, read_ctx: ToolExecutionContext, gated_target: Path,
+    approval_id: str, policy_decision: Any, sdk_events: list[dict[str, Any]],
+    sdk_turn_summary: dict[str, Any], approval_records: list[dict[str, Any]],
+) -> None:
     if policy_decision.decision != "REQUIRE_CONFIRM":
         return
     if approve("write_issue_digest", write_args, approval_id):
@@ -1097,14 +1186,20 @@ def run_digest(
     # 2. Fetch & cluster issues (read-only), or restore exact session plan if resuming
     plan_path = session_dir / "plan.json"
     resumed_from_count = len(_load_existing_claims(run_jsonl)) if session_id is not None else 0
+    snapshot_path = session_dir / "issues_snapshot.json"
     if session_id is not None and plan_path.exists():
         loaded_plan = json.loads(plan_path.read_text(encoding="utf-8"))
         repo = str(loaded_plan.get("repo") or repo)
         tasks = list(loaded_plan["tasks"])
-        issues, _ = fetch_issues(repo=repo, limit=30, offline=offline_issues)
+        if snapshot_path.exists():
+            # Resume re-reads the exact issues the plan was made from, not today's tracker.
+            issues = issues_from_raw(json.loads(snapshot_path.read_text(encoding="utf-8")))
+        else:
+            issues, _ = fetch_issues(repo=repo, limit=30, offline=offline_issues)
         clusters = cluster_issues(issues)
     else:
-        issues, issue_source = fetch_issues(repo=repo, limit=30, offline=offline_issues)
+        issues, issue_meta = fetch_issues_with_meta(repo=repo, limit=30, offline=offline_issues)
+        snapshot_path.write_text(json.dumps(issue_meta.pop("raw_issues"), indent=2), encoding="utf-8")
         clusters = cluster_issues(issues)
         tasks = _build_claim_tasks(clusters, min_claims=min_claims)
         plan_path.write_text(
@@ -1112,7 +1207,8 @@ def run_digest(
                 {
                     "repo": repo,
                     "session_id": sid,
-                    "issue_source": issue_source,
+                    "issue_source": issue_meta["source"],
+                    "issue_fetch": issue_meta,
                     "tasks": tasks,
                     "created_at": _utc_now(),
                 },

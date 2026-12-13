@@ -13,23 +13,32 @@ index 13c167e5..afaaa194 100644
  - Documented how `runtime.mcp_publish` selects tools: an omitted or empty
    `include_tools` behaves like `["*"]` and publishes every eligible runtime
    tool, `exclude_tools` wins over `include_tools`, and nothing is published
-diff --git a/src/openminion/api/runtime.py b/src/openminion/api/runtime.py
-index 86ffd724..12e16e09 100644
---- a/src/openminion/api/runtime.py
-+++ b/src/openminion/api/runtime.py
-@@ -44,6 +44,12 @@ class APIRuntime(RuntimeBootstrapMixin, RuntimeProfilesMixin, RuntimeToolExposur
-             tool_exposure_event_sink=self._emit_tool_exposure_event,
-         )
+diff --git a/src/openminion/api/core/bootstrap.py b/src/openminion/api/core/bootstrap.py
+index c7497065..cd14f3fb 100644
+--- a/src/openminion/api/core/bootstrap.py
++++ b/src/openminion/api/core/bootstrap.py
+@@ -6,7 +6,7 @@ import logging
+ from contextlib import suppress
+ from os import PathLike
+ from pathlib import Path
+-from typing import Any, cast
++from typing import Any, Self, cast
  
-+    def __enter__(self) -> "APIRuntime":
+ from openminion.base.config import (
+     AgentProfileConfig,
+@@ -195,6 +195,12 @@ def finalize_runtime_instance(
+ 
+ 
+ class RuntimeBootstrapMixin:
++    def __enter__(self) -> Self:
 +        return self
 +
 +    def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
-+        self.close()
++        cast(Any, self).close()
 +
-     @property
-     def llm(self) -> RuntimeLLMHandle:
-         return self.llm_runtime
+     @classmethod
+     def from_config_path(
+         cls,
 diff --git a/tests/test_api_runtime.py b/tests/test_api_runtime.py
 index 5888ee57..2abb8962 100644
 --- a/tests/test_api_runtime.py

@@ -1,8 +1,8 @@
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 13c167e5..ba420f89 100644
+index 13c167e5..0519955e 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -7,6 +7,31 @@ This file tracks package-facing release notes for `openminion`.
+@@ -7,6 +7,33 @@ This file tracks package-facing release notes for `openminion`.
  
  ## Unreleased
  
@@ -13,20 +13,22 @@ index 13c167e5..ba420f89 100644
 +  planning helper: its summary carries `"imported": False`, the docstring points
 +  to `MemoryService.import_bundle_snapshot`, and an unknown bundle version raises
 +  `InvalidArgumentError`. (Refs #1132)
-+- `providers.cortensor.session_id` now defaults to `0` (unset) instead of `1`,
-+  so a config that never names a session reports the Cortensor session probe
-+  as not configured instead of silently targeting session 1. Configs that set
-+  `session_id`, `session_ids` or `CORTENSOR_SESSION_ID` are unchanged.
-+  (Refs #1133)
++- The Cortensor session probe (`openminion doctor`) now reports
++  `provider.cortensor.session_id` as not configured when only the built-in
++  default `session_id` 1 is in effect. The default itself is unchanged; a
++  `session_id` set in config or via `CORTENSOR_SESSION_ID`, or any
++  `session_ids` list, is probed as before. (Refs #1133)
 +- `APIRuntime` is now a context manager: `with APIRuntime.from_config_path(...)
 +  as runtime:` returns the runtime and calls `close()` on exit, including when
 +  the block raises. The exception is not swallowed and explicit `close()` calls
 +  are unchanged (Refs #1134).
 +- Fixed tool-spec execution failure paths: a watch-target binding mismatch now
-+  returns a `POLICY_DENIED` tool result (`reason_code=watch_target_mismatch`)
-+  instead of raising out of `execute_calls`, so sibling calls still run, and a
-+  handler that returns a `ToolExecutionResult` keeps its own `ok`/`error`
-+  instead of being wrapped as a success. (Refs #1137)
++  returns the existing `POLICY_DENIED` tool result (`reason_code=watch_target_mismatch`)
++  from the same `ToolRuntimeError` path, before any effect runs, instead of
++  raising out of `execute_calls`, so sibling calls still run. A ToolSpec handler
++  that returns a `ToolExecutionResult` instead of a mapping is now rejected with
++  `TOOL_HANDLER_RETURN_UNSUPPORTED` instead of being wrapped as a success.
++  (Refs #1137)
 +- Fixed memory bundle portability: a direct `conflict_mode="supersede"` import
 +  with a preserved id that already exists now supersedes the displaced record
 +  instead of leaving both active, and an unscoped export with
@@ -34,49 +36,73 @@ index 13c167e5..ba420f89 100644
  - Documented how `runtime.mcp_publish` selects tools: an omitted or empty
    `include_tools` behaves like `["*"]` and publishes every eligible runtime
    tool, `exclude_tools` wins over `include_tools`, and nothing is published
-diff --git a/src/openminion/api/runtime.py b/src/openminion/api/runtime.py
-index 86ffd724..12e16e09 100644
---- a/src/openminion/api/runtime.py
-+++ b/src/openminion/api/runtime.py
-@@ -44,6 +44,12 @@ class APIRuntime(RuntimeBootstrapMixin, RuntimeProfilesMixin, RuntimeToolExposur
-             tool_exposure_event_sink=self._emit_tool_exposure_event,
-         )
+diff --git a/scripts/baselines/method_loc_baseline.tsv b/scripts/baselines/method_loc_baseline.tsv
+index 39d465f7..2fb3f1d3 100644
+--- a/scripts/baselines/method_loc_baseline.tsv
++++ b/scripts/baselines/method_loc_baseline.tsv
+@@ -66,7 +66,7 @@ src/openminion/modules/llm/providers/transport/http.py	http_json_post	369	curren
+ src/openminion/modules/llm/runtime/flow.py	_call_with_retries	104	current over-threshold method baseline; ratchet downward via LCPA/HRDS precision lanes
+ src/openminion/modules/memory/cli.py	_register_memory_read_command_handlers	287	Issue 413 (2026-10-26) reports an invalid memctl inspect scope as a CLI error before the service opens
+ src/openminion/modules/memory/cli.py	_register_write_commands	202	Issue 403 (2026-10-25) passes each command context to the memctl service factory so the service it creates closes with the command
+-src/openminion/modules/memory/portability/merger.py	MemoryMerger._import_direct_mode	163	current over-threshold method baseline; ratchet downward via LCPA/HRDS precision lanes
++src/openminion/modules/memory/portability/merger.py	MemoryMerger._import_direct_mode	155	current over-threshold method baseline; ratchet downward via LCPA/HRDS precision lanes
+ src/openminion/modules/memory/runtime/consolidation/extract.py	extract_consolidation_payload	112	current over-threshold method baseline; ratchet downward via LCPA/HRDS precision lanes
+ src/openminion/modules/memory/runtime/session_lifecycle.py	SessionLifecycleMixin._format_session_summaries	247	current over-threshold method baseline; ratchet downward via LCPA/HRDS precision lanes
+ src/openminion/modules/memory/runtime/staging.py	stage_extracted_candidates	147	current over-threshold method baseline; ratchet downward via LCPA/HRDS precision lanes
+diff --git a/src/openminion/api/core/bootstrap.py b/src/openminion/api/core/bootstrap.py
+index c7497065..cd14f3fb 100644
+--- a/src/openminion/api/core/bootstrap.py
++++ b/src/openminion/api/core/bootstrap.py
+@@ -6,7 +6,7 @@ import logging
+ from contextlib import suppress
+ from os import PathLike
+ from pathlib import Path
+-from typing import Any, cast
++from typing import Any, Self, cast
  
-+    def __enter__(self) -> "APIRuntime":
+ from openminion.base.config import (
+     AgentProfileConfig,
+@@ -195,6 +195,12 @@ def finalize_runtime_instance(
+ 
+ 
+ class RuntimeBootstrapMixin:
++    def __enter__(self) -> Self:
 +        return self
 +
 +    def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
-+        self.close()
++        cast(Any, self).close()
 +
-     @property
-     def llm(self) -> RuntimeLLMHandle:
-         return self.llm_runtime
+     @classmethod
+     def from_config_path(
+         cls,
 diff --git a/src/openminion/base/config/parser/providers.py b/src/openminion/base/config/parser/providers.py
-index e31b2afc..a7ac4cc0 100644
+index e31b2afc..239deb05 100644
 --- a/src/openminion/base/config/parser/providers.py
 +++ b/src/openminion/base/config/parser/providers.py
-@@ -132,7 +132,7 @@ _PROVIDER_SPECS: dict[str, tuple[type[Any], dict[str, tuple[str, Any]]]] = {
-             "api_key_env": (_KIND_STR, "CORTENSOR_API_KEY"),
-             "tool_call_strategy": (_KIND_STR, "hybrid"),
-             "api_mode": (_KIND_STR, "auto"),
--            "session_id": (_KIND_INT, 1),
-+            "session_id": (_KIND_INT, 0),
-             "session_ids": (_KIND_INT_LIST, []),
-             "session_pool": (_KIND_STR, "auto"),
-             "dedicated_session_ids": (_KIND_INT_LIST, []),
-diff --git a/src/openminion/base/config/providers.py b/src/openminion/base/config/providers.py
-index cc7de691..385c9b90 100644
---- a/src/openminion/base/config/providers.py
-+++ b/src/openminion/base/config/providers.py
-@@ -106,7 +106,7 @@ class CortensorProviderConfig:
-     api_key_env: str = "CORTENSOR_API_KEY"
-     tool_call_strategy: str = "hybrid"
-     api_mode: str = "auto"
--    session_id: int = 1
-+    session_id: int = 0
-     session_ids: list[int] = field(default_factory=list)
-     session_pool: str = "auto"
-     dedicated_session_ids: list[int] = field(default_factory=list)
+@@ -172,11 +172,8 @@ def _coerce_value(raw_value: Any, kind: str, default: Any) -> Any:
+ def _extract_provider_payloads(
+     effective_providers_payload: dict[str, Any],
+ ) -> dict[str, dict[str, Any]]:
+-    extracted: dict[str, dict[str, Any]] = {}
+-    for name in _PROVIDER_SPECS:
+-        raw_payload = effective_providers_payload.get(name)
+-        extracted[name] = raw_payload if isinstance(raw_payload, dict) else {}
+-    return extracted
++    raw = {name: effective_providers_payload.get(name) for name in _PROVIDER_SPECS}
++    return {name: v if isinstance(v, dict) else {} for name, v in raw.items()}
+ 
+ 
+ def _build_providers_config(
+@@ -190,6 +187,9 @@ def _build_providers_config(
+             for field_name, (kind, default) in field_specs.items()
+         }
+         configs[name] = provider_cls(**kwargs)
++    configs["cortensor"].session_id_explicit = (
++        provider_payloads.get("cortensor", {}).get("session_id") is not None
++    )
+     return ProvidersConfig(**configs)
+ 
+ 
 diff --git a/src/openminion/modules/memory/portability/bundle.py b/src/openminion/modules/memory/portability/bundle.py
 index d04c697a..bce25cc4 100644
 --- a/src/openminion/modules/memory/portability/bundle.py
@@ -106,46 +132,113 @@ index d04c697a..bce25cc4 100644
          "bundle_version": bundle.version,
          "item_count": len(bundle.items),
 diff --git a/src/openminion/modules/memory/portability/merger.py b/src/openminion/modules/memory/portability/merger.py
-index d1c029d6..aa02706f 100644
+index d1c029d6..75f9a1ff 100644
 --- a/src/openminion/modules/memory/portability/merger.py
 +++ b/src/openminion/modules/memory/portability/merger.py
-@@ -373,6 +373,16 @@ class MemoryMerger:
-             elif existing_key is not None and existing_key.id != record.id:
-                 conflict_reason = "normalized_key_conflict"
-                 conflict_target = existing_key.id
-+            elif (
-+                record.id != source_record.id
-+                and options.id_mode == "preserve"
-+                and self._service._store.get(source_record.id) is not None  # noqa: SLF001
-+            ):
-+                # _prepare_record_id_map moved the record to a fresh id because
-+                # its preserved id was taken; the displaced record must still be
-+                # superseded, or both versions stay active.
-+                conflict_reason = "exact_id_conflict"
-+                conflict_target = source_record.id
+@@ -323,6 +323,55 @@ class MemoryMerger:
+             rewrites=dict(options.scope_rewrites),
+         )
+ 
++    def _direct_conflict(
++        self,
++        *,
++        source_record: MemoryRecord,
++        record: MemoryRecord,
++        existing_exact: MemoryRecord | None,
++        existing_key: MemoryRecord | None,
++        options: MemoryBundleImportOptions,
++    ) -> tuple[str | None, str | None]:
++        if existing_exact is not None:
++            return "exact_id_conflict", existing_exact.id
++        if existing_key is not None and existing_key.id != record.id:
++            return "normalized_key_conflict", existing_key.id
++        if (
++            record.id != source_record.id
++            and options.id_mode == "preserve"
++            and self._service._store.get(source_record.id) is not None  # noqa: SLF001
++        ):
++            # _prepare_record_id_map moved the record to a fresh id because its
++            # preserved id was taken; the displaced record must still be
++            # superseded, or both versions stay active.
++            return "exact_id_conflict", source_record.id
++        return None, None
++
++    def _store_direct_record(
++        self,
++        record: MemoryRecord,
++        *,
++        conflict_reason: str | None,
++        conflict_target: str | None,
++        dry_run: bool,
++    ) -> str:
++        if dry_run:
++            return record.id
++        self._service._store.put(record)  # noqa: SLF001
++        if not conflict_target or conflict_target == record.id:
++            return record.id
++        if conflict_reason == "exact_id_conflict":
++            self._service.supersede_by_contradiction(
++                conflict_target, record.id, reason="bundle_import"
++            )
++            return record.id
++        if conflict_reason == "normalized_key_conflict":
++            updated = self._service.supersede_by_contradiction(
++                conflict_target, record.id, reason="bundle_import"
++            )
++            return updated.id
++        return record.id
++
+     def _import_direct_mode(
+         self,
+         *,
+@@ -365,14 +414,13 @@ class MemoryMerger:
+                     skipped_records += 1
+                     continue
+ 
+-            conflict_reason = None
+-            conflict_target = None
+-            if existing_exact is not None:
+-                conflict_reason = "exact_id_conflict"
+-                conflict_target = existing_exact.id
+-            elif existing_key is not None and existing_key.id != record.id:
+-                conflict_reason = "normalized_key_conflict"
+-                conflict_target = existing_key.id
++            conflict_reason, conflict_target = self._direct_conflict(
++                source_record=source_record,
++                record=record,
++                existing_exact=existing_exact,
++                existing_key=existing_key,
++                options=options,
++            )
  
              if conflict_reason is not None and options.conflict_mode == "error":
                  conflicts.append(
-@@ -391,7 +401,18 @@ class MemoryMerger:
+@@ -389,19 +437,12 @@ class MemoryMerger:
+                 skipped_records += 1
+                 continue
  
-             if not options.dry_run:
-                 self._service._store.put(record)  # noqa: SLF001
+-            if not options.dry_run:
+-                self._service._store.put(record)  # noqa: SLF001
 -                if conflict_reason == "normalized_key_conflict" and conflict_target:
-+                if (
-+                    conflict_reason == "exact_id_conflict"
-+                    and conflict_target
-+                    and conflict_target != record.id
-+                ):
-+                    self._service.supersede_by_contradiction(
-+                        conflict_target,
-+                        record.id,
-+                        reason="bundle_import",
-+                    )
-+                    record_id_map[source_record.id] = record.id
-+                elif conflict_reason == "normalized_key_conflict" and conflict_target:
-                     updated = self._service.supersede_by_contradiction(
-                         conflict_target,
-                         record.id,
+-                    updated = self._service.supersede_by_contradiction(
+-                        conflict_target,
+-                        record.id,
+-                        reason="bundle_import",
+-                    )
+-                    record_id_map[source_record.id] = updated.id
+-                else:
+-                    record_id_map[source_record.id] = record.id
+-            else:
+-                record_id_map[source_record.id] = record.id
++            record_id_map[source_record.id] = self._store_direct_record(
++                record,
++                conflict_reason=conflict_reason,
++                conflict_target=conflict_target,
++                dry_run=options.dry_run,
++            )
+             imported_records += 1
+ 
+         if conflicts:
 diff --git a/src/openminion/modules/memory/portability/service.py b/src/openminion/modules/memory/portability/service.py
 index 6b63a6eb..3df01ba7 100644
 --- a/src/openminion/modules/memory/portability/service.py
@@ -160,27 +253,49 @@ index 6b63a6eb..3df01ba7 100644
          for scope in normalized_scopes:
              candidates.extend(
 diff --git a/src/openminion/modules/tool/runtime/registry_toolspec.py b/src/openminion/modules/tool/runtime/registry_toolspec.py
-index 21080054..fd4153c0 100644
+index 21080054..2caab030 100644
 --- a/src/openminion/modules/tool/runtime/registry_toolspec.py
 +++ b/src/openminion/modules/tool/runtime/registry_toolspec.py
-@@ -2,6 +2,7 @@ import copy
- import inspect
- import json
- import os
-+from dataclasses import replace
- from pathlib import Path
- from typing import Any
- from collections.abc import Mapping
-@@ -190,6 +191,8 @@ def _json_safe_tool_value(value: Any) -> Any:
+@@ -190,6 +190,20 @@ def _json_safe_tool_value(value: Any) -> Any:
  
  
  def _tool_result_from_payload(*, tool_name: str, payload: Any) -> ToolExecutionResult:
 +    if isinstance(payload, ToolExecutionResult):
-+        return payload if payload.tool_name else replace(payload, tool_name=tool_name)
++        # ToolSpec handlers return a mapping; Tool.execute's result type is
++        # rejected here, never passed through or nested as data.result.
++        return ToolExecutionResult(
++            tool_name=tool_name,
++            ok=False,
++            content="",
++            verified=False,
++            error="ToolSpec handler returned ToolExecutionResult; return a mapping.",
++            data={
++                "error_code": "TOOL_HANDLER_RETURN_UNSUPPORTED",
++                "details": {"return_type": "ToolExecutionResult"},
++            },
++        )
      payload_dict = (
          dict(payload)
          if isinstance(payload, Mapping)
-@@ -284,7 +287,17 @@ def execute_tool_spec_call(
+@@ -257,6 +271,17 @@ def _tool_result_from_payload(*, tool_name: str, payload: Any) -> ToolExecutionR
+     )
+ 
+ 
++def _tool_runtime_error_result(*, tool_name: str, exc: Any) -> ToolExecutionResult:
++    return ToolExecutionResult(
++        tool_name=tool_name,
++        ok=False,
++        content="",
++        verified=False,
++        error=exc.message,
++        data={"error_code": exc.code, "details": dict(exc.details or {})},
++    )
++
++
+ def execute_tool_spec_call(
+     *,
+     tool: Any,
+@@ -284,7 +309,10 @@ def execute_tool_spec_call(
      )
      if isinstance(validated_args, ToolExecutionResult):
          return validated_args
@@ -188,17 +303,55 @@ index 21080054..fd4153c0 100644
 +    try:
 +        enforce_watch_target_binding(validated_args, context.metadata)
 +    except ToolRuntimeError as exc:
-+        return ToolExecutionResult(
-+            tool_name=tool_name,
-+            ok=False,
-+            content="",
-+            verified=False,
-+            error=exc.message,
-+            data={"error_code": exc.code, "details": dict(exc.details or {})},
-+        )
++        return _tool_runtime_error_result(tool_name=tool_name, exc=exc)
      owned_artifactctl = None
      artifactctl = context.artifactctl
      if artifactctl is None:
+@@ -331,14 +359,7 @@ def execute_tool_spec_call(
+ 
+                 payload = run_async_compat(payload)
+         except ToolRuntimeError as exc:
+-            return ToolExecutionResult(
+-                tool_name=tool_name,
+-                ok=False,
+-                content="",
+-                verified=False,
+-                error=exc.message,
+-                data={"error_code": exc.code, "details": dict(exc.details or {})},
+-            )
++            return _tool_runtime_error_result(tool_name=tool_name, exc=exc)
+         except Exception as exc:
+             return ToolExecutionResult(
+                 tool_name=tool_name,
+diff --git a/src/openminion/services/health/probes.py b/src/openminion/services/health/probes.py
+index 5f4b7e3e..89d9a9d8 100644
+--- a/src/openminion/services/health/probes.py
++++ b/src/openminion/services/health/probes.py
+@@ -175,10 +175,9 @@ def probe_provider_session(config: Any, provider_name: str) -> ProbeResult | Non
+             id="provider.cortensor.session_id",
+             status="fail",
+             message=(
+-                "Cortensor completion mode requires at least one valid session id "
+-                "(`providers.cortensor.session_id`, `providers.cortensor.session_ids`, "
+-                "`providers.cortensor.dedicated_session_ids`, or "
+-                "`providers.cortensor.ephemeral_session_ids`)."
++                "Cortensor completion session id is not configured (built-in default "
++                "1 is not operator config); set `providers.cortensor.session_id`, "
++                "`session_ids`, `dedicated_session_ids` or `ephemeral_session_ids`."
+             ),
+             remediation=(
+                 "Set one or more Cortensor session lists "
+@@ -318,8 +317,9 @@ def _resolve_key_source(config_key: str, env_name: str, default_env: str) -> str
+ def _resolve_cortensor_session_candidates(config: Any) -> list[int]:
+     seen: set[int] = set()
+     results: list[int] = []
++    explicit = getattr(config.providers.cortensor, "session_id_explicit", False)
+     for raw_value in [
+-        config.providers.cortensor.session_id,
++        *[s for s in [config.providers.cortensor.session_id] if explicit or s != 1],
+         *list(config.providers.cortensor.session_ids),
+         *list(config.providers.cortensor.dedicated_session_ids),
+         *list(config.providers.cortensor.ephemeral_session_ids),
 diff --git a/src/openminion/tools/decorator.py b/src/openminion/tools/decorator.py
 index aa9c8a4e..9a6786ef 100644
 --- a/src/openminion/tools/decorator.py
@@ -390,10 +543,10 @@ index 2bb8c3a2..ee442891 100644
 +    with pytest.raises(InvalidArgumentError, match="bundle version"):
 +        import_bundle(bundle)
 diff --git a/tests/modules/tool/test_registry_toolspec_runtime.py b/tests/modules/tool/test_registry_toolspec_runtime.py
-index 955baf32..37fb99de 100644
+index 955baf32..d3bd395f 100644
 --- a/tests/modules/tool/test_registry_toolspec_runtime.py
 +++ b/tests/modules/tool/test_registry_toolspec_runtime.py
-@@ -597,3 +597,111 @@ def test_tool_result_from_payload_serializes_basemodel_values(
+@@ -597,3 +597,109 @@ def test_tool_result_from_payload_serializes_basemodel_values(
      assert serialized[2]["error"] == "refused"
      assert serialized[3]["data"] == {"true": "value"}
      assert serialized[4]["data"] == {"null": 1}
@@ -462,7 +615,7 @@ index 955baf32..37fb99de 100644
 +    assert results["c3"].ok is True
 +
 +
-+def test_tool_result_from_payload_keeps_handler_tool_execution_result(
++def test_tool_spec_handler_tool_execution_result_return_is_rejected(
 +    tmp_path, monkeypatch
 +) -> None:
 +    from openminion.modules.tool.base import ToolExecutionResult
@@ -480,43 +633,29 @@ index 955baf32..37fb99de 100644
 +        def handler(self, _arguments, _ctx):
 +            return self.result
 +
-+    failed = execute_tool_spec_call(
-+        tool=_ResultTool(
-+            ToolExecutionResult(
-+                tool_name="test.result_tool",
-+                ok=False,
-+                content="",
-+                verified=False,
-+                error="disk full",
-+            )
-+        ),
-+        arguments={},
-+        context=_context(tmp_path, {}),
-+    )
-+    assert failed.ok is False
-+    assert failed.error == "disk full"
-+    assert "result" not in failed.data
++    def _run(result):
++        return execute_tool_spec_call(
++            tool=_ResultTool(result),
++            arguments={},
++            context=_context(tmp_path, {}),
++        )
 +
-+    unnamed = execute_tool_spec_call(
-+        tool=_ResultTool(ToolExecutionResult(tool_name="", ok=True, content="done")),
-+        arguments={},
-+        context=_context(tmp_path, {}),
-+    )
-+    assert unnamed.ok is True
-+    assert unnamed.tool_name == "test.result_tool"
-+    assert unnamed.content == "done"
-diff --git a/tests/test_api_health.py b/tests/test_api_health.py
-index 746acdfc..df42e7c2 100644
---- a/tests/test_api_health.py
-+++ b/tests/test_api_health.py
-@@ -731,6 +731,7 @@ class APIHealthTests(unittest.TestCase):
-             config.providers.cortensor.api_key_env = (
-                 "OPENMINION_TEST_CORTENSOR_KEY_MISSING"
-             )
-+            config.providers.cortensor.session_id = 1
-             config.storage.path = str(tmp_path / "state" / "health.db")
-             save_config(config, str(config_path))
- 
++    for returned in (
++        ToolExecutionResult(tool_name="x", ok=False, content="", error="disk full"),
++        ToolExecutionResult(tool_name="", ok=True, content="done"),
++    ):
++        rejected = _run(returned)
++        assert rejected.ok is False
++        assert rejected.tool_name == "test.result_tool"
++        assert rejected.data["error_code"] == "TOOL_HANDLER_RETURN_UNSUPPORTED"
++        assert "result" not in rejected.data
++
++    success = _run({"ok": True, "content": "done"})
++    assert success.ok is True
++    assert success.content == "done"
++    failure = _run({"ok": False, "error": "disk full"})
++    assert failure.ok is False
++    assert failure.error == "disk full"
 diff --git a/tests/test_api_runtime.py b/tests/test_api_runtime.py
 index 5888ee57..2abb8962 100644
 --- a/tests/test_api_runtime.py
@@ -556,18 +695,10 @@ index 5888ee57..2abb8962 100644
          runtime = object.__new__(APIRuntime)
          order: list[str] = []
 diff --git a/tests/test_doctor_command.py b/tests/test_doctor_command.py
-index 68817b95..267351a5 100644
+index 68817b95..9e409725 100644
 --- a/tests/test_doctor_command.py
 +++ b/tests/test_doctor_command.py
-@@ -906,6 +906,7 @@ class DoctorCommandTests(unittest.TestCase):
-             config.runtime.log_level = "ERROR"
-             config.providers.cortensor.api_key = ""
-             config.providers.cortensor.api_key_env = "OPENMINION_TEST_CORTENSOR_KEY"
-+            config.providers.cortensor.session_id = 1
-             config.storage.path = str(Path(tmp) / "state" / "doctor.db")
-             save_config(config, str(config_path))
- 
-@@ -966,6 +967,43 @@ class DoctorCommandTests(unittest.TestCase):
+@@ -966,6 +966,43 @@ class DoctorCommandTests(unittest.TestCase):
                  check_by_id["provider.cortensor.session_id"]["status"], "fail"
              )
  
@@ -604,9 +735,9 @@ index 68817b95..267351a5 100644
 +            payload = json.loads(buf.getvalue())
 +            check_by_id = {check["id"]: check for check in payload["checks"]}
 +            self.assertEqual(code, 1)
-+            self.assertEqual(
-+                check_by_id["provider.cortensor.session_id"]["status"], "fail"
-+            )
++            session_check = check_by_id["provider.cortensor.session_id"]
++            self.assertEqual(session_check["status"], "fail")
++            self.assertIn("not configured", session_check["message"])
 +
      def test_doctor_cortensor_completion_mode_accepts_session_ids_list(self) -> None:
          with tempfile.TemporaryDirectory() as tmp:

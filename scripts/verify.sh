@@ -34,6 +34,8 @@ if ! .venv/bin/python -c "import quorum, pytest" >/dev/null 2>&1; then
     .venv/bin/python -m pip install -q -e ".[dev]"
   fi
 fi
+# Docs numbers must match the committed evidence (README, STATUS, BUILDING_BLOCKS_TESTED, patch docs).
+.venv/bin/python scripts/gen_docs.py --check
 PYTEST_LOG="$(mktemp)"
 .venv/bin/pytest -q 2>&1 | tee "$PYTEST_LOG"
 summary="$(grep -E '^[0-9]+ passed' "$PYTEST_LOG" | tail -1 | sed -E 's/ in [0-9.]+s.*$//')"

@@ -1,55 +1,36 @@
-# make ci-check on openminion dev 8744a8a06923 + openminion-dev-8744a8a-fixes.patch (all six fixes)
-# Run 2026-12-13, macOS arm64, Python 3.11 venv inside the scratch clone (make dev-install, exit 0), JOBS=4.
+# make ci-check on openminion dev 8744a8a06923 + openminion-dev-8744a8a-fixes.patch (all six fixes, #1133 and #1137B bounded rework)
+# Run 2026-12-13, macOS arm64, Python 3.11 venv inside the scratch clone (make dev-install), JOBS=4.
 # Paths: the scratch clone is shown as <scratch>; the home dir as ~; temp dirs as <tmp>.
 #
-# RESULT: make ci-check did NOT pass. Part 1 exit 2, part 2 exit 2.
+# RESULT: make ci-check exit 2. No failure comes from this patch:
+#   format-check: passed.
+#   workflow-check: pre-commit actionlint with shellcheck on hung on this machine (stopped, exit 143);
+#     actionlint with shellcheck off (-shellcheck=) on every workflow file: exit 0. The patch does not touch .github/.
+#   lint validators: base_charter, services_layout, api_layout, method_loc OK.
+#     openminion_eval_layout fails only because .deps/openminion-eval is not checked out here (environment).
+#   test-critical: 561 passed, 4 skipped.
+#   test-ci: 22845 passed, 3 failed. All 3 also fail on clean dev 8744a8a without the patch
+#     (re-run one by one, patch stashed, same machine), so they are pre-existing here:
+#       test_private_storage_directory::test_a_directory_created_by_another_creator_keeps_its_mode (dir mode on this disk)
+#       test_performance_baseline_runner::test_focus_startup_samples_the_subprocess (15 s startup timeout)
+#       tests/tools/exec/test_plugin.py::test_exec_run_foreground_contract_snapshot (stderr bytes on this shell)
+#   test-e2e-ci: 824 passed.
 #
-# Part 1: `make JOBS=4 ci-check` stopped at workflow-check.
-#   format-check passed ("5148 files already formatted").
-#   workflow-check: pre-commit's actionlint hook, with shellcheck on, hung on .github/workflows/ci.yml
-#   (614 lines, 36 run: steps) for more than 10 minutes at about 700% CPU. That is over our 4-CPU limit,
-#   so its 3 processes were stopped by exact pid (SIGTERM). The hook then reported exit code -15 and make exited 2.
-#   Same actionlint with shellcheck off (-shellcheck=) on every workflow file: exit 0 in under 1 s.
-#   So the hang is in the shellcheck step on this machine, not in the workflow files. This patch does not touch .github/.
-#
-# Part 2: the rest of ci-check, run as `make JOBS=4 -k lint test-critical test-ci test-e2e-ci`:
-#   actionlint -shellcheck=      exit 0
-#   action_pins.py               exit 0
-#   lint: ruff "All checks passed!". validate-patterns has 3 failures:
-#     api_layout          FAIL, from this patch: runtime.py complexity 185 -> 191 (the 6 lines of #1134 __enter__/__exit__).
-#                         Fix: raise the runtime.py entry in the api_layout complexity baseline to 191.
-#     method_loc          FAIL, from this patch: MemoryMerger._import_direct_mode 163 -> 184 LOC (#1138), and
-#                         execute_tool_spec_call 106 > 100 LOC (#1137).
-#                         Fix: move the new #1138 / #1137 branches into helper functions.
-#     openminion_eval_layout  FAIL, environment only: the optional sibling checkout .deps/openminion-eval is missing.
-#   test-critical: 561 passed, 4 skipped
-#   test-ci: 5 failed, 22843 passed, 21 skipped, 1793 deselected, 1 xfailed (28 min)
-#     2 come from this patch (same cause as api_layout above):
-#       tests/api/test_api_layout_validator.py::test_validate_api_layout_passes_live_tree
-#       tests/api/test_api_layout_validator.py::test_validate_api_layout_live_complexity_matches_baseline
-#     3 fail the same way on the unpatched 8744a8a in this environment (macOS), so they are not from this patch:
-#       tests/modules/storage/test_private_storage_directory.py::test_a_directory_created_by_another_creator_keeps_its_mode
-#       tests/telemetry/test_performance_baseline_runner.py::test_focus_startup_samples_the_subprocess
-#       tests/tools/exec/test_plugin.py::test_exec_run_foreground_contract_snapshot
-#   test-e2e-ci: 824 passed
-#
-# Full logs follow, unedited apart from the path replacements.
 ######## part 1: make JOBS=4 ci-check ########
 <scratch>/.venv/bin/python3.11 -m ruff format --check "<scratch>"
 5148 files already formatted
+FORMAT_EXIT=0
 <scratch>/.venv/bin/python3.11 -m pre_commit run actionlint --all-files
-[INFO] Initializing environment for https://github.com/pre-commit/pre-commit-hooks.
-[INFO] Initializing environment for https://github.com/rhysd/actionlint.
-[INFO] Installing environment for https://github.com/rhysd/actionlint.
-[INFO] Once installed this environment will be reused.
-[INFO] This may take a few minutes...
-Lint GitHub Actions workflow files.......................................Failed
-- hook id: actionlint
-- exit code: -15
-make: *** [workflow-check] Error 1
-MAKE_EXIT=2
-MAKE_EXIT=2
-######## part 2 ########
+Lint GitHub Actions workflow files.......................................### workflow-check still running after 300 s; stopping exact pids: 5 processes (SIGTERM)
+ <pid>PID  %CPU COMMAND
+ <pid>   0.0 /Library/Developer/CommandLineTools/usr/bin/make JOBS=4 workflow-check
+ <pid>   0.0 /opt/homebrew/Cellar/python@3.11/3.11.17/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python -m pre_commit run act
+ <pid> 780.2 ~/.cache/pre-commit/repo3977vv4x/golangenv-system/bin/actionlint .github/workflows/focus-live-validation.yml .github/workflows/ci.yml .gi
+ <pid> 349.2 ~/.cache/pre-commit/repo3977vv4x/golangenv-system/bin/actionlint .github/workflows/runtime-candidate-request.yml .github/workflows/tool-r
+ <pid> 555.3 ~/.cache/pre-commit/repo3977vv4x/golangenv-system/bin/actionlint .github/workflows/runtime-manifests.yml .github/workflows/release.yml .g
+make: *** [workflow-check] Terminated: 15
+run_ci.sh: line 13: 99378 Terminated: 15          make JOBS=4 workflow-check
+WORKFLOW_EXIT=143 (timed out)
 ### workflow-check substitute: actionlint with shellcheck disabled (all workflows)
 actionlint(-shellcheck=) exit=0
 workflow action pins: clean
@@ -215,6 +196,15 @@ validate/modules_shape.py
 [OK] Result
   - module root files and subsystem shape markers are clean.
 {"allowed_root_files": ["README.md", "__init__.py", "base.py", "cli_common.py", "config.py", "constants.py", "paths.py", "providers.py"], "ok": true, "subsystems": ["a2a", "artifact", "brain", "context", "controlplane", "identity", "llm", "memory", "policy", "prompting", "registry", "retrieve", "runtime", "secret", "session", "skill", "storage", "task", "telemetry", "tool"]}
+validate_self_improvement_contract
+
+[INFO] Summary
+  scan root: <scratch>/src/openminion
+  findings: 0
+
+[OK] Result
+  - self-improvement metadata contract is clean.
+{"findings": [], "ok": true, "validator": "validate_self_improvement_contract"}
 validate/services_layout.py
 
 [INFO] Summary
@@ -226,6 +216,18 @@ validate/services_layout.py
 [OK] Result
   - services layout, retired paths, owner stacks, and budgets are clean.
 {"allowed_root_files": ["__init__.py", "config.py", "constants.py"], "moved_modules": ["config_bootstrap", "debug", "migration", "onboarding", "owner_status", "paths", "request_orchestrator", "self_improvement", "sidecars", "skill_harness", "vector_sync"], "ok": true, "owner_stack_scopes": ["runtime/plugins", "security", "stats", "tool"], "retired_import_paths": ["openminion.services.agent.identity", "openminion.services.agent.lifecycle", "openminion.services.brain.cli", "openminion.services.channel.policy", "openminion.services.context.budget", "openminion.services.context.cleanup", "openminion.services.context.slices", "openminion.services.cron.constants", "openminion.services.cron.delivery", "openminion.services.cron.interfaces", "openminion.services.cron.scheduling", "openminion.services.integration", "openminion.services.lifecycle.prompts", "openminion.services.runtime.config", "openminion.services.runtime.daytona", "openminion.services.security.blast_radius.adapter", "openminion.services.security.untrusted_content", "openminion.services.stats.formatting", "openminion.services.stats.service", "openminion.services.stats.token_usage", "openminion.services.stats.types"]}
+validate/api_layout.py
+
+[INFO] Summary
+  api root: <scratch>/src/openminion/api
+  allowed root files: 10
+  required subpackages: 6
+  route owner imports: 3
+  max callable LOC: 93
+
+[OK] Result
+  - api layout, route-owner imports, and complexity match exact ratchets.
+{"allowed_root_files": ["README.md", "__init__.py", "agent.py", "config.py", "constants.py", "handoff.py", "metrics.py", "metrics_registry.py", "runtime.py", "turns.py"], "complexity": {"max_callable_loc": 93, "max_route_loc": 280, "queries/runtime_reports.py": 492, "runtime.py": 185, "server/app.py": 270}, "complexity_baseline": {"max_callable_loc": 96, "max_route_loc": 280, "queries/runtime_reports.py": 492, "runtime.py": 185, "server/app.py": 270}, "disallowed_root_files": [], "missing_subpackages": [], "new_route_owner_imports": [], "ok": true, "required_subpackages": ["core", "operations", "queries", "responses", "routes", "server"], "root_files": ["README.md", "__init__.py", "agent.py", "config.py", "constants.py", "handoff.py", "metrics.py", "metrics_registry.py", "runtime.py", "turns.py"], "route_owner_imports": [["routes/debug.py", "openminion.services.diagnostics.debug"], ["routes/health.py", "openminion.services.health.service"], ["routes/skill.py", "openminion.modules.skill.constants"]], "stale_route_owner_imports": []}
 validate/module_cycles.py
 
 [INFO] Summary
@@ -238,28 +240,6 @@ validate/module_cycles.py
 [OK] Result
 [OK] detected cycle set matches baseline allowlist.
   - detected cycle set matches baseline allowlist.
-validate_self_improvement_contract
-
-[INFO] Summary
-  scan root: <scratch>/src/openminion
-  findings: 0
-
-[OK] Result
-  - self-improvement metadata contract is clean.
-{"findings": [], "ok": true, "validator": "validate_self_improvement_contract"}
-validate/api_layout.py
-
-[INFO] Summary
-  api root: <scratch>/src/openminion/api
-  allowed root files: 10
-  required subpackages: 6
-  route owner imports: 3
-  max callable LOC: 93
-
-[FAIL] Findings
-  API complexity increased: runtime.py 185 -> 191
-{"allowed_root_files": ["README.md", "__init__.py", "agent.py", "config.py", "constants.py", "handoff.py", "metrics.py", "metrics_registry.py", "runtime.py", "turns.py"], "complexity": {"max_callable_loc": 93, "max_route_loc": 280, "queries/runtime_reports.py": 492, "runtime.py": 191, "server/app.py": 270}, "complexity_baseline": {"max_callable_loc": 96, "max_route_loc": 280, "queries/runtime_reports.py": 492, "runtime.py": 185, "server/app.py": 270}, "disallowed_root_files": [], "missing_subpackages": [], "new_route_owner_imports": [], "ok": false, "required_subpackages": ["core", "operations", "queries", "responses", "routes", "server"], "root_files": ["README.md", "__init__.py", "agent.py", "config.py", "constants.py", "handoff.py", "metrics.py", "metrics_registry.py", "runtime.py", "turns.py"], "route_owner_imports": [["routes/debug.py", "openminion.services.diagnostics.debug"], ["routes/health.py", "openminion.services.health.service"], ["routes/skill.py", "openminion.modules.skill.constants"]], "stale_route_owner_imports": []}
-make[1]: *** [_vp-validate.api_layout] Error 1
 validate/cli_layout.py
 
 [INFO] Summary
@@ -272,6 +252,16 @@ validate/cli_layout.py
 [OK] Result
   - cli root layout and legacy token scan are clean.
 {"allowed_root_files": ["README.md", "__init__.py", "config.py", "constants.py", "main.py"], "current_doc_count": 96, "grouped_dirs": ["bootstrap", "identity", "parser", "presentation", "transport"], "legacy_token_count": 8, "ok": true, "retired_doc_pattern_count": 13, "retired_focus_source_pattern_count": 3}
+validate_runner_delegates
+
+[INFO] Summary
+  delegate keys: 59
+  used delegate keys: 59
+  callsite count: 627
+
+[OK] Result
+  - runner delegate map matches static consumers.
+{"dynamic_calls": [], "metrics": {"callsite_count": 627, "delegate_keys": 59, "used_delegate_keys": 59}, "ok": true, "undefined": [], "unused": [], "validator": "validate_runner_delegates"}
 validate_openminion_eval_layout
 
 [INFO] Summary
@@ -284,16 +274,6 @@ validate_openminion_eval_layout
   openminion-eval package root missing at <scratch>/.deps/openminion-eval/src/openminion_eval
 {"admitted_subpackages": ["cases", "closure", "freshness", "goal_trajectory", "memory_context_scorecard", "memory_effectiveness", "policy", "reporting", "routing", "runtime_reliability", "skills", "tools"], "allowed_root_files": ["README.md", "__init__.py", "__main__.py", "boundary_artifacts.py", "cli.py", "config.py", "constants.py", "datasets.py", "family_registry.py", "family_support.py", "integration_quarantine.py", "interfaces.py", "manual.py", "paths.py", "py.typed", "reports.py", "runner.py", "schemas.py", "scorer.py", "subject_adapters.py", "suite.py", "suite_artifacts.py", "suite_selection.py"], "ok": false, "required_subpackages": ["cases", "closure", "freshness", "goal_trajectory", "memory_context_scorecard", "policy", "reporting", "routing", "runtime_reliability", "skills", "tools"]}
 make[1]: *** [_vp-validate.openminion_eval_layout] Error 1
-validate_runner_delegates
-
-[INFO] Summary
-  delegate keys: 59
-  used delegate keys: 59
-  callsite count: 627
-
-[OK] Result
-  - runner delegate map matches static consumers.
-{"dynamic_calls": [], "metrics": {"callsite_count": 627, "delegate_keys": 59, "used_delegate_keys": 59}, "ok": true, "undefined": [], "unused": [], "validator": "validate_runner_delegates"}
 validate/tools_layout.py
 
 [INFO] Summary
@@ -402,16 +382,14 @@ validate/filename_underscore_hygiene.py
 method_loc
 
 [INFO] Summary
-  checked: 21404
+  checked: 21407
   ceiling: 100
-  over ceiling: 116
+  over ceiling: 115
   baseline entries: 115
 
-[FAIL] Findings
-  baselined_method_grew: src/openminion/modules/memory/portability/merger.py:MemoryMerger._import_direct_mode has 184 LOC > baseline 163
-  new_over_ceiling_method: src/openminion/modules/tool/runtime/registry_toolspec.py:execute_tool_spec_call has 106 LOC > 100
-{"findings": ["baselined_method_grew: src/openminion/modules/memory/portability/merger.py:MemoryMerger._import_direct_mode has 184 LOC > baseline 163", "new_over_ceiling_method: src/openminion/modules/tool/runtime/registry_toolspec.py:execute_tool_spec_call has 106 LOC > 100"], "metrics": {"baseline_entries": 115, "ceiling": 100, "checked": 21404, "over_ceiling": 116}, "ok": false, "validator": "method_loc"}
-make[1]: *** [_vp-validate.method_loc] Error 1
+[OK] Result
+  - method-LOC baseline is clean.
+{"findings": [], "metrics": {"baseline_entries": 115, "ceiling": 100, "checked": 21407, "over_ceiling": 115}, "ok": true, "validator": "method_loc"}
 validate/direct_env_calls.py
 
 [INFO] Result
@@ -461,7 +439,7 @@ tests/brain/test_adapters.py::RealToolAndArtifactAdapterTests::test_os_adapter
     warnings.warn(  # deprecated in 14.0 - 2024-11-09
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-561 passed, 4 skipped, 1 warning in 18.88s
+561 passed, 4 skipped, 1 warning in 11.67s
 PYTHONPATH="<scratch>/src" \
 	<scratch>/.venv/bin/python3.11 -m pytest -q -m "not benchmark and not e2e and not postgres and not memory_eval_benchmark and not mcp_live and not package_integration and not telegram_live and not slack_live and not slow" "<scratch>/tests"
 ........................................................................ [  0%]
@@ -469,7 +447,7 @@ PYTHONPATH="<scratch>/src" \
 ........................................................................ [  0%]
 ........................................................................ [  1%]
 ........................................................................ [  1%]
-............................F....F...................................... [  1%]
+........................................................................ [  1%]
 ........................................................................ [  2%]
 ........................................................................ [  2%]
 ........................................................................ [  2%]
@@ -783,38 +761,10 @@ PYTHONPATH="<scratch>/src" \
 ........................................................................ [ 99%]
 ............................................                             [100%]
 =================================== FAILURES ===================================
-__________________ test_validate_api_layout_passes_live_tree ___________________
-
-capsys = <_pytest.capture.CaptureFixture object at 0x12058c790>
-
-    def test_validate_api_layout_passes_live_tree(capsys) -> None:
-        rc = MODULE.main()
-        captured = capsys.readouterr().out.strip()
-        payload = json.loads(captured)
->       assert rc == 0
-E       assert 1 == 0
-
-tests/api/test_api_layout_validator.py:19: AssertionError
-__________ test_validate_api_layout_live_complexity_matches_baseline ___________
-
-    def test_validate_api_layout_live_complexity_matches_baseline() -> None:
->       assert (
-            MODULE.compare_ratchet(
-                MODULE.collect_complexity(MODULE.API_ROOT),
-                MODULE._read_metrics(MODULE.COMPLEXITY_BASELINE),
-            )
-            == []
-        )
-E       AssertionError: assert ['API complex...y 185 -> 191'] == []
-E         
-E         Left contains one more item: 'API complexity increased: runtime.py 185 -> 191'
-E         Use -v to get more diff
-
-tests/api/test_api_layout_validator.py:61: AssertionError
 __________ test_a_directory_created_by_another_creator_keeps_its_mode __________
 
 tmp_path = PosixPath('<tmp>
-monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x1239d62d0>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x1215e6fd0>
 
     def test_a_directory_created_by_another_creator_keeps_its_mode(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -857,9 +807,9 @@ tmp_path = PosixPath('<tmp>
         )
     
 >       assert run.ok is True, run.error
-E       AssertionError: TimeoutExpired: Command '['<scratch>/.venv/bin/python3.11', '-m', 'openminion', '--home-root', '~/Desktop/Cortensor-Hackathon-5/final/win9', '--data-root', '<tmp> '--help']' timed out after 15 seconds
+E       AssertionError: TimeoutExpired: Command '['<scratch>/.venv/bin/python3.11', '-m', 'openminion', '--home-root', '~/Desktop/Cortensor-Hackathon-5/final/win10/upstream', '--data-root', '<tmp> '--help']' timed out after 15 seconds
 E       assert False is True
-E        +  where False = ScenarioRun(scenario_id='warm_focus_startup', command='<scratch>...thar/pytest-61/test_focus_startup_samples_the0/runtime-homes/warm/.openminion', '--help']' timed out after 15 seconds").ok
+E        +  where False = ScenarioRun(scenario_id='warm_focus_startup', command='~/Desktop/Cortensor-Hackathon-5/final/win10/upstream/...thar/pytest-88/test_focus_startup_samples_the0/runtime-homes/warm/.openminion', '--help']' timed out after 15 seconds").ok
 
 tests/telemetry/test_performance_baseline_runner.py:1363: AssertionError
 __________________ test_exec_run_foreground_contract_snapshot __________________
@@ -1062,12 +1012,10 @@ tests/test_config_manager_derived_configs.py::test_identity_from_base_config_use
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
 =========================== short test summary info ============================
-FAILED tests/api/test_api_layout_validator.py::test_validate_api_layout_passes_live_tree
-FAILED tests/api/test_api_layout_validator.py::test_validate_api_layout_live_complexity_matches_baseline
 FAILED tests/modules/storage/test_private_storage_directory.py::test_a_directory_created_by_another_creator_keeps_its_mode
 FAILED tests/telemetry/test_performance_baseline_runner.py::test_focus_startup_samples_the_subprocess
 FAILED tests/tools/exec/test_plugin.py::test_exec_run_foreground_contract_snapshot
-5 failed, 22843 passed, 21 skipped, 1793 deselected, 1 xfailed, 181 warnings in 1688.62s (0:28:08)
+3 failed, 22845 passed, 21 skipped, 1793 deselected, 1 xfailed, 181 warnings in 1595.82s (0:26:35)
 make: *** [test-ci] Error 1
 PYTHONPATH="<scratch>/src" \
 	<scratch>/.venv/bin/python3.11 -m pytest -q \
@@ -1113,5 +1061,6 @@ PYTHONPATH="<scratch>/src" \
     warnings.warn(  # deprecated in 14.0 - 2024-11-09
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-824 passed, 1 warning in 338.56s (0:05:38)
-MAKE_REST_EXIT=2
+824 passed, 1 warning in 343.07s (0:05:43)
+MAKE_EXIT=2
+### ALL DONE

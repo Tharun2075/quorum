@@ -87,21 +87,28 @@ def test_r3_allow_path_validated_summary_and_write(tmp_path: Path, monkeypatch: 
 
 def test_r3_deny_path_split_stays_unverified(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     seen, sdk, events = _run(tmp_path, monkeypatch, GOOD_REPLY, inject_split_call=2)
-    assert [s["approved"] for s in seen] == [False]
-    assert not (tmp_path / "gated_verified_digest.md").exists()
-    assert "tool.approval_denied_blocked" in events
-    claims = [json.loads(x) for x in (tmp_path / "run.jsonl").read_text(encoding="utf-8").splitlines()]
-    assert next(c for c in claims if c["call_index"] == 2)["status"] == "UNVERIFIED"
-    assert sdk["summary"]["gated_write_permitted"] is False
-
-
-def test_r3_malformed_output_is_rejected(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    seen, sdk, events = _run(tmp_path, monkeypatch, '{"headline": "missing fields"}')
     assert [s["approved"] for s in seen] == [True]
-    assert "claim_summary.rejected" in events
-    assert "tool.approval_allowed_and_written" not in events
-    assert not (tmp_path / "gated_verified_digest.md").exists()
-    assert sdk["summary"]["gated_write_permitted"] is False
+    claims = [json.loads(x) for x in (tmp_path / "run.jsonl").read_text(encoding="utf-8").splitlines()]
+    split = next(c for c in claims if c["call_index"] == 2)
+    assert split["status"] == "UNVERIFIED"
+    gated = (tmp_path / "gated_verified_digest.md").read_text(encoding="utf-8")
+    assert split["claim_id"] not in gated
+    assert f"[UNVERIFIED: held] {split['claim_id']}" in (tmp_path / "held_claims.md").read_text(encoding="utf-8")
+    assert {"tool.approval_allowed_and_written", "claims.held_for_review"} <= events
+    assert sdk["summary"]["gated_rows_held"] == 1
+
+
+def test_r3_malformed_summary_is_rejected_but_verified_rows_still_pass_the_gate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen, sdk, events = _run(tmp_path, monkeypatch, '{"headline": "missing fields"}')
+    assert [s["approved"] for s in seen] == [True, True]
+    assert {"claim_summary.retry_after_validation_error", "claim_summary.rejected",
+            "claim_summary.direct_gate_after_summary_failure", "tool.approval_allowed_and_written"} <= events
+    assert "claim_summary" not in sdk["summary"]
+    gated = (tmp_path / "gated_verified_digest.md").read_text(encoding="utf-8")
+    assert "missing fields" not in gated
+    assert sdk["summary"]["gated_write_permitted"] is True
 
 
 def test_r3_callback_refuses_write_args_the_agent_did_not_prepare(
@@ -113,16 +120,21 @@ def test_r3_callback_refuses_write_args_the_agent_did_not_prepare(
     assert "tool.approval_denied_blocked" in events
 
 
-@pytest.mark.parametrize("statuses,ok", [
-    (["VERIFIED", "VERIFIED"], True),
-    (["VERIFIED", "TIMEOUT"], False),
-    (["VERIFIED", "FALLBACK"], False),
-    (["VERIFIED", "UNVERIFIED"], False),
-    (["VERIFIED", "ERROR"], False),
-    ([], False),
+@pytest.mark.parametrize("statuses,written", [
+    (["VERIFIED", "VERIFIED"], 2),
+    (["VERIFIED", "TIMEOUT"], 1),
+    (["VERIFIED", "FALLBACK"], 1),
+    (["VERIFIED", "UNVERIFIED"], 1),
+    (["VERIFIED", "ERROR"], 1),
+    (["OVERRIDDEN", "UNVERIFIED"], 1),
+    (["UNVERIFIED", "TIMEOUT"], 0),
+    ([], 0),
 ])
-def test_s2_only_verified_may_write(statuses: list[str], ok: bool) -> None:
-    assert qagent._only_verified([SimpleNamespace(status=s) for s in statuses]) is ok
+def test_s2_only_verified_or_overridden_rows_are_written(statuses: list[str], written: int) -> None:
+    rows, held = qagent._gate_rows([SimpleNamespace(status=s) for s in statuses])
+    assert len(rows) == written
+    assert len(rows) + len(held) == len(statuses)
+    assert all(r.status in ("VERIFIED", "OVERRIDDEN") for r in rows)
 
 
 def test_s2_allow_once_cannot_write_unverified_records(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

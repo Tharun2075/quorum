@@ -1,41 +1,65 @@
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 13c167e5..21bdb471 100644
+index 13c167e5..c8379a60 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -7,6 +7,11 @@ This file tracks package-facing release notes for `openminion`.
+@@ -7,6 +7,13 @@ This file tracks package-facing release notes for `openminion`.
  
  ## Unreleased
  
 +- Fixed tool-spec execution failure paths: a watch-target binding mismatch now
-+  returns a `POLICY_DENIED` tool result (`reason_code=watch_target_mismatch`)
-+  instead of raising out of `execute_calls`, so sibling calls still run, and a
-+  handler that returns a `ToolExecutionResult` keeps its own `ok`/`error`
-+  instead of being wrapped as a success. (Refs #1137)
++  returns the existing `POLICY_DENIED` tool result (`reason_code=watch_target_mismatch`)
++  from the same `ToolRuntimeError` path, before any effect runs, instead of
++  raising out of `execute_calls`, so sibling calls still run. A ToolSpec handler
++  that returns a `ToolExecutionResult` instead of a mapping is now rejected with
++  `TOOL_HANDLER_RETURN_UNSUPPORTED` instead of being wrapped as a success.
++  (Refs #1137)
  - Documented how `runtime.mcp_publish` selects tools: an omitted or empty
    `include_tools` behaves like `["*"]` and publishes every eligible runtime
    tool, `exclude_tools` wins over `include_tools`, and nothing is published
 diff --git a/src/openminion/modules/tool/runtime/registry_toolspec.py b/src/openminion/modules/tool/runtime/registry_toolspec.py
-index 21080054..fd4153c0 100644
+index 21080054..2caab030 100644
 --- a/src/openminion/modules/tool/runtime/registry_toolspec.py
 +++ b/src/openminion/modules/tool/runtime/registry_toolspec.py
-@@ -2,6 +2,7 @@ import copy
- import inspect
- import json
- import os
-+from dataclasses import replace
- from pathlib import Path
- from typing import Any
- from collections.abc import Mapping
-@@ -190,6 +191,8 @@ def _json_safe_tool_value(value: Any) -> Any:
+@@ -190,6 +190,20 @@ def _json_safe_tool_value(value: Any) -> Any:
  
  
  def _tool_result_from_payload(*, tool_name: str, payload: Any) -> ToolExecutionResult:
 +    if isinstance(payload, ToolExecutionResult):
-+        return payload if payload.tool_name else replace(payload, tool_name=tool_name)
++        # ToolSpec handlers return a mapping; Tool.execute's result type is
++        # rejected here, never passed through or nested as data.result.
++        return ToolExecutionResult(
++            tool_name=tool_name,
++            ok=False,
++            content="",
++            verified=False,
++            error="ToolSpec handler returned ToolExecutionResult; return a mapping.",
++            data={
++                "error_code": "TOOL_HANDLER_RETURN_UNSUPPORTED",
++                "details": {"return_type": "ToolExecutionResult"},
++            },
++        )
      payload_dict = (
          dict(payload)
          if isinstance(payload, Mapping)
-@@ -284,7 +287,17 @@ def execute_tool_spec_call(
+@@ -257,6 +271,17 @@ def _tool_result_from_payload(*, tool_name: str, payload: Any) -> ToolExecutionR
+     )
+ 
+ 
++def _tool_runtime_error_result(*, tool_name: str, exc: Any) -> ToolExecutionResult:
++    return ToolExecutionResult(
++        tool_name=tool_name,
++        ok=False,
++        content="",
++        verified=False,
++        error=exc.message,
++        data={"error_code": exc.code, "details": dict(exc.details or {})},
++    )
++
++
+ def execute_tool_spec_call(
+     *,
+     tool: Any,
+@@ -284,7 +309,10 @@ def execute_tool_spec_call(
      )
      if isinstance(validated_args, ToolExecutionResult):
          return validated_args
@@ -43,22 +67,31 @@ index 21080054..fd4153c0 100644
 +    try:
 +        enforce_watch_target_binding(validated_args, context.metadata)
 +    except ToolRuntimeError as exc:
-+        return ToolExecutionResult(
-+            tool_name=tool_name,
-+            ok=False,
-+            content="",
-+            verified=False,
-+            error=exc.message,
-+            data={"error_code": exc.code, "details": dict(exc.details or {})},
-+        )
++        return _tool_runtime_error_result(tool_name=tool_name, exc=exc)
      owned_artifactctl = None
      artifactctl = context.artifactctl
      if artifactctl is None:
+@@ -331,14 +359,7 @@ def execute_tool_spec_call(
+ 
+                 payload = run_async_compat(payload)
+         except ToolRuntimeError as exc:
+-            return ToolExecutionResult(
+-                tool_name=tool_name,
+-                ok=False,
+-                content="",
+-                verified=False,
+-                error=exc.message,
+-                data={"error_code": exc.code, "details": dict(exc.details or {})},
+-            )
++            return _tool_runtime_error_result(tool_name=tool_name, exc=exc)
+         except Exception as exc:
+             return ToolExecutionResult(
+                 tool_name=tool_name,
 diff --git a/tests/modules/tool/test_registry_toolspec_runtime.py b/tests/modules/tool/test_registry_toolspec_runtime.py
-index 955baf32..37fb99de 100644
+index 955baf32..d3bd395f 100644
 --- a/tests/modules/tool/test_registry_toolspec_runtime.py
 +++ b/tests/modules/tool/test_registry_toolspec_runtime.py
-@@ -597,3 +597,111 @@ def test_tool_result_from_payload_serializes_basemodel_values(
+@@ -597,3 +597,109 @@ def test_tool_result_from_payload_serializes_basemodel_values(
      assert serialized[2]["error"] == "refused"
      assert serialized[3]["data"] == {"true": "value"}
      assert serialized[4]["data"] == {"null": 1}
@@ -127,7 +160,7 @@ index 955baf32..37fb99de 100644
 +    assert results["c3"].ok is True
 +
 +
-+def test_tool_result_from_payload_keeps_handler_tool_execution_result(
++def test_tool_spec_handler_tool_execution_result_return_is_rejected(
 +    tmp_path, monkeypatch
 +) -> None:
 +    from openminion.modules.tool.base import ToolExecutionResult
@@ -145,28 +178,26 @@ index 955baf32..37fb99de 100644
 +        def handler(self, _arguments, _ctx):
 +            return self.result
 +
-+    failed = execute_tool_spec_call(
-+        tool=_ResultTool(
-+            ToolExecutionResult(
-+                tool_name="test.result_tool",
-+                ok=False,
-+                content="",
-+                verified=False,
-+                error="disk full",
-+            )
-+        ),
-+        arguments={},
-+        context=_context(tmp_path, {}),
-+    )
-+    assert failed.ok is False
-+    assert failed.error == "disk full"
-+    assert "result" not in failed.data
++    def _run(result):
++        return execute_tool_spec_call(
++            tool=_ResultTool(result),
++            arguments={},
++            context=_context(tmp_path, {}),
++        )
 +
-+    unnamed = execute_tool_spec_call(
-+        tool=_ResultTool(ToolExecutionResult(tool_name="", ok=True, content="done")),
-+        arguments={},
-+        context=_context(tmp_path, {}),
-+    )
-+    assert unnamed.ok is True
-+    assert unnamed.tool_name == "test.result_tool"
-+    assert unnamed.content == "done"
++    for returned in (
++        ToolExecutionResult(tool_name="x", ok=False, content="", error="disk full"),
++        ToolExecutionResult(tool_name="", ok=True, content="done"),
++    ):
++        rejected = _run(returned)
++        assert rejected.ok is False
++        assert rejected.tool_name == "test.result_tool"
++        assert rejected.data["error_code"] == "TOOL_HANDLER_RETURN_UNSUPPORTED"
++        assert "result" not in rejected.data
++
++    success = _run({"ok": True, "content": "done"})
++    assert success.ok is True
++    assert success.content == "done"
++    failure = _run({"ok": False, "error": "disk full"})
++    assert failure.ok is False
++    assert failure.error == "disk full"

@@ -134,7 +134,7 @@ def test_consensus_exact_and_split_scoring() -> None:
 
 def test_offline_issue_snapshot_and_clustering() -> None:
     issues, src = fetch_issues("openminion/openminion", limit=25, offline=True)
-    assert src.startswith("snapshot:")
+    assert src.startswith("fixture:")
     assert len(issues) >= 10
     clusters = cluster_issues(issues)
     assert len(clusters) >= 3
@@ -186,15 +186,20 @@ def test_t2_split_vote_retry_and_approval_deny_vs_allow(tmp_path: Path) -> None:
         assert call2["status"] == "UNVERIFIED"
         assert len(call2["miners"]) == 3
         assert "UNVERIFIED" in Path(res_deny["digest_md"]).read_text(encoding="utf-8")
-        # PolicyCtl + ToolRegistry enforcement: deny blocks gated write_issue_digest execution
-        assert not (dir_deny / "gated_verified_digest.md").exists()
+        # Per-claim gate: VERIFIED rows are written, the denied split is held, never shown as settled
+        gated_deny = (dir_deny / "gated_verified_digest.md").read_text(encoding="utf-8")
+        assert call2["claim_id"] not in gated_deny
+        assert "UNVERIFIED" not in gated_deny
+        held_deny = (dir_deny / "held_claims.md").read_text(encoding="utf-8")
+        assert f"[UNVERIFIED: held] {call2['claim_id']}" in held_deny
         deny_sdk = json.loads((dir_deny / "sdk_events.json").read_text(encoding="utf-8"))
         assert deny_sdk["summary"]["tools_executed_count"] >= 4
-        assert deny_sdk["summary"]["gated_write_permitted"] is False
-        assert any(ev["event"] == "tool.approval_denied_blocked" for ev in deny_sdk["events"])
+        assert deny_sdk["summary"]["gated_write_permitted"] is True
+        assert deny_sdk["summary"]["gated_rows_held"] == 1
+        assert any(ev["event"] == "claims.held_for_review" for ev in deny_sdk["events"])
 
-        # Path B: allow_once -> the split claim is OVERRIDDEN (never VERIFIED), so the fail-closed
-        # gate still refuses gated_verified_digest.md
+        # Path B: allow_once -> the split claim is OVERRIDDEN (never VERIFIED); it is written,
+        # marked as an operator override, not as consensus-verified
         dir_allow = tmp_path / "allow"
         cfg_allow = AdapterConfig(router_url=router_url, miners=3, timeout_s=5.0, inject_split_call=2)
         res_allow = run_digest(
@@ -211,9 +216,12 @@ def test_t2_split_vote_retry_and_approval_deny_vs_allow(tmp_path: Path) -> None:
         assert call2_a["retried"] is True
         assert call2_a["approval_decision"] == "allow_once"
         assert call2_a["status"] == "OVERRIDDEN"
-        assert not (dir_allow / "gated_verified_digest.md").exists()
+        gated_allow = (dir_allow / "gated_verified_digest.md").read_text(encoding="utf-8")
+        assert f"[OVERRIDDEN: operator allow_once, not consensus-verified] {call2_a['claim_id']}" in gated_allow
+        assert f"[VERIFIED] {call2_a['claim_id']}" not in gated_allow
+        assert not (dir_allow / "held_claims.md").exists()
         allow_sdk = json.loads((dir_allow / "sdk_events.json").read_text(encoding="utf-8"))
-        assert allow_sdk["summary"]["gated_write_permitted"] is False
+        assert allow_sdk["summary"]["gated_write_permitted"] is True
     finally:
         srv.shutdown()
         srv.server_close()

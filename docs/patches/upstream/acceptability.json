@@ -1,0 +1,8 @@
+[
+  {"issue": "#1131", "acceptable_as_is": "no", "why": "The maintainer asked to compare a clear refusal with explicit binding before any descriptor change, so the binding fix is not authorized as written."},
+  {"issue": "#1132", "acceptable_as_is": "no", "why": "The maintainer does not want a public contract change to import_bundle(); the diff adds a result key and a version check, which changes that contract."},
+  {"issue": "#1133", "acceptable_as_is": "no", "why": "The maintainer did not authorize a default change and wants explicit-vs-effective reporting without a second provenance owner; the reworked diff keeps the default 1 but still adds an explicit flag on the config, which needs the maintainer's view on ownership."},
+  {"issue": "#1134", "acceptable_as_is": "no", "why": "The maintainer called the context-manager addition additive but left the scope decision open, so it waits on that decision."},
+  {"issue": "#1137", "acceptable_as_is": "no", "why": "The maintainer wants (A) as a bounded correction in the existing denial owner with binding before effects, and (B) to choose between rejecting and supporting a ToolExecutionResult return; the rework follows that shape (A in place, B rejects) but the choice for B is still the maintainer's."},
+  {"issue": "#1138", "acceptable_as_is": "no", "why": "The maintainer asked for two separate bounded proposals and does not accept an unconditional supersede on import; the diff still does both in one change."}
+]

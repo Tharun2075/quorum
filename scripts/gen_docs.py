@@ -150,7 +150,78 @@ def block_calls(main) -> str:
     return "\n".join(rows)
 
 
-def block_sdk(main, gated, write, resume, ranges) -> str:
+def gate_sentence(main) -> str:
+    """One generated sentence for the per-claim gate of the headline run (README, STATUS, BUILDING_BLOCKS_TESTED)."""
+    s = main["summary"]
+    return (f"Per-claim gate, headline run (`{main['sid']}`): `{s['gated_rows_written']}` VERIFIED/OVERRIDDEN rows "
+            f"written to [gated_verified_digest.md](evidence/gated_verified_digest.md), "
+            f"`{s['gated_rows_held']}` split claim(s) held for review in [held_claims.md](evidence/held_claims.md)")
+
+
+GATE_PAT = (r"Per-claim gate, headline run \(`quorum-[0-9a-f]{10}`\): `\d+` VERIFIED/OVERRIDDEN rows written to "
+            r"\[gated_verified_digest\.md\]\(evidence/gated_verified_digest\.md\), `\d+` split claim\(s\) held for "
+            r"review in \[held_claims\.md\]\(evidence/held_claims\.md\)")
+
+
+def issue_source(main) -> str:
+    """Where the headline run's issues came from, read from evidence/plan.json (issue_fetch)."""
+    meta = json.loads((EV / "plan.json").read_text())["issue_fetch"]
+    where = "live from the GitHub API" if meta["source"] == "github_api" else "from the bundled fixture"
+    return (f"issues fetched {where} (`{meta.get('repo')}`, {len(meta.get('issue_numbers') or [])} issues, "
+            f"fetched `{meta.get('fetched_at')}`)")
+
+
+SOURCE_PAT = r"issues fetched (?:live from the GitHub API|from the bundled fixture) \(`[^`]*`, \d+ issues, fetched `[^`]*`\)"
+
+
+def body_cap() -> int:
+    m = re.search(r"^ISSUE_BODY_CAP = (\d+)", (ROOT / "src/quorum/consensus.py").read_text(), re.M)
+    if not m:
+        raise SystemExit("src/quorum/consensus.py has no ISSUE_BODY_CAP. Fix: update body_cap() in scripts/gen_docs.py")
+    return int(m.group(1))
+
+
+def _split_line(r) -> str:
+    kind = "is the injected split" if (r.get("replay_inputs") or {}).get("injected_split") else "split naturally"
+    return (f"Call #{r['call_index']} (`{r['claim_id']}`) {kind} (score `{r['agreement_score']:.2f} < "
+            f"{r['threshold']:.2f}`), {'was retried' if r.get('retried') else 'was not retried'}, approval "
+            f"`{r.get('approval_decision')}` -> **`{r['status']}`** (`quorum replay evidence/run.jsonl --call {r['call_index']}`)")
+
+
+def split_sentences(main) -> str:
+    """README: one sentence per claim that is not VERIFIED, read from run.jsonl."""
+    out = []
+    for r in main["recs"]:
+        if r["status"] == "VERIFIED":
+            continue
+        if (r.get("replay_inputs") or {}).get("injected_split"):
+            out.append(f"Call {r['call_index']} (`{r['claim_id']}`) is the injected test split (`--inject-split-call {r['call_index']}`).")
+        else:
+            out.append(f"Call {r['call_index']} (`{r['claim_id']}`) split on its own (score `{r['agreement_score']:.2f} < "
+                       f"{r['threshold']:.2f}`; the miners disagreed, no injection was needed).")
+    return " ".join(out) or "No claim split in this run."
+
+
+def block_headline(main) -> str:
+    groups: dict[tuple, list[int]] = collections.defaultdict(list)
+    for r in main["recs"]:
+        groups[(r["status"], r.get("priority"), r.get("priority_votes"))].append(r["call_index"])
+    prio = "; ".join(f"{st} `{p}` {v} votes: {len(c)} claim(s) (calls {', '.join(map(str, c))})"
+                     for (st, p, v), c in sorted(groups.items(), key=lambda kv: (kv[0][0] != "VERIFIED", -len(kv[1]))))
+    splits = [r for r in main["recs"] if r["status"] != "VERIFIED"]
+    return "\n".join([
+        f"- **Full {main['n']}-Claim Multi-Model Digest (`{main['sid']}`, 3 local miners on 3 model families, {main['date']}; "
+        f"{issue_source(main)}):**",
+        f"  - Completed `{main['n']}/{main['n']}` claims: `{main['V']}` VERIFIED, `{main['U']}` UNVERIFIED, "
+        f"`{main['F']}` FALLBACK, `{main['T']}` TIMEOUT.",
+        f"  - Priorities: {prio}. `priority` (mismatch x0.4) and `next_action` (weight 0.15) are voted fields in the miner Decision.",
+        *(f"  - {_split_line(r)}." for r in splits),
+        f"  - {gate_sentence(main)}. Issue-derived **Maintainer Triage Matrix** in [evidence/digest.md](evidence/digest.md): "
+        "a VERIFIED cluster is `TRIAGED` even when one issue inside it split.",
+    ])
+
+
+def block_sdk(main, write, resume, ranges) -> str:
     two = _run(EV / "live-local-tworun" / "run2")
     evs = two["sdk"]["events"]
     mem_loaded = next(e for e in evs if e.get("event") == "memory.loaded")
@@ -164,7 +235,6 @@ def block_sdk(main, gated, write, resume, ranges) -> str:
     mode = (s.get("runtime_posture") or {}).get("runtime_mode", "brain")
     grant = next(e["grant_id"] for e in write["sdk"]["events"]
                  if e.get("event", e.get("type")) == "tool.approval_allowed_and_written")
-    gated_file = (EV / "live-local-gated" / "gated_verified_digest.md").exists()
     ev = f"[evidence/sdk_events.json](evidence/sdk_events.json)"
     rows = [
         f"| OpenMinion 0.1 Building Block | How It Drives the Digest Workflow | Exact Call-Site `file:line` & Evidence | Live event ({ev}, session `{main['sid']}`) |",
@@ -172,7 +242,7 @@ def block_sdk(main, gated, write, resume, ranges) -> str:
         f"| `APIRuntime` & `runtime_posture` | Boots SQLite, `PolicyCtl`, and {s['tool_inventory_count']}-tool inventory (`runtime_mode: \"{mode}\"`) | {_cite(ranges['apiruntime'])} · {ev} | `apiruntime.booted` at {boot_ts} (no run id on this event) |",
         f"| `subagent` & `Handoff` execution | Executes `worker_subagent.run()` inside isolated `SubagentRunContext` to produce typed `IssueClusterSummary` embedded in `digest.md` | {_cite(ranges['handoff'])} · [evidence/digest.md](evidence/digest.md) | `{main['events']['handoff.dispatched']}` `handoff.dispatched` (parent + child run ids), `{main['events']['handoff.parent_direct']}` `handoff.parent_direct` |",
         f"| `ToolRegistry.execute_calls` (`READ_ONLY`) | Drives `fetch_openminion_issues` + all {main['n']} `quorum_consensus_call` calls (`tools_executed_count: {s['tools_executed_count']}`) through OpenMinion's `ToolRegistry` | {_cite(ranges['tools'])} | `tool.executed` ({main['events']['tool.executed']} events) |",
-        f"| `PolicyCtl` approval gate, refused (`WRITE_SAFE + dangerous`) | Checks `write_issue_digest`; only the gated `gated_verified_digest.md` write needs every claim VERIFIED. Here {gated['V']} VERIFIED and {gated['U']} UNVERIFIED, so it refuses that file; `digest.md` is still written, with the unverified claims stamped `UNVERIFIED` | {_cite(ranges['policy'])} | [evidence/live-local-gated/](evidence/live-local-gated/): `gated_write_permitted: {str(gated['summary']['gated_write_permitted']).lower()}`, {'a' if gated_file else 'no'} `gated_verified_digest.md`; per-claim deny record `decision: rejected`, `file_written: false` |",
+        f"| `PolicyCtl` approval gate, per claim (`WRITE_SAFE + dangerous`) | Checks `write_issue_digest`; the gated file gets only VERIFIED rows (OVERRIDDEN rows marked as operator overrides); split claims are held in `held_claims.md`, never dropped and never shown as settled; with no writable row the write is refused | {_cite(ranges['policy'])} | {gate_sentence(main)}; event `claims.held_for_review` ({main['events']['claims.held_for_review']}) |",
         f"| `PolicyCtl` approval gate, allowed | Same check with {write['V']}/{write['n']} VERIFIED claims: `REQUIRE_CONFIRM` becomes `ALLOW` and the gated file is written | same call sites | [evidence/live-local-gated-write/](evidence/live-local-gated-write/): event `tool.approval_allowed_and_written`, grant `{grant[:8]}…`, [gated_verified_digest.md](evidence/live-local-gated-write/gated_verified_digest.md), `gated_write_permitted: {str(write['summary']['gated_write_permitted']).lower()}` |",
         f"| Durable Sessions & `quorum resume` | Restores `APIRuntime`, `plan.json`, `run.jsonl`, and `MemoryBundle`, then finishes claims `k+1..N` via `ToolRegistry.execute_calls` without duplication | {_cite(ranges['resume'])} | **Live:** [evidence/live-local-resume/](evidence/live-local-resume/), session `{resume['sid']}`, paused after 5 claims then `quorum resume --sdk-turn`: `session_resumed: {str(resume['summary']['session_resumed']).lower()}`, {resume['n']} claims, `{resume['dupes']}` duplicate `claim_id`s |",
         f"| `MemoryBundle` (`load_bundle`, `export_bundle`, `save_bundle`, `import_bundle`) | Persists weekly digest counts across sessions and recalls prior run metadata | {_cite(ranges['memory'])} | **Local run** (three distinct local open models, not the live router): [evidence/live-local-tworun/](evidence/live-local-tworun/), run 1 `memory.saved`, run 2 session `{two['sid']}` `memory.loaded` (run 1's {mem_loaded['prior_claim_statuses']} claim statuses) then `memory.saved`; its {n_over} split claims replayed with `allow_once` are `OVERRIDDEN`, and its digest lists {changed} cluster(s) whose status changed |",
@@ -195,8 +265,8 @@ def block_split(main) -> str:
         f"| 1. Ask 3 miners | {'; '.join(parts)} | `run.jsonl` call {split['call_index']} `miners` |",
         f"| 2. Split | `{split.get('disagreement_reason')}` | `disagreement_reason` |",
         f"| 3. Retry once | asked all 3 miners again; still below threshold | `retried: {str(bool(split.get('retried'))).lower()}`, `retry_miners` |",
-        f"| 4. Deny | OpenMinion PolicyCtl says `REQUIRE_CONFIRM`; operator answer `{split.get('approval_decision')}`; only the gated `gated_verified_digest.md` write (`write_issue_digest`, `WRITE_SAFE`) is blocked; `digest.md` is still written with this claim stamped `UNVERIFIED` | `approval_decision: {split.get('approval_decision')}`, `approval_id: {split.get('approval_id')}` |",
-        f"| 5. UNVERIFIED | claim published as `UNVERIFIED` with all 3 miner outputs attached; `digest.md` is still written, with this claim stamped `UNVERIFIED` | `status: {split['status']}`, [evidence/digest.md](evidence/digest.md) |",
+        f"| 4. Deny | OpenMinion PolicyCtl says `REQUIRE_CONFIRM`; operator answer `{split.get('approval_decision')}`; this claim is held in [held_claims.md](evidence/held_claims.md) and kept out of `gated_verified_digest.md`, while the VERIFIED rows are still written there | `approval_decision: {split.get('approval_decision')}`, `approval_id: {split.get('approval_id')}` |",
+        f"| 5. UNVERIFIED | claim listed in `digest.md` stamped `UNVERIFIED` with all 3 miner outputs attached; never shown as settled | `status: {split['status']}`, [evidence/digest.md](evidence/digest.md) |",
     ]), split
 
 
@@ -204,12 +274,12 @@ def block_split(main) -> str:
 
 def facts() -> dict:
     main = _run(EV)
-    return {"main": main, "gated": _run(EV / "live-local-gated"), "write": _run(EV / "live-local-gated-write"),
+    return {"main": main, "write": _run(EV / "live-local-gated-write"),
             "resume": _run(EV / "live-local-resume"), "tests": _tests()}
 
 
 def _subs(f) -> dict[str, list[tuple[str, str]]]:
-    m, g, w, r, t = f["main"], f["gated"], f["write"], f["resume"], f["tests"]
+    m, w, r, t = f["main"], f["write"], f["resume"], f["tests"]
     disp, fb = m["events"]["handoff.dispatched"], m["events"]["handoff.parent_direct"]
     first = next(e for e in m["sdk"]["events"] if e.get("event", e.get("type")) == "handoff.dispatched")
     grant = next(e["grant_id"] for e in w["sdk"]["events"]
@@ -222,17 +292,18 @@ def _subs(f) -> dict[str, list[tuple[str, str]]]:
         (r"`\d+` `handoff\.parent_direct`", f"`{fb}` `handoff.parent_direct`"),
         (r"`tools_executed_count: \d+`", f"`tools_executed_count: {m['summary']['tools_executed_count']}`"),
         (rf"`quorum resume {SID}", f"`quorum resume {r['sid']}"),
+        (GATE_PAT, gate_sentence(m)),
+        (SOURCE_PAT, issue_source(m)),
     ]
     optional = {pat for pat, _ in common}
     return optional, {
         "README.md": common + [
             (rf"recorded local run `{SID}` on {DATE}", f"recorded local run `{m['sid']}` on {m['date']}"),
             (r"\d+ claims, (?=`\d+` VERIFIED, `\d+` UNVERIFIED, `\d+` FALLBACK)", f"{m['n']} claims, "),
-            (r"Call \d+ \(`[^`]+`\) split on its own", f"Call {split['call_index']} (`{split['claim_id']}`) split on its own"),
+            (r"(?<=` TIMEOUT\. )(?:Call \d+ \(`|No claim split).*$", split_sentences(m)),
             (r"^## Call \d+: split", f"## Call {split['call_index']}: split"),
             (rf"Per-call table for the local run \(`{SID}`\)", f"Per-call table for the local run (`{m['sid']}`)"),
-            (r"\(\d+ claims, `\d+` VERIFIED, `\d+` UNVERIFIED\): `gated_write_permitted: \w+`",
-             f"({g['n']} claims, `{g['V']}` VERIFIED, `{g['U']}` UNVERIFIED): `gated_write_permitted: {str(g['summary']['gated_write_permitted']).lower()}`"),
+            (r"Issue bodies truncated \(`\d+` chars\)", f"Issue bodies truncated (`{body_cap()}` chars)"),
             (r"\(\d+ claims, `\d+/\d+` VERIFIED, `--stop-after", f"({w['n']} claims, `{w['V']}/{w['n']}` VERIFIED, `--stop-after"),
             (r"grant `[0-9a-f-]{36}`", f"grant `{grant}`"),
             (rf"\(session `{SID}`\): the digest was paused", f"(session `{r['sid']}`): the digest was paused"),
@@ -248,8 +319,6 @@ def _subs(f) -> dict[str, list[tuple[str, str]]]:
             (rf"-> \*\*\d+ passed\*\* \(`{DATE}`\)", f"-> **{t['passed']} passed** (`{t['date']}`)"),
             (rf"headline local run `{SID}`", f"headline local run `{m['sid']}`"),
             (rf"`handoff\.dispatched` in run `{SID}`", f"`handoff.dispatched` in run `{m['sid']}`"),
-            (rf"Multi-Model Digest \(`{SID}`", f"Multi-Model Digest (`{m['sid']}`"),
-            (r"Completed `\d+/\d+` claims", f"Completed `{m['n']}/{m['n']}` claims"),
         ],
         "BUILDING_BLOCKS_TESTED.md": common + [
             (r"all `\d+` claims with `\d+` duplicate `claim_id`s \(`\d+` VERIFIED, `\d+` UNVERIFIED\)",
@@ -266,21 +335,22 @@ ANCHOR_DOCS = ("README.md", "STATUS.md", "BUILDING_BLOCKS_TESTED.md",
                "docs/patches/upstream/README.md", "docs/UPSTREAM_ISSUE_AND_FIX.md")
 _ISSUE = "https://github.com/openminion/openminion/issues/"
 _UT, _SF = "tests/test_upstream_issues.py", "tests/test_sdk_findings.py"
-# (issue, file under src/openminion/, symbol that must sit on the anchor line, test that pins the bug, what the fix does)
+# (issue, file under src/openminion/, symbol that must sit on the anchor line, test that pins the bug, what the fix does,
+#  token that must appear in the patch's added lines for that file, so the fix text cannot drift from the diff)
 ANCHOR_SPEC = [
-    ("#1131", "tools/decorator.py", "def tool(", f"{_UT}::test_issue_1131_tool_decorator_on_instance_method_never_binds_self", "binds `self` for methods"),
-    ("#1131", "tools/decorator.py", "def _wrap(", f"{_UT}::test_issue_1131_tool_decorator_on_instance_method_never_binds_self", "binds `self` for methods"),
-    ("#1132", "modules/memory/portability/bundle.py", "bundle.version", f"{_UT}::test_issue_1132_import_bundle_reports_items_but_stores_nothing", "`imported: False`, rejects unknown version"),
-    ("#1133", "base/config/providers.py", "session_id: int = 1", f"{_SF}::test_finding_cortensor_default_session_id_1_false_passes_probe", "default `session_id` 1 -> 0"),
-    ("#1133", "base/config/parser/providers.py", '"session_id": (_KIND_INT, 1)', f"{_SF}::test_finding_cortensor_default_session_id_1_false_passes_probe", "default `session_id` 1 -> 0"),
-    ("#1134", "api/runtime.py", "def llm(", f"{_SF}::test_finding_api_runtime_lacks_context_manager_protocol", "adds `__enter__`/`__exit__` above this line"),
-    ("#1137", "modules/tool/runtime/registry_toolspec.py", "def _tool_result_from_payload(", f"{_UT}::test_issue_1137b_failed_tool_execution_result_reported_as_ok", "(B) keeps a handler's failed result"),
-    ("#1137", "modules/tool/runtime/registry_toolspec.py", "enforce_watch_target_binding(", f"{_UT}::test_issue_1137a_watch_target_mismatch_raises_out_of_execute_calls", "(A) denial becomes an `ok=False` result"),
-    ("#1138", "modules/memory/portability/merger.py", '"normalized_key_conflict"', f"{_UT}::test_issue_1138a_supersede_import_leaves_both_versions_active", "(A) exact-id conflict supersedes"),
-    ("#1138", "modules/memory/portability/merger.py", "supersede_by_contradiction(", f"{_UT}::test_issue_1138a_supersede_import_leaves_both_versions_active", "(A) exact-id conflict supersedes"),
-    ("#1138", "modules/memory/portability/service.py", "if not include_candidates:", f"{_UT}::test_issue_1138b_full_export_empty_scopes_drops_candidates", "(B) `scopes=[]` exports all candidates"),
-    ("F2", "modules/llm/providers/cortensor/adapter.py", 'return f"{normalized}/chat/completions"', f"{_SF}::test_finding_cortensor_openai_chat_url_retains_api_v2_prefix", "drops the `/api/v2` prefix"),
-    ("F3", "services/runtime/ingress/types.py", "def stream(", f"{_SF}::test_finding_runtime_turn_handle_stream_ignores_default_timeout_s", "passes the default `timeout_s`"),
+    ("#1131", "tools/decorator.py", "def tool(", f"{_UT}::test_issue_1131_tool_decorator_on_instance_method_never_binds_self", "binds `self` for methods", "_ToolMethod"),
+    ("#1131", "tools/decorator.py", "def _wrap(", f"{_UT}::test_issue_1131_tool_decorator_on_instance_method_never_binds_self", "binds `self` for methods", "_ToolMethod"),
+    ("#1132", "modules/memory/portability/bundle.py", "bundle.version", f"{_UT}::test_issue_1132_import_bundle_reports_items_but_stores_nothing", "`imported: False`, rejects unknown version", '"imported": False'),
+    ("#1133", "base/config/providers.py", "session_id: int = 1", f"{_SF}::test_finding_cortensor_default_session_id_1_false_passes_probe", "default `session_id` stays 1; records whether it was set explicitly", "session_id_explicit"),
+    ("#1133", "services/health/probes.py", "def _resolve_cortensor_session_candidates(", f"{_SF}::test_finding_cortensor_default_session_id_1_false_passes_probe", "probe reports a defaulted session as not configured", "session_id_explicit"),
+    ("#1134", "api/core/bootstrap.py", "class RuntimeBootstrapMixin", f"{_SF}::test_finding_api_runtime_lacks_context_manager_protocol", "adds `__enter__`/`__exit__` to the bootstrap mixin", "def __enter__"),
+    ("#1137", "modules/tool/runtime/registry_toolspec.py", "def _tool_result_from_payload(", f"{_UT}::test_issue_1137b_failed_tool_execution_result_reported_as_ok", "(B) rejects a handler's `ToolExecutionResult` return", "TOOL_HANDLER_RETURN_UNSUPPORTED"),
+    ("#1137", "modules/tool/runtime/registry_toolspec.py", "enforce_watch_target_binding(", f"{_UT}::test_issue_1137a_watch_target_mismatch_raises_out_of_execute_calls", "(A) binding mismatch returns the existing denial before effects", "enforce_watch_target_binding(validated_args"),
+    ("#1138", "modules/memory/portability/merger.py", '"normalized_key_conflict"', f"{_UT}::test_issue_1138a_supersede_import_leaves_both_versions_active", "(A) exact-id conflict supersedes", "exact_id_conflict"),
+    ("#1138", "modules/memory/portability/merger.py", "supersede_by_contradiction(", f"{_UT}::test_issue_1138a_supersede_import_leaves_both_versions_active", "(A) exact-id conflict supersedes", "exact_id_conflict"),
+    ("#1138", "modules/memory/portability/service.py", "if not include_candidates:", f"{_UT}::test_issue_1138b_full_export_empty_scopes_drops_candidates", "(B) `scopes=[]` exports all candidates", "candidate_list"),
+    ("F2", "modules/llm/providers/cortensor/adapter.py", 'return f"{normalized}/chat/completions"', f"{_SF}::test_finding_cortensor_openai_chat_url_retains_api_v2_prefix", "drops the `/api/v2` prefix", "/api/v2"),
+    ("F3", "services/runtime/ingress/types.py", "def stream(", f"{_SF}::test_finding_runtime_turn_handle_stream_ignores_default_timeout_s", "passes the default `timeout_s`", "effective_timeout"),
 ]
 _FINDING = {"F2": "Finding 2 (confirms [#967](" + _ISSUE + "967))", "F3": "Finding 3 (confirms [#872](" + _ISSUE + "872))"}
 
@@ -300,10 +370,25 @@ def patch_hunks(patch: Path = PATCH) -> dict[str, list[tuple[int, list[str]]]]:
     return hunks
 
 
+def patch_added(patch: Path = PATCH) -> dict[str, str]:
+    """{path under src/openminion/: every added (+) line of that file joined}."""
+    added: dict[str, list[str]] = collections.defaultdict(list)
+    rel = None
+    for line in patch.read_text().splitlines():
+        if m := re.match(r"diff --git a/src/openminion/(\S+) b/", line):
+            rel = m.group(1)
+        elif rel and line.startswith("+") and not line.startswith("+++"):
+            added[rel].append(line[1:])
+    return {k: "\n".join(v) for k, v in added.items()}
+
+
 def anchor_rows(patch: Path = PATCH) -> list[dict]:
     """Each issue's file:line in the ORIGINAL 0.1.26 file: the old-side line inside a patch hunk holding the symbol."""
-    hunks, rows = patch_hunks(patch), []
-    for issue, rel, symbol, test, what in ANCHOR_SPEC:
+    hunks, added, rows = patch_hunks(patch), patch_added(patch), []
+    for issue, rel, symbol, test, what, token in ANCHOR_SPEC:
+        if token and token not in added.get(rel, ""):
+            raise SystemExit(f"anchor {issue}: fix text says `{what}` but `{token}` is in no added line of {rel} "
+                             f"in {patch.name}. Fix: update the fix text and token in ANCHOR_SPEC")
         hit = [(start, i) for start, old in hunks.get(rel, []) for i, text in enumerate(old) if symbol in text]
         if not hit:
             raise SystemExit(f"anchor {issue} `{symbol}` is in no hunk of {rel} in {patch.name}. "
@@ -315,20 +400,47 @@ def anchor_rows(patch: Path = PATCH) -> list[dict]:
     return rows
 
 
+UPSTREAM_ROWS = [
+    ('1131', '[issue-1131.diff](issue-1131.diff)', '[#1131](https://github.com/openminion/openminion/issues/1131) `@tool` on an instance method never binds `self`', '`decorator.py`: a `_ToolMethod` descriptor binds `self` when the decorated function is reached through an instance; plain functions are unchanged', 'new `test_tool_on_instance_method_binds_self` fails on dev, passes with the diff; `tests/tools` + `tests/api` agent suites: 2 failed / 2724 passed on dev, 2 failed / 2725 passed with the diff (the same 2 tests fail before and after)'),
+    ('1132', '[issue-1132.diff](issue-1132.diff)', '[#1132](https://github.com/openminion/openminion/issues/1132) `import_bundle()` stores nothing', '`bundle.py`: result gets `"imported": False`, docstring points to `MemoryService.import_bundle_snapshot`, unknown `bundle.version` raises `InvalidArgumentError`; 3 tests', 'dev 3 failed 6 passed -> 9 passed; suite none new except 2 known load flakes (pass 3/3 alone)'),
+    ('1133', '[issue-1133.diff](issue-1133.diff)', '[#1133](https://github.com/openminion/openminion/issues/1133) default `session_id=1` passes the doctor probe', 'default `session_id` stays 1; the parser records whether `session_id` was set explicitly (`session_id_explicit`, not compared, not in repr) and the session probe reports a defaulted 1 as "not configured" instead of probing it', 'new doctor test fails on dev, passes with the diff; targeted files green (159 passed with the dev bundle); full suite in `make-ci-check.log`'),
+    ('1134', '[issue-1134.diff](issue-1134.diff)', '[#1134](https://github.com/openminion/openminion/issues/1134) `APIRuntime` has no `with`', '`api/core/bootstrap.py`: `__enter__`/`__exit__` on `RuntimeBootstrapMixin` (calls `close()`), so `api/runtime.py` keeps its size and complexity baseline', 'new `test_api_runtime` test fails on dev, passes with the diff; `api_layout` OK'),
+    ('1137', '[issue-1137.diff](issue-1137.diff)', '[#1137](https://github.com/openminion/openminion/issues/1137) ToolSpec execution loses two failure paths', '`registry_toolspec.py`: (A) the binding check runs before any effect and a mismatch returns the existing `POLICY_DENIED` result from the same `ToolRuntimeError` path; (B) a handler that returns a `ToolExecutionResult` is rejected with `TOOL_HANDLER_RETURN_UNSUPPORTED` (mapping returns unchanged)', '2 new tests fail on dev, pass with the diff; `execute_tool_spec_call` stays under 100 LOC'),
+    ('1138', '[issue-1138.diff](issue-1138.diff)', '[#1138](https://github.com/openminion/openminion/issues/1138) supersede import and empty-scope export', '`merger.py`: exact-id conflict in preserve mode supersedes the old record; `service.py`: `scopes=[]` exports all candidates; the merge branch moves into `_direct_conflict` / `_store_direct_record` so `_import_direct_mode` is 155 LOC (baseline lowered 163 -> 155, never raised)', 'dev 2 failed 1 passed -> 8 passed; suite none new except the same 2 load flakes'),
+]
+
+
+def block_upstream() -> str:
+    """Per-issue diff table with the maintainer-acceptable column from docs/patches/upstream/acceptability.json."""
+    acc = {a["issue"]: a for a in json.loads((PATCH.parent / "acceptability.json").read_text())}
+    out = ["| Diff | Issue | What it changes | Test result | Maintainer-acceptable as is |", "|---|---|---|---|---|"]
+    for n, diff, issue, what, result in UPSTREAM_ROWS:
+        a = acc[f"#{n}"]
+        out.append(f"| {diff} | {issue} | {what} | {result} | {a['acceptable_as_is']}: {a['why']} |")
+    out += ["", "Generated by `scripts/gen_docs.py` from `UPSTREAM_ROWS` and `docs/patches/upstream/acceptability.json`."]
+    return "\n".join(out)
+
+
 def block_anchors(rows) -> str:
-    out = ["| Issue | Symbol | `file:line` in openminion 0.1.26 | Fix status | Test that pins the bug |",
-           "|---|---|---|---|---|"]
+    acc_file = PATCH.parent / "acceptability.json"
+    acc = {a["issue"]: a for a in json.loads(acc_file.read_text())} if acc_file.exists() else {}
+    out = ["| Issue | Symbol | `file:line` in openminion 0.1.26 | Fix status | Maintainer-acceptable as is | Test that pins the bug |",
+           "|---|---|---|---|---|---|"]
     for r in rows:
         n = r["issue"].lstrip("#")
         issue = _FINDING.get(r["issue"]) or f"[{r['issue']}]({_ISSUE}{n})"
         per = (f"`issue-{n}.diff`" if (PATCH.parent / f"issue-{n}.diff").exists() else
-               "hunk in `openminion-0.1.26-fixes.patch`" if r["issue"] == "#1134" else "no per-issue diff")
+               "no per-issue diff")
         state = "open upstream, fix not merged" if r["issue"].startswith("#") else "not filed"
         fix = (f"fixed in `quorum-fixes.patch` hunk `{r['hunk']}`: {r['what']}; "
                f"{per}; {state}")
-        out.append(f"| {issue} | `{r['symbol']}` | `src/openminion/{r['rel']}:{r['line']}` | {fix} | `{r['test']}` |")
+        a = acc.get(r["issue"])
+        ok = f"{a['acceptable_as_is']}: {a['why']}" if a else "n/a (not filed upstream)"
+        out.append(f"| {issue} | `{r['symbol']}` | `src/openminion/{r['rel']}:{r['line']}` | {fix} | {ok} | `{r['test']}` |")
     out.append("")
-    out.append("Generated by `scripts/gen_docs.py` from the hunk headers of `docs/patches/upstream/quorum-fixes.patch`; "
+    out.append("Generated by `scripts/gen_docs.py` from the hunk headers of `docs/patches/upstream/quorum-fixes.patch` "
+               "(each fix text is checked against a token in the patch's added lines) and "
+               "`docs/patches/upstream/acceptability.json` (our reading of each maintainer comment); "
                "`tests/test_w8_anchor_table.py` checks each line holds its symbol in the installed 0.1.26.")
     return "\n".join(out)
 
@@ -339,18 +451,21 @@ def _blocks(f) -> dict[str, dict[str, str]]:
     if bad:
         raise SystemExit("SDK cite drift: " + "; ".join(bad) + ". Fix: move the anchor in scripts/gen_docs.py sdk_ranges()")
     out = {"README.md": {"split": block_split(f["main"])[0], "calls": block_calls(f["main"]),
-                         "sdk": block_sdk(f["main"], f["gated"], f["write"], f["resume"], ranges)}}
+                         "sdk": block_sdk(f["main"], f["write"], f["resume"], ranges)},
+           "STATUS.md": {"headline": block_headline(f["main"])}}
     anchors = block_anchors(anchor_rows())
     for name in ANCHOR_DOCS:
         out.setdefault(name, {})["anchors"] = anchors
+    out["docs/patches/upstream/README.md"]["upstream"] = block_upstream()
     return out
 
 
 def _fill_block(text: str, name: str, body: str) -> tuple[str, bool]:
-    pat = re.compile(rf"(<!-- gen:{name} -->\n).*?(\n<!-- /gen:{name} -->)", re.S)
+    pat = re.compile(rf"<!-- gen:{name} -->.*?<!-- /gen:{name} -->", re.S)
     if not pat.search(text):
         return text, False
-    return pat.sub(lambda mo: mo.group(1) + "\n" + body + "\n" + mo.group(2), text, count=1), True
+    filled = f"<!-- gen:{name} -->\n\n{body}\n\n<!-- /gen:{name} -->"
+    return pat.sub(lambda _mo: filled, text, count=1), True
 
 
 def render() -> tuple[dict[str, str], list[str]]:
