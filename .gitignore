@@ -11,7 +11,8 @@ __pycache__/
 .openminion/*.db
 dist/
 build/
-.openminion/
+.openminion/*
+!.openminion/agents.json
 evidence/.openminion_runtime/
 *.db-wal
 *.db-shm
