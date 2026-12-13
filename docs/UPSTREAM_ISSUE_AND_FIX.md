@@ -23,15 +23,15 @@ One row per anchor; `file:line`, fix status and test for every issue come only f
 |---|---|---|---|---|---|
 | [#1131](https://github.com/openminion/openminion/issues/1131) | `def tool(` | `src/openminion/tools/decorator.py:276` | fixed in `quorum-fixes.patch` hunk `-272,6`: binds `self` for methods; `issue-1131.diff`; open upstream, fix not merged | no: The maintainer asked to compare a clear refusal with explicit binding before any descriptor change, so the binding fix is not authorized as written. | `tests/test_upstream_issues.py::test_issue_1131_tool_decorator_on_instance_method_never_binds_self` |
 | [#1131](https://github.com/openminion/openminion/issues/1131) | `def _wrap(` | `src/openminion/tools/decorator.py:340` | fixed in `quorum-fixes.patch` hunk `-337,16`: binds `self` for methods; `issue-1131.diff`; open upstream, fix not merged | no: The maintainer asked to compare a clear refusal with explicit binding before any descriptor change, so the binding fix is not authorized as written. | `tests/test_upstream_issues.py::test_issue_1131_tool_decorator_on_instance_method_never_binds_self` |
-| [#1132](https://github.com/openminion/openminion/issues/1132) | `bundle.version` | `src/openminion/modules/memory/portability/bundle.py:66` | fixed in `quorum-fixes.patch` hunk `-56,12`: `imported: False`, rejects unknown version; `issue-1132.diff`; open upstream, fix not merged | no: The maintainer does not want a public contract change to import_bundle(); the diff adds a result key and a version check, which changes that contract. | `tests/test_upstream_issues.py::test_issue_1132_import_bundle_reports_items_but_stores_nothing` |
+| [#1132](https://github.com/openminion/openminion/issues/1132) | `trust_mode: str = "direct",` | `src/openminion/modules/memory/portability/bundle.py:57` | fixed in `quorum-fixes.patch` hunk `-56,6`: docstring only: says it never applies and points to `MemoryService.import_bundle_snapshot`; `issue-1132.diff`; open upstream, fix not merged | yes: The proposal shape matches the maintainer's request (wireindevice, 2026-12-13: "Please frame the proposal around making the planning-versus-applying boundary clear and pointing to the existing MemoryService snapshot import path"): the diff is docstring-only, with no new result field and no version check. Proposal review only, not merged. | `tests/test_upstream_issues.py::test_issue_1132_import_bundle_reports_items_but_stores_nothing` |
 | [#1133](https://github.com/openminion/openminion/issues/1133) | `session_id: int = 1` | `src/openminion/base/config/providers.py:109` | fixed in `quorum-fixes.patch` hunk `-107,6`: default `session_id` stays 1; records whether it was set explicitly; `issue-1133.diff`; open upstream, fix not merged | no: The maintainer did not authorize a default change and wants explicit-vs-effective reporting without a second provenance owner; the reworked diff keeps the default 1 but still adds an explicit flag on the config, which needs the maintainer's view on ownership. | `tests/test_sdk_findings.py::test_finding_cortensor_default_session_id_1_false_passes_probe` |
 | [#1133](https://github.com/openminion/openminion/issues/1133) | `def _resolve_cortensor_session_candidates(` | `src/openminion/services/health/probes.py:318` | fixed in `quorum-fixes.patch` hunk `-318,8`: probe reports a defaulted session as not configured; `issue-1133.diff`; open upstream, fix not merged | no: The maintainer did not authorize a default change and wants explicit-vs-effective reporting without a second provenance owner; the reworked diff keeps the default 1 but still adds an explicit flag on the config, which needs the maintainer's view on ownership. | `tests/test_sdk_findings.py::test_finding_cortensor_default_session_id_1_false_passes_probe` |
 | [#1134](https://github.com/openminion/openminion/issues/1134) | `class RuntimeBootstrapMixin` | `src/openminion/api/core/bootstrap.py:197` | fixed in `quorum-fixes.patch` hunk `-195,6`: adds `__enter__`/`__exit__` to the bootstrap mixin; `issue-1134.diff`; open upstream, fix not merged | no: The maintainer called the context-manager addition additive but left the scope decision open, so it waits on that decision. | `tests/test_sdk_findings.py::test_finding_api_runtime_lacks_context_manager_protocol` |
 | [#1137](https://github.com/openminion/openminion/issues/1137) | `def _tool_result_from_payload(` | `src/openminion/modules/tool/runtime/registry_toolspec.py:192` | fixed in `quorum-fixes.patch` hunk `-190,6`: (B) rejects a handler's `ToolExecutionResult` return; `issue-1137.diff`; open upstream, fix not merged | no: The maintainer wants (A) as a bounded correction in the existing denial owner with binding before effects, and (B) to choose between rejecting and supporting a ToolExecutionResult return; the rework follows that shape (A in place, B rejects) but the choice for B is still the maintainer's. | `tests/test_upstream_issues.py::test_issue_1137b_failed_tool_execution_result_reported_as_ok` |
 | [#1137](https://github.com/openminion/openminion/issues/1137) | `enforce_watch_target_binding(` | `src/openminion/modules/tool/runtime/registry_toolspec.py:287` | fixed in `quorum-fixes.patch` hunk `-284,7`: (A) binding mismatch returns the existing denial before effects; `issue-1137.diff`; open upstream, fix not merged | no: The maintainer wants (A) as a bounded correction in the existing denial owner with binding before effects, and (B) to choose between rejecting and supporting a ToolExecutionResult return; the rework follows that shape (A in place, B rejects) but the choice for B is still the maintainer's. | `tests/test_upstream_issues.py::test_issue_1137a_watch_target_mismatch_raises_out_of_execute_calls` |
-| [#1138](https://github.com/openminion/openminion/issues/1138) | `"normalized_key_conflict"` | `src/openminion/modules/memory/portability/merger.py:374` | fixed in `quorum-fixes.patch` hunk `-365,14`: (A) exact-id conflict supersedes; `issue-1138.diff`; open upstream, fix not merged | no: The maintainer asked for two separate bounded proposals and does not accept an unconditional supersede on import; the diff still does both in one change. | `tests/test_upstream_issues.py::test_issue_1138a_supersede_import_leaves_both_versions_active` |
-| [#1138](https://github.com/openminion/openminion/issues/1138) | `supersede_by_contradiction(` | `src/openminion/modules/memory/portability/merger.py:395` | fixed in `quorum-fixes.patch` hunk `-389,19`: (A) exact-id conflict supersedes; `issue-1138.diff`; open upstream, fix not merged | no: The maintainer asked for two separate bounded proposals and does not accept an unconditional supersede on import; the diff still does both in one change. | `tests/test_upstream_issues.py::test_issue_1138a_supersede_import_leaves_both_versions_active` |
-| [#1138](https://github.com/openminion/openminion/issues/1138) | `if not include_candidates:` | `src/openminion/modules/memory/portability/service.py:118` | fixed in `quorum-fixes.patch` hunk `-117,6`: (B) `scopes=[]` exports all candidates; `issue-1138.diff`; open upstream, fix not merged | no: The maintainer asked for two separate bounded proposals and does not accept an unconditional supersede on import; the diff still does both in one change. | `tests/test_upstream_issues.py::test_issue_1138b_full_export_empty_scopes_drops_candidates` |
+| [#1138 part A](https://github.com/openminion/openminion/issues/1138) | `"normalized_key_conflict"` | `src/openminion/modules/memory/portability/merger.py:374` | fixed in `quorum-fixes.patch` hunk `-365,14`: (A) supersede only on an exact-id conflict; error/skip/dry-run unchanged; `issue-1138a.diff`; open upstream, fix not merged | yes: The proposal shape matches the maintainer's request (wireindevice, 2026-12-13: "Please provide two bounded existing-owner proposals"; "We have not accepted unconditional `supersede_by_contradiction` or a backend-wide query change"): part A alone, supersede only on an exact-id conflict in preserve mode, error/skip/dry-run, identical re-import and the normalized-key path unchanged. Proposal review only, not merged. | `tests/test_upstream_issues.py::test_issue_1138a_supersede_import_leaves_both_versions_active` |
+| [#1138 part A](https://github.com/openminion/openminion/issues/1138) | `supersede_by_contradiction(` | `src/openminion/modules/memory/portability/merger.py:395` | fixed in `quorum-fixes.patch` hunk `-389,19`: (A) supersede only on an exact-id conflict; error/skip/dry-run unchanged; `issue-1138a.diff`; open upstream, fix not merged | yes: The proposal shape matches the maintainer's request (wireindevice, 2026-12-13: "Please provide two bounded existing-owner proposals"; "We have not accepted unconditional `supersede_by_contradiction` or a backend-wide query change"): part A alone, supersede only on an exact-id conflict in preserve mode, error/skip/dry-run, identical re-import and the normalized-key path unchanged. Proposal review only, not merged. | `tests/test_upstream_issues.py::test_issue_1138a_supersede_import_leaves_both_versions_active` |
+| [#1138 part B](https://github.com/openminion/openminion/issues/1138) | `if not include_candidates:` | `src/openminion/modules/memory/portability/service.py:118` | fixed in `quorum-fixes.patch` hunk `-117,6`: (B) `scopes=[]` lists candidates through the existing `candidate_list`; `issue-1138b.diff`; open upstream, fix not merged | yes: The proposal shape matches the maintainer's request (wireindevice, 2026-12-13: "Please provide two bounded existing-owner proposals"; "We have not accepted unconditional `supersede_by_contradiction` or a backend-wide query change"; "preserve candidate status/scope filtering and include_candidates=False, and identify the existing all-scope store API"): part B alone, uses the existing `candidate_list` API with no scope filter (implemented by the sqlite, memory, remote and builtin backends; the none backend returns []), no backend change, include_candidates=False still returns []. Proposal review only, not merged. | `tests/test_upstream_issues.py::test_issue_1138b_full_export_empty_scopes_drops_candidates` |
 | Finding 2 (confirms [#967](https://github.com/openminion/openminion/issues/967)) | `return f"{normalized}/chat/completions"` | `src/openminion/modules/llm/providers/cortensor/adapter.py:839` | fixed in `quorum-fixes.patch` hunk `-836,6`: drops the `/api/v2` prefix; no per-issue diff; not filed | n/a (not filed upstream) | `tests/test_sdk_findings.py::test_finding_cortensor_openai_chat_url_retains_api_v2_prefix` |
 | Finding 3 (confirms [#872](https://github.com/openminion/openminion/issues/872)) | `def stream(` | `src/openminion/services/runtime/ingress/types.py:94` | fixed in `quorum-fixes.patch` hunk `-92,7`: passes the default `timeout_s`; no per-issue diff; not filed | n/a (not filed upstream) | `tests/test_sdk_findings.py::test_finding_runtime_turn_handle_stream_ignores_default_timeout_s` |
 
@@ -110,22 +110,60 @@ Finding numbers here match [BUILDING_BLOCKS_TESTED.md](../BUILDING_BLOCKS_TESTED
 - **Expected:** An unconfigured `OpenMinionConfig()` with no Cortensor session created by the user reports missing session ID in `probe_provider_session()`.
 - **Actual:** `session_id` defaults to `1`, so `probe_provider_session(OpenMinionConfig(), "cortensor")` returns `status="ok"`.
 - **Proof the patch fixes it:** `python scripts/apply_patches.py` prints `PASS F4`.
-- **Unified patch:**
+- **Unified patch** (default stays `1`; the parser records an explicit `session_id` and the probe reports a defaulted `1` as "not configured"):
 ```diff
+--- a/src/openminion/base/config/parser/providers.py
++++ b/src/openminion/base/config/parser/providers.py
+@@ -190,6 +190,9 @@ def _build_providers_config(
+             for field_name, (kind, default) in field_specs.items()
+         }
+         configs[name] = provider_cls(**kwargs)
++    configs["cortensor"].session_id_explicit = (
++        provider_payloads.get("cortensor", {}).get("session_id") is not None
++    )
+     return ProvidersConfig(**configs)
+ 
+ 
 --- a/src/openminion/base/config/providers.py
 +++ b/src/openminion/base/config/providers.py
-@@ -106,7 +106,7 @@
-     api_key_env: str = "CORTENSOR_API_KEY"
+@@ -107,6 +107,7 @@ class CortensorProviderConfig:
      tool_call_strategy: str = "hybrid"
      api_mode: str = "auto"
--    session_id: int = 1
-+    session_id: int = 0
+     session_id: int = 1
++    session_id_explicit: bool = field(default=False, compare=False, repr=False)
      session_ids: list[int] = field(default_factory=list)
      session_pool: str = "auto"
      dedicated_session_ids: list[int] = field(default_factory=list)
+--- a/src/openminion/services/health/probes.py
++++ b/src/openminion/services/health/probes.py
+@@ -175,10 +175,9 @@ def probe_provider_session(config: Any, provider_name: str) -> ProbeResult | Non
+             id="provider.cortensor.session_id",
+             status="fail",
+             message=(
+-                "Cortensor completion mode requires at least one valid session id "
+-                "(`providers.cortensor.session_id`, `providers.cortensor.session_ids`, "
+-                "`providers.cortensor.dedicated_session_ids`, or "
+-                "`providers.cortensor.ephemeral_session_ids`)."
++                "Cortensor completion session id is not configured (built-in default "
++                "1 is not operator config); set `providers.cortensor.session_id`, "
++                "`session_ids`, `dedicated_session_ids` or `ephemeral_session_ids`."
+             ),
+             remediation=(
+                 "Set one or more Cortensor session lists "
+@@ -318,8 +317,9 @@ def _resolve_key_source(config_key: str, env_name: str, default_env: str) -> str
+ def _resolve_cortensor_session_candidates(config: Any) -> list[int]:
+     seen: set[int] = set()
+     results: list[int] = []
++    explicit = getattr(config.providers.cortensor, "session_id_explicit", False)
+     for raw_value in [
+-        config.providers.cortensor.session_id,
++        *[s for s in [config.providers.cortensor.session_id] if explicit or s != 1],
+         *list(config.providers.cortensor.session_ids),
+         *list(config.providers.cortensor.dedicated_session_ids),
+         *list(config.providers.cortensor.ephemeral_session_ids),
 ```
 
-The upstream fix for [#1133](https://github.com/openminion/openminion/issues/1133) is different, as the maintainer asked: the default stays `1` and the probe reports a defaulted session as "not configured" ([issue-1133.diff](patches/upstream/issue-1133.diff), [quorum-fixes.patch](patches/upstream/quorum-fixes.patch)); the `0` default above is only in the local findings patch.
+This is the same shape as the upstream fix for [#1133](https://github.com/openminion/openminion/issues/1133), as the maintainer asked (no default change): [issue-1133.diff](patches/upstream/issue-1133.diff), [quorum-fixes.patch](patches/upstream/quorum-fixes.patch).
 
 ### Finding 5: `APIRuntime` defines `close()` without `__enter__` / `__exit__` context manager protocol
 - **SDK Version:** `openminion==0.1.26`

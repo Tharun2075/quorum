@@ -1,0 +1,824 @@
+[
+  {
+    "body": "### Summary\nIn `openminion==0.1.26`, `_normalize_finalization_status_response()` (`openminion/modules/brain/loop/tools/runtime.py:360-366`) only inspects text trailers (`<finalization_status>{...}</finalization_status>`) via `_normalize_signal_response()` and does **not** consume a native `ToolCall(name=\"finalization_status\", arguments={...})`.\n\nUnlike `_normalize_submit_output_final_answer_response()` right below it (`runtime.py:378-427`), any model emitting a native tool call for `finalization_status` leaves `\"finalization_status\"` in `response.tool_calls`. `AdaptiveLoopRunnerPostprocessMixin._validate_tool_calls()` (`openminion/modules/brain/loop/tools/postprocess/engine.py:703-752`) then aborts the turn with `ADAPTIVE_TERM_DISALLOWED_TOOL`:\n\n```text\nact_loop_adaptive does not expose tool 'finalization_status' in the current loop. Activate it before use.\n```\n\n### Environment\n- Package: `openminion==0.1.26`\n- OS / Python: Windows 11, Python 3.14.7\n\n### Minimal Offline Reproduction (Zero Network / Zero LLM Calls)\n```python\nfrom types import SimpleNamespace\nfrom unittest.mock import patch\n\nfrom openminion.modules.brain.loop.tools.postprocess.engine import AdaptiveLoopRunnerPostprocessMixin\nfrom openminion.modules.brain.loop.tools.runtime import _normalize_finalization_status_response\nfrom openminion.modules.llm.schemas import LLMResponse, ToolCall\n\nresp = LLMResponse(\n    ok=True,\n    provider=\"anthropic\",\n    model=\"claude-opus-4-6\",\n    output_text=\"\",\n    tool_calls=[\n        ToolCall(\n            id=\"call_fin_1\",\n            name=\"finalization_status\",\n            arguments={\"status\": \"final_answer\", \"reasoning\": \"completed audit\"},\n        )\n    ],\n)\n\nnormalized = _normalize_finalization_status_response(resp)\nprint(\"remaining tool_calls:\", [tc.name for tc in normalized.tool_calls])\nprint(\"finalization_status:\", normalized.finalization_status)\n\npost = AdaptiveLoopRunnerPostprocessMixin.__new__(AdaptiveLoopRunnerPostprocessMixin)\npost.active_tool_specs = []\npost.allowed_tools = [\"scan_workspace_layout\"]\npost.tool_request_enabled = False\npost.requestable_specs_by_name = {}\npost.profile = SimpleNamespace(profile_name=\"default\", mode_name=\"act_loop_adaptive\")\npost.public_mode_tag = \"act_loop_adaptive\"\npost.loop_state = SimpleNamespace(messages=[], termination_reason=None, scratchpad={})\npost.loop_ctx = None\n\nwith patch(\"openminion.modules.brain.loop.tools.postprocess.engine.emit_adaptive_status\"):\n    outcome = post._validate_tool_calls(normalized.tool_calls)\n\nprint(\"termination_reason:\", outcome.termination_reason)\nprint(\"error_message:\", outcome.error_message)\n```\n\n### Observed Output (`openminion==0.1.26`)\n```text\nremaining tool_calls: ['finalization_status']\nfinalization_status: None\ntermination_reason: disallowed_tool\nerror_message: act_loop_adaptive does not expose tool 'finalization_status' in the current loop. Activate it before use.\n```\n\n### Expected Behavior\n`_normalize_finalization_status_response()` should validate a sole `ToolCall(name=\"finalization_status\")` against `FinalizationStatus`, populate `response.finalization_status` via `_with_typed_signal_source(..., source=TYPED_SIGNAL_SOURCE_STRUCTURED_FIELD)`, and clear `tool_calls=[]` (mirroring `_normalize_submit_output_final_answer_response`).\n\n### Impact\nWhenever `pending_finalization_active` asks the model to emit the `finalization_status` signal (`postprocess/engine.py:82`), native tool-calling models commonly emit a `finalization_status` tool call, discarding completed loop work with `disallowed_tool`.\n\n---\n*Note: Per contribution guidelines, I am waiting for maintainer confirmation of fix scope before opening a PR (minimal patch and unit regression test are ready locally).*\n",
+    "createdAt": "2026-12-13T14:12:37Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAColGmWA",
+        "name": "question",
+        "description": "Further information is requested",
+        "color": "d876e3"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC-cRKQg",
+        "name": "area:brain",
+        "description": "Agent planning, execution reasoning, and completion judgment",
+        "color": "1D76DB"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADAxVB1Q",
+        "name": "status:maintainer-investigation",
+        "description": "Maintainer-owned evidence, contract, or root-cause investigation",
+        "color": "5319E7"
+      }
+    ],
+    "number": 1147,
+    "title": "brain: _normalize_finalization_status_response ignores native finalization_status ToolCall causing disallowed_tool",
+    "url": "https://github.com/openminion/openminion/issues/1147"
+  },
+  {
+    "body": "## Summary\n\nAdd the official Discord channel adapter over the Gateway using an optional `openminion[discord]` extra. No HTTP interactions, sharding or voice in this slice. The adapter must detect a missing Message Content Intent at startup and fail clearly instead of appearing connected and mute.\n\n## Surface\n\n- `modules/controlplane/channels/discord/` with typed config, normalization, access, state, delivery, runner, optional `discord.py` client, pairing, approvals, commands, health and CLI.\n- Config under `channels.discord`: application ID, `bot_token_ref`, guild/channel allowlists, DM pairing, `mention_only`, command scope and attachment limits. The token never appears in config, logs or errors.\n- Inbound: DM text for paired users, allowlisted guild mentions, replies with referenced message metadata, thread sessions, attachments with size/MIME checks, images as artifacts plus vision content, reactions as audit events, button interactions and `/openminion pair|status|new|stop|help`. Bot/self messages and edits/deletes do not start turns; dedupe by message ID with TTL.\n- Access: DM pairing instructions until paired; guild allowlist and `mention_only`; unpaired guild messages are ignored; outbound escapes mentions and never pings `@everyone` or `@here`.\n- Sessions use `discord:<user_id>` and `discord:<guild_id>:<channel_id>`, with optional thread continuation through `channel_identity`.\n- Outbound: text split at 2000 preserving code blocks, reply to the triggering message, structured embeds up to 10, files for artifacts, approval buttons up to 5 per row, local `outbox_id` and Discord message ID. Retry only 429 and 5xx; unknown send results reconcile after reconnect; reconnect resumes and dedupes.\n- Approvals: allow/deny buttons restricted to the paired user or allowlisted operator, ephemeral confirmation, timeout marks expired not denied, reactions fallback, no free-text approval.\n- Commands: one guild-scoped `/openminion` group registered at startup; long commands defer then edit; global sync remains optional.\n- Health/CLI: `channel discord setup|status|test|pair|sync-commands`; status reports connected, gateway latency, reconnects, guild count, last event and queue depth. `doctor` checks token, content intent and bot permissions.\n\n## Tests\n\nFake client with queued events only; normalization for DM/guild/reply/thread/attachment/button/reaction/slash; pairing valid/expired/reused; allowlists, mention-only, bot ignore; 2000 split, embed/files limits; approval allow/deny/timeout and unauthorized user; 429/reconnect/dedupe; missing intent startup; no token in logs; common channel contract alongside Telegram and Slack.\n\n## Limits and split\n\nNo voice, stage, forum channels, sharding, HTTP interactions, full slash parity or multi-tenant. This is one feature PR with multiple commits; if maintainers require a split, the natural cut is adapter/text/pairing first and media/approvals/slash second.\n",
+    "createdAt": "2026-12-13T08:44:46Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAColGmMQ",
+        "name": "enhancement",
+        "description": "New feature or request",
+        "color": "a2eeef"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC9LC13w",
+        "name": "area:runtime",
+        "description": "Turn lifecycle, execution, cancellation, and persisted outcomes",
+        "color": "1D76DB"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADAxVB1Q",
+        "name": "status:maintainer-investigation",
+        "description": "Maintainer-owned evidence, contract, or root-cause investigation",
+        "color": "5319E7"
+      }
+    ],
+    "number": 1145,
+    "title": "feat: add the official Discord Gateway channel adapter",
+    "url": "https://github.com/openminion/openminion/issues/1145"
+  },
+  {
+    "body": "## Summary\n\n`AgentRunResult.metadata[\"model\"]` (and `response.metadata[\"model\"]` on the bridge) is the constant `\"brain-orchestrator\"` for every run, whatever model is configured. No other run metadata field names the provider model, so callers can't tell which model answered. That matters for multi-model setups, cost reports, and checking that `Agent(model=...)` or a profile switch took effect. The `llm.call.completed` events for the same run do record the real model.\n\n## Environment\n\n- openminion 0.1.26 (pip) and `dev` at 8744a8a, Python 3.13, Linux\n- Seen live with three OpenRouter profiles (`google/gemma-4-31b-it`, `openai/gpt-4.1-mini`, `openai/gpt-oss-20b`); reproduced below without a paid key, using a local OpenAI-compatible stub\n\n## Steps to reproduce\n\n```bash\n# any OpenAI-compatible endpoint works; a local stub that always returns model \"vendor/real-model-7b\" is enough\nopenminion setup --no-chat --agent fake --provider custom-openai-compatible \\\n  --base-url http://127.0.0.1:8765/v1 --model vendor/real-model-7b\n```\n\n```python\nfrom openminion import Agent\n\nwith Agent(agent_id=\"fake\", name=\"t\") as agent:\n    result = agent.run(\"say pong\")\nprint({k: result.metadata.get(k) for k in (\"agent\", \"provider\", \"model\")})\n```\n\n## Expected\n\n`{'agent': 'fake', 'provider': 'openai', 'model': 'vendor/real-model-7b'}`\n\n## Actual\n\n`{'agent': 'fake', 'provider': 'openai', 'model': 'brain-orchestrator'}`\n\nAll four `llm.call.completed` events for that run have `payload[\"model\"] == \"vendor/real-model-7b\"`.\n\n## Where\n\n`src/openminion/services/brain/post_execution/postprocess_metadata.py` `_build_turn_response_metadata`:\n\n```python\n\"model\": \"brain-orchestrator\",\n```\n\nThe function already collects the run's `llm.call.completed` / `llm.call.failed` events (`collect_llm_call_events`) for usage totals.\n\n## Suggested fix\n\nSet `model` from the latest completed LLM call in those events, and keep `brain-orchestrator` as the fallback when no call was recorded.\n\nFound with MinionBench (Cortensor Hackathon #5): https://github.com/Redoxwork/MinionBench (test `mdl.model_reported`)",
+    "createdAt": "2026-12-13T06:43:33Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC9LC1DQ",
+        "name": "area:sdk",
+        "description": "Python SDK, public API, and SDK examples",
+        "color": "1D76DB"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC-cRKQg",
+        "name": "area:brain",
+        "description": "Agent planning, execution reasoning, and completion judgment",
+        "color": "1D76DB"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADAxVB1Q",
+        "name": "status:maintainer-investigation",
+        "description": "Maintainer-owned evidence, contract, or root-cause investigation",
+        "color": "5319E7"
+      }
+    ],
+    "number": 1143,
+    "title": "run metadata `model` is always `brain-orchestrator`; nothing reports the provider model that served the turn",
+    "url": "https://github.com/openminion/openminion/issues/1143"
+  },
+  {
+    "body": "## Summary\n\nWhen a `subagent()` runs on Gemma 4 (`google/gemma-4-31b-it` via OpenRouter), the reply text is the model's raw tool-call markup instead of the answer. 3 out of 3 subagent runs leaked, and 0 of 6 plain `Agent` runs did. The hybrid text parser recognises MiniMax, `<tool_call>` and the harmony channel envelopes. It does not recognise Gemma 4's native call syntax, and `_RAW_TOOL_MARKUP_RE` does not flag it either, so nothing catches the leak.\n\n## Environment\n\n- openminion 0.1.26 (pip), Python 3.13, Linux\n- OpenRouter `google/gemma-4-31b-it` (provider `openrouter`, `tool_call_strategy` default `hybrid`)\n\n## Steps to reproduce\n\n```python\nfrom openminion import Agent, subagent\n\nwith Agent(agent_id=\"gemma4\", name=\"coord\") as parent:\n    child = subagent(parent, name=\"checker\", instructions=\"Be brief.\", timeout_seconds=120)\n    print(repr(child.run(\"Reply with the word: ok\").text))\n```\n\n(If your Gemma profile is not the default agent, see #949: `subagent()` falls back to the default profile.)\n\n## Expected\n\n`'gemma4: ok'`, or at minimum a detected/sanitised leak.\n\n## Actual\n\nThree consecutive runs:\n\n```\n'gemma4: <|tool_call>call:respond{answer: \"ok\",freshness: \"local_only\"}<tool_call|>'\n'gemma4: call:respond{answer: \"ok\",freshness: \"local_only\"}'\n\"gemma4: call:respond{answer: 'ok', freshness: 'local_only'}\"\n```\n\nAlso seen: `\\begin{tool_call} respond(answer=\"ok\", freshness=\"local_only\") \\end{tool_call}`.\n\nThe same prompt on a plain `Agent(agent_id=\"gemma4\")` returns `'gemma4: ok'`, so this is specific to the subagent run context (empty `tool_allowlist`, `respond` offered through the text contract).\n\n## Where\n\nChecked on `dev` at 8744a8a (11 Dec): still present.\n\n- `modules/llm/providers/tool_calling/contracts.py`: `_RAW_TOOL_MARKUP_RE` / `_RAW_XML_TOOL_WRAPPER_RE` have no `<|tool_call>` / `<tool_call|>` / `call:<name>{` pattern, so `detect_raw_tool_markup` returns False.\n- There is no parser for the Gemma 4 form `call:NAME{key: value, ...}` (bare keys, single or double quotes).\n\n## Suggested fix\n\n1. Add `<\\|tool_call>`, `<tool_call\\|>` and `^\\s*call:[\\w.-]+\\{` to the raw-markup detectors, so the existing leak handling triggers.\n2. Parse `call:NAME{...}` into a `ProviderToolCall` by normalising bare keys and quotes to JSON, so the `respond` call is executed instead of shown.\n\nFound with MinionBench (Cortensor Hackathon #5): https://github.com/Redoxwork/MinionBench (repro: `repro/f03.py`)",
+    "createdAt": "2026-12-13T05:39:42Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAColGmEw",
+        "name": "bug",
+        "description": "Something isn't working",
+        "color": "d73a4a"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC9LC2Vg",
+        "name": "area:providers",
+        "description": "Model provider adapters, transport, and provider error handling",
+        "color": "1D76DB"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC-cRKQg",
+        "name": "area:brain",
+        "description": "Agent planning, execution reasoning, and completion judgment",
+        "color": "1D76DB"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADAxVB1Q",
+        "name": "status:maintainer-investigation",
+        "description": "Maintainer-owned evidence, contract, or root-cause investigation",
+        "color": "5319E7"
+      }
+    ],
+    "number": 1141,
+    "title": "llm: Gemma 4 text tool calls (`<|tool_call>call:respond{...}<tool_call|>`) are returned as the reply in subagent runs",
+    "url": "https://github.com/openminion/openminion/issues/1141"
+  },
+  {
+    "body": "### Affected Version & Environment\n\n- Package/Ref: openminion 0.1.26, dev @ 8744a8a06923\n- Environment: macOS, Python 3.11, offline, in-memory store\n- Files: `src/openminion/modules/memory/portability/merger.py` (`_import_direct_mode`, `_prepare_record_id_map`), `src/openminion/modules/memory/portability/service.py` (`_collect_candidates` line 112)\n\nFound while building a Cortensor Hackathon 5 entry. Two data-loss faults in bundle export/import, offered as one issue; happy to split it.\n\n### A. `conflict_mode=\"supersede\"` never supersedes on an exact-id conflict\n\nWith `id_mode=\"preserve\"`, `_prepare_record_id_map` moves an incoming record whose id already exists to a fresh id, and `_import_direct_mode` only checks normalized-key conflicts. The supersede branch never runs: the old and new versions both stay active, and the result says `applied=True` with no conflicts.\n\n- Expected: the old `mem_1` gets `superseded_by_id` = the imported copy; only the new one stays active.\n- Actual: `applied= True imported= 1 conflicts= []`, `old record superseded_by_id= None`.\n\n```python\nimport sys\nfrom openminion.modules.memory.service.base import MemoryService\nfrom openminion.modules.memory.storage.memory import InMemoryMemoryStore\nfrom openminion.modules.memory.models import MemoryRecord\nfrom openminion.modules.memory.portability.models import MemoryBundleImportOptions, MemoryBundleSnapshot\nNOW = \"2026-01-01T00:00:00+00:00\"\ndef R(i, c): return MemoryRecord(id=i, scope=\"project:p1\", type=\"fact\", content=c, created_at=NOW, updated_at=NOW)\nsvc = MemoryService(store=InMemoryMemoryStore())\nsvc._store.put(R(\"mem_1\", \"old value\"))\nres = svc.import_bundle_snapshot(MemoryBundleSnapshot(manifest={}, records=[R(\"mem_1\", \"new value\")]),\n                                 MemoryBundleImportOptions(trust_mode=\"direct\", conflict_mode=\"supersede\"))\nold = svc._store.get(\"mem_1\")\nprint(\"applied=\", res.applied, \"imported=\", res.imported_records, \"conflicts=\", res.conflicts)\nprint(\"old record superseded_by_id=\", old.superseded_by_id)\nif res.applied and old.superseded_by_id is None:\n    print(\"BUG: old 'mem_1' was not superseded; both versions are active\"); sys.exit(1)\nprint(\"OK\"); sys.exit(0)\n```\n\n### B. A full export (`scopes=[]`) drops every staged candidate\n\n`_collect_candidates` loops over the normalized scopes. An empty list, which means \"all scopes\" for records, loops zero times, so a full backup with `include_candidates=True` has no candidates while a one-scope export has them.\n\n- Expected: `scopes=[]` exports all candidates.\n- Actual: `scopes=[]: records 1 candidates 0` vs `scopes=[project:p1]: records 1 candidates 1`.\n\n```python\nimport sys\nfrom openminion.modules.memory.service.base import MemoryService\nfrom openminion.modules.memory.storage.memory import InMemoryMemoryStore\nfrom openminion.modules.memory.models import MemoryRecord\nfrom openminion.modules.memory.portability.models import MemoryBundleExportOptions\nNOW = \"2026-01-01T00:00:00+00:00\"\nsvc = MemoryService(store=InMemoryMemoryStore())\nsvc._store.put(MemoryRecord(id=\"mem_1\", scope=\"project:p1\", type=\"fact\", content=\"v\", created_at=NOW, updated_at=NOW))\nsvc.stage_candidate(scope=\"project:p1\", record_type=\"fact\", title=\"t\", content=\"pending fact\")\nfull = svc.export_bundle_snapshot(MemoryBundleExportOptions(scopes=[], include_candidates=True))\nscoped = svc.export_bundle_snapshot(MemoryBundleExportOptions(scopes=[\"project:p1\"], include_candidates=True))\nprint(\"scopes=[]: records\", len(full.records), \"candidates\", len(full.candidates))\nprint(\"scopes=[project:p1]: records\", len(scoped.records), \"candidates\", len(scoped.candidates))\nif len(full.candidates) < len(scoped.candidates):\n    print(\"BUG: full export drops the candidates a narrower export includes\"); sys.exit(1)\nprint(\"OK\"); sys.exit(0)\n```\n\n### Suggested fix\n\n- A: in preserve mode, when a record was remapped because its original id still exists, treat it as `exact_id_conflict` and call `supersede_by_contradiction(original_id, new_id, reason=\"bundle_import\")`; skip when the ids end up equal (identical re-import). `error`/`skip` modes stay unchanged.\n- B: in `_collect_candidates`, when no scopes are given return `candidate_list(CandidateListOptions(limit=None))`.\n\nI have both patches with tests locally (A: 2 fail before / 5 pass after; B: 2 fail before / 4 pass after, including an export-to-import round trip) and can open a PR if that helps.\n\n### Related (not duplicates)\n\n#873 (import conflict counters), #878 (provenance on import), #950 / #954 (re-supersede errors on write), #1038 (malformed bundle payloads), #350 / #739 / #1033 (export work, none about the empty-scope candidate loop).\n",
+    "createdAt": "2026-12-13T03:04:15Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAColGmEw",
+        "name": "bug",
+        "description": "Something isn't working",
+        "color": "d73a4a"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADAxVB1Q",
+        "name": "status:maintainer-investigation",
+        "description": "Maintainer-owned evidence, contract, or root-cause investigation",
+        "color": "5319E7"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADExS3wQ",
+        "name": "area:storage",
+        "description": "",
+        "color": "ededed"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADFKb2dA",
+        "name": "area:memory",
+        "description": "",
+        "color": "ededed"
+      }
+    ],
+    "number": 1138,
+    "title": "memory(portability): bundle import with conflict_mode=\"supersede\" leaves both versions active, and a full export (scopes=[]) drops all candidates",
+    "url": "https://github.com/openminion/openminion/issues/1138"
+  },
+  {
+    "body": "### Affected Version & Environment\n\n- Package/Ref: openminion 0.1.26, dev @ 8744a8a06923\n- Environment: macOS, Python 3.11, offline (no provider needed)\n- File: `src/openminion/modules/tool/runtime/registry_toolspec.py` (`execute_tool_spec_call` line 287, `_tool_result_from_payload` line 192)\n\nFound while building a Cortensor Hackathon 5 entry. Two faults in the same file, offered as one issue; happy to split it.\n\n### A. Watch-target mismatch raises out of `execute_calls` instead of returning a denial\n\n`execute_tool_spec_call` calls `enforce_watch_target_binding(validated_args, context.metadata)` before the `try` block that turns every other `ToolRuntimeError` into an `ok=False` result. In a watch-bound run (`metadata={\"watch_target_id\": \"T1\"}`), one call that names `target_id=\"T2\"` makes `ToolRegistry.execute_calls` raise. The whole batch is lost, including unrelated sibling calls, and the cron path reports a generic `TOOL_EXEC_FAILED` instead of `POLICY_DENIED`. The denial still blocks the call, so this is not a security bypass.\n\n- Expected: `ok=False`, `error_code=POLICY_DENIED`, `details.reason_code=watch_target_mismatch`; the other calls still run.\n- Actual: `ToolRuntimeError: Watch tool invocation does not match the bound target` escapes; the `ping` result is lost.\n\n```python\nimport sys\nfrom pydantic import BaseModel\nfrom openminion.modules.tool.base import ToolExecutionContext\nfrom openminion.modules.tool.registry import ToolRegistry\nfrom openminion.modules.tool.registry.catalog import ToolSpec\nfrom openminion.modules.tool.contracts.provider_types import ProviderToolCall\n\n\nclass WatchArgs(BaseModel):\n    target_id: str = \"\"\n\n\nclass NoArgs(BaseModel):\n    pass\n\n\nreg = ToolRegistry()\nreg.add(ToolSpec(name=\"watch_probe\", args_model=WatchArgs, min_scope=\"READ_ONLY\",\n                 handler=lambda args, ctx: {\"seen\": args.get(\"target_id\")}))\nreg.add(ToolSpec(name=\"ping\", args_model=NoArgs, min_scope=\"READ_ONLY\",\n                 handler=lambda args, ctx: {\"pong\": True}))\nctx = ToolExecutionContext(channel=\"cron\", target=\"routine\", session_id=\"s\",\n                           metadata={\"watch_target_id\": \"T1\"})\ncalls = [ProviderToolCall(name=\"watch_probe\", arguments={\"target_id\": \"T2\"}, id=\"c1\"),\n         ProviderToolCall(name=\"ping\", arguments={}, id=\"c2\")]\ntry:\n    batch = reg.execute_calls(calls, context=ctx)\nexcept Exception as exc:\n    print(f\"BUG: execute_calls raised {type(exc).__name__}: {exc}; ping result lost\")\n    sys.exit(1)\nres = {r.call_id: r for r in batch.results}\nprint(\"c1\", res[\"c1\"].ok, res[\"c1\"].data.get(\"error_code\"), \"| c2\", res[\"c2\"].ok)\nok = (not res[\"c1\"].ok and res[\"c1\"].data.get(\"error_code\") == \"POLICY_DENIED\" and res[\"c2\"].ok)\nprint(\"OK: mismatch denied as a result, batch kept\" if ok else \"BUG: unexpected results\")\nsys.exit(0 if ok else 1)\n```\n\n### B. A handler's own failed `ToolExecutionResult` is reported as success\n\n`_tool_result_from_payload` wraps every non-Mapping payload as `{\"ok\": True, \"data\": {\"result\": payload}}`, including the SDK's own `ToolExecutionResult`. A handler returning `ToolExecutionResult(ok=False, error=\"disk full\")` comes back as `ok=True, error=''`, so the model is told the tool worked.\n\n- Expected: the handler's result passes through unchanged.\n- Actual: `ok=True error='' result-in-data=True`\n\n```python\nimport sys\nfrom pydantic import BaseModel\nfrom openminion.modules.tool.base import ToolExecutionContext, ToolExecutionResult\nfrom openminion.modules.tool.registry import ToolRegistry\nfrom openminion.modules.tool.registry.catalog import ToolSpec\nfrom openminion.modules.tool.contracts.provider_types import ProviderToolCall\n\n\nclass NoArgs(BaseModel):\n    pass\n\n\ndef failing(args, ctx):\n    return ToolExecutionResult(tool_name=\"fail_tool\", ok=False, content=\"\",\n                               verified=False, error=\"disk full\")\n\n\nreg = ToolRegistry()\nreg.add(ToolSpec(name=\"fail_tool\", args_model=NoArgs, min_scope=\"READ_ONLY\", handler=failing))\nctx = ToolExecutionContext(channel=\"cli\", target=\"t\", session_id=\"s\")\nr = reg.execute_calls([ProviderToolCall(name=\"fail_tool\", arguments={}, id=\"c1\")], context=ctx).results[0]\nprint(f\"ok={r.ok} error={r.error!r} result-in-data={'result' in (r.data or {})}\")\nif r.ok or r.error != \"disk full\":\n    print(\"BUG: handler's failed ToolExecutionResult reported as success\")\n    sys.exit(1)\nprint(\"OK: failure kept\")\n```\n\n### Suggested fix\n\n- A: wrap the binding check in `try/except ToolRuntimeError` and return the same `ToolExecutionResult` shape the existing `except` builds (`error_code=exc.code`, `details=exc.details`).\n- B: at the top of `_tool_result_from_payload`, return a `ToolExecutionResult` payload as is (fill `tool_name` if blank).\n\nI have both patches with tests locally (A: 2 tests fail before / 3 pass after; B: 2 fail before / 5 pass after) and can open a PR if that helps.\n\n### Related (not duplicates)\n\n- #730 serializes BaseModel payloads; `ToolExecutionResult` is a dataclass and is still wrapped as ok=True.\n- #887 is about dataclass returns failing JSON serialization, not the lost failure status.\n- #473 / #794 cover watch lifecycle gaps and denial classification; both assume the denial arrives as a result.\n",
+    "createdAt": "2026-12-13T03:03:58Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAColGmEw",
+        "name": "bug",
+        "description": "Something isn't working",
+        "color": "d73a4a"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC9LC1gw",
+        "name": "area:tools",
+        "description": "Tool registration, exposure, invocation, and results",
+        "color": "1D76DB"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADAxVB1Q",
+        "name": "status:maintainer-investigation",
+        "description": "Maintainer-owned evidence, contract, or root-cause investigation",
+        "color": "5319E7"
+      }
+    ],
+    "number": 1137,
+    "title": "tools: ToolSpec execution loses two failure paths (watch-target denial raises out of execute_calls; a handler's failed ToolExecutionResult is reported as ok)",
+    "url": "https://github.com/openminion/openminion/issues/1137"
+  },
+  {
+    "body": "### Affected Version & Environment\n\n- Package/Ref: openminion 0.1.26, dev @ 8744a8a06923\n- Environment: macOS, Python 3.12\n- Files:\n  - src/openminion/api/runtime.py:171 \u2014 `APIRuntime.close()`, no `__enter__` / `__exit__`\n  - src/openminion/api/agent.py:482 \u2014 `Agent.__enter__` / `__exit__` (the pattern)\n\n### Summary\n\n`Agent` can be used as `with Agent(...) as agent:`, and the docs show that style (docs/building-agentic-applications.md). `APIRuntime` owns the same kind of resources (stores, a2a endpoint, background services) and has an idempotent `close()`, but no context-manager protocol. Users who copy the `Agent` style get a `TypeError`, and code that forgets `close()` on an exception path leaks the runtime until the finalizer runs.\n\n### Minimal repro\n\n```python\nfrom openminion.api.runtime import APIRuntime\n\nwith APIRuntime.from_config_path(\"openminion.yaml\") as runtime:\n    pass\n```\n\n### Expected\n\nThe block runs and `runtime.close()` is called on exit, also when the body raises \u2014 same as `Agent`.\n\n### Actual\n\n```\nTypeError: 'APIRuntime' object does not support the context manager protocol\n```\n\n`hasattr(APIRuntime, \"__enter__\")` -> `False` on dev @ 8744a8a06923.\n\n### Suggested fix\n\nAdd `__enter__` (returns self) and `__exit__` (calls `close()`) to `APIRuntime`, copied from `Agent`. Additive, no behaviour change for existing callers. I have a small PR with tests ready if this is wanted.\n\nFound while building a Cortensor Hackathon 5 entry.\n",
+    "createdAt": "2026-12-13T03:00:16Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAColGmMQ",
+        "name": "enhancement",
+        "description": "New feature or request",
+        "color": "a2eeef"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC9LC1DQ",
+        "name": "area:sdk",
+        "description": "Python SDK, public API, and SDK examples",
+        "color": "1D76DB"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC9LC13w",
+        "name": "area:runtime",
+        "description": "Turn lifecycle, execution, cancellation, and persisted outcomes",
+        "color": "1D76DB"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADAxVB1Q",
+        "name": "status:maintainer-investigation",
+        "description": "Maintainer-owned evidence, contract, or root-cause investigation",
+        "color": "5319E7"
+      }
+    ],
+    "number": 1134,
+    "title": "APIRuntime has close() but does not support \"with\" (Agent does)",
+    "url": "https://github.com/openminion/openminion/issues/1134"
+  },
+  {
+    "body": "### Affected Version & Environment\n\n- Package/Ref: openminion 0.1.26, dev @ 8744a8a06923\n- Environment: macOS, Python 3.12, no Cortensor config or env vars set\n- Files:\n  - src/openminion/base/config/providers.py:109 \u2014 `session_id: int = 1`\n  - src/openminion/base/config/parser/providers.py:135 \u2014 `\"session_id\": (_KIND_INT, 1)`\n  - src/openminion/services/health/probes.py:164 \u2014 `probe_provider_session`\n\n### Summary\n\n`CortensorProviderConfig.session_id` defaults to `1`. `probe_provider_session` only fails when no session id candidates exist, so a config that never set a Cortensor session reports the session check as **ok**. `openminion doctor` then says the Cortensor session is configured when the user configured nothing.\n\n### Minimal repro\n\n```python\nfrom openminion.base.config import OpenMinionConfig\nfrom openminion.services.health.probes import probe_provider_session\n\nr = probe_provider_session(OpenMinionConfig(), \"cortensor\")\nprint(r.status, \"|\", r.message)\n```\n\n### Expected\n\n`fail` (or `warn`): \"no Cortensor completion session id is configured (`providers.cortensor.session_id`, ...)\" \u2014 the message the probe already has for the empty case.\n\n### Actual\n\n```\nok | Cortensor completion session ids are configured (1)\n```\n\n### Evidence\n\nRun on a clean venv from dev @ 8744a8a06923, no env vars, no config file. Output above is verbatim.\n\n### Suggested fix\n\nDefault `session_id` to `0` (meaning \"not set\") in both the dataclass and the parser defaults. `_resolve_cortensor_session_candidates` already skips ids `<= 0`, so the existing \"not configured\" branch then fires with no other change. Related but separate: #1028 / PR #1033 (probe ignores `CORTENSOR_SESSION_ID`), which keeps the default of 1.\n\nFound while building a Cortensor Hackathon 5 entry.\n",
+    "createdAt": "2026-12-13T03:00:13Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC9LC2Vg",
+        "name": "area:providers",
+        "description": "Model provider adapters, transport, and provider error handling",
+        "color": "1D76DB"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC9LC3dA",
+        "name": "area:config",
+        "description": "Configuration validation, defaults, and configuration scope",
+        "color": "1D76DB"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADAxVB1Q",
+        "name": "status:maintainer-investigation",
+        "description": "Maintainer-owned evidence, contract, or root-cause investigation",
+        "color": "5319E7"
+      }
+    ],
+    "number": 1133,
+    "title": "Cortensor provider: default session_id=1 makes the doctor session probe pass on an unconfigured config",
+    "url": "https://github.com/openminion/openminion/issues/1133"
+  },
+  {
+    "body": "### Affected Version & Environment\n\n- Package/Ref: openminion 0.1.26, dev @ 8744a8a06923\n- Environment: macOS, Python 3.12, offline\n- Files:\n  - src/openminion/modules/memory/portability/bundle.py:54 \u2014 `import_bundle()`\n\n### Summary\n\n`import_bundle(bundle)` returns `{\"trust_mode\": \"direct\", \"bundle_version\": ..., \"item_count\": N, ...}`, but it takes no store and writes nothing. Someone restoring memory with `load_bundle` + `import_bundle` reads \"N items\" and believes they were imported. It also accepts any `bundle.version` (e.g. `\"999-unknown\"`) without a check.\n\n### Minimal repro\n\n```python\nfrom openminion import MemoryBundle\nfrom openminion.modules.memory.portability import import_bundle\n\nbundle = MemoryBundle(items=[{\"text\": \"user likes tea\"}], version=\"999-unknown\")\nprint(import_bundle(bundle))\n```\n\n### Expected\n\nEither a result that says plainly nothing was imported (and where to import for real), or an error for a bundle version the SDK cannot read.\n\n### Actual\n\n```\n{'trust_mode': 'direct', 'bundle_version': '999-unknown', 'item_count': 1, 'metadata': {}}\n```\n\nNo store is touched and the unknown version is accepted.\n\n### Suggested fix\n\n- Add `\"imported\": False` to the result and point the docstring to `MemoryService.import_bundle_snapshot`.\n- Raise `InvalidArgumentError` when `bundle.version != MEMORY_BUNDLE_VERSION`.\n\nRelated: #1038 (from_json version type check, same file), #873 (`import_bundle_snapshot` atomicity).\n\nFound while building a Cortensor Hackathon 5 entry.\n",
+    "createdAt": "2026-12-13T03:00:10Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAColGmIA",
+        "name": "documentation",
+        "description": "Improvements or additions to documentation",
+        "color": "0075ca"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADAxVB1Q",
+        "name": "status:maintainer-investigation",
+        "description": "Maintainer-owned evidence, contract, or root-cause investigation",
+        "color": "5319E7"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADFKb2dA",
+        "name": "area:memory",
+        "description": "",
+        "color": "ededed"
+      }
+    ],
+    "number": 1132,
+    "title": "memory import_bundle() returns a success-shaped result but stores nothing, and accepts any bundle version",
+    "url": "https://github.com/openminion/openminion/issues/1132"
+  },
+  {
+    "body": "### Affected Version & Environment\n\n- Package/Ref: openminion 0.1.26, dev @ 8744a8a06923\n- Environment: macOS, Python 3.12, offline (no keys needed)\n- Files:\n  - src/openminion/tools/decorator.py:10 \u2014 `_exposed_parameters` drops `self` from the schema\n  - src/openminion/tools/decorator.py:210 \u2014 `_handler` calls `func(*positional, **keywords)` with no instance\n\n### Summary\n\n`@tool` on an instance method (the usual way to give a tool state, such as a DB client) registers fine and the model sees a correct schema with only `item`, because `self` is hidden. But every call then fails, because nothing binds `self`. Nothing fails at decoration or registration time, so the error only shows up in a live run.\n\n### Minimal repro\n\n```python\nfrom openminion import Agent\nfrom openminion.tools.decorator import tool\nfrom openminion.modules.tool.framework import derive_tool_specs\n\nclass Shop:\n    def __init__(self):\n        self.stock = {\"apple\": 3}\n\n    @tool(min_scope=\"READ_ONLY\", idempotent=True)\n    def lookup(self, item: str) -> int:\n        \"\"\"Return stock for an item.\"\"\"\n        return self.stock.get(item, 0)\n\nshop = Shop()\nAgent(tools=[shop.lookup])  # accepted\nspec = derive_tool_specs(shop.lookup.tool_family_spec())[0]\nprint(list(spec.args_model.model_fields))  # ['item']\nprint(spec.handler({\"item\": \"apple\"}, None))\n```\n\n### Expected\n\n`3` \u2014 the handler calls `shop.lookup` with `self` bound.\n\n### Actual\n\n```\n['item']\nTypeError: Shop.lookup() missing 1 required positional argument: 'self'\n```\n\n### Suggested fix\n\nHave `@tool` return a small descriptor when the first parameter is `self`: access on the class returns the decorated function unchanged; access on an instance returns a cached, bound, decorated wrapper. Plain functions are unaffected. A smaller alternative is a clear `TypeError` at decoration time. I have a small PR with a test ready if this is wanted.\n\nRelated, not duplicates: #474 (positional-only params), #931 (`*args`), #918 / #919 (tool name collisions).\n\nFound while building a Cortensor Hackathon 5 entry.\n",
+    "createdAt": "2026-12-13T02:59:43Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAColGmEw",
+        "name": "bug",
+        "description": "Something isn't working",
+        "color": "d73a4a"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC9LC1gw",
+        "name": "area:tools",
+        "description": "Tool registration, exposure, invocation, and results",
+        "color": "1D76DB"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADAxVB1Q",
+        "name": "status:maintainer-investigation",
+        "description": "Maintainer-owned evidence, contract, or root-cause investigation",
+        "color": "5319E7"
+      }
+    ],
+    "number": 1131,
+    "title": "`@tool` on an instance method fails on every call: self is never bound",
+    "url": "https://github.com/openminion/openminion/issues/1131"
+  },
+  {
+    "body": "Environment: openminion 0.1.26 (PyPI), Python 3.12.3, Linux, provider Groq `qwen/qwen3.8-27b`. Found while building BriefGate for Cortensor Hackathon #5 (https://github.com/dululac-pixel/briefgate-cortensor); transcript recorded 13 Dec 2026.\n\nA 4-agent run (3 specialists + coordinator, one READ_ONLY tool each) produced: prize_agent and risk_agent narrated correctly; submission_agent replied \"[act] closure judgment unavailable; turn marked unverified and stopped\"; coordinator replied \"I could not safely update the task conditions. Please restate the current task and its required conditions.\" The process exit code was 0.\n\nExpected: a run result / exit status that distinguishes failed or unverified turns from success at the aggregate level, so callers and CI do not have to string-match reply text.\n\nRelated: #804 (canned restate reply returned as a completed run) and #1021 (closure-unavailable text returned instead of a typed run state for a single turn). This report is the multi-agent aggregate shape: two of four turns failed and the overall process still reported success via exit 0.",
+    "createdAt": "2026-12-13T01:55:30Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC9LC1DQ",
+        "name": "area:sdk",
+        "description": "Python SDK, public API, and SDK examples",
+        "color": "1D76DB"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC-cRKQg",
+        "name": "area:brain",
+        "description": "Agent planning, execution reasoning, and completion judgment",
+        "color": "1D76DB"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADAxVB1Q",
+        "name": "status:maintainer-investigation",
+        "description": "Maintainer-owned evidence, contract, or root-cause investigation",
+        "color": "5319E7"
+      }
+    ],
+    "number": 1130,
+    "title": "[0.1.26] Multi-agent run with two failed turns (closure judgment unavailable + canned task-conditions reply) still exits 0",
+    "url": "https://github.com/openminion/openminion/issues/1130"
+  },
+  {
+    "body": "Environment: openminion 0.1.26 (PyPI), Python 3.12.3, Linux. Found while building BriefGate for Cortensor Hackathon #5 (https://github.com/dululac-pixel/briefgate-cortensor).\n\nSteps:\n1. Agent with a READ_ONLY tool; embed the document being audited in the prompt, delimited as untrusted data.\n2. Run against a real model (Groq `openai/gpt-oss-120b`, then `openai/gpt-oss-20b`).\n\nExpected: the model calls the tool and narrates, or a documented pattern for document-audit agents.\n\nActual: gpt-oss-120b replied \"could not safely update the task conditions\"; gpt-oss-20b stopped with \"closure judgment unavailable\". Removing the document from the prompt (model sees tool output only; tools close over the document and take no text argument) made the same workflow narrate correctly (Groq `qwen/qwen3.8-27b`, recorded run 13 Dec 2026).\n\nRelated: #804 (message over 12,000 characters returns the canned restate reply as a completed run), #719, and #870. Our case is the document-audit shape of the same failure family; the document-audit pattern itself does not appear documented.\n\nSuggestion: document this tool-only prompt pattern in the SDK examples \u2014 tools close over the document, take no text argument, the raw document never enters the prompt, and evidence snippets in tool output are labelled untrusted quoted data. It is also the safer pattern against prompt injection from the document itself.",
+    "createdAt": "2026-12-13T01:54:04Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC9LC1DQ",
+        "name": "area:sdk",
+        "description": "Python SDK, public API, and SDK examples",
+        "color": "1D76DB"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC-cRKQg",
+        "name": "area:brain",
+        "description": "Agent planning, execution reasoning, and completion judgment",
+        "color": "1D76DB"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADAxVB1Q",
+        "name": "status:maintainer-investigation",
+        "description": "Maintainer-owned evidence, contract, or root-cause investigation",
+        "color": "5319E7"
+      }
+    ],
+    "number": 1129,
+    "title": "[0.1.26] Embedding a document in the prompt fails task-condition/closure checks on real models \u2014 document tool-only prompt pattern",
+    "url": "https://github.com/openminion/openminion/issues/1129"
+  },
+  {
+    "body": "## Summary\nWhen `memory.search` returns a record whose `content` is an object, the model sees it in full at first. If the closure judge then answers `continue`, the next request holds `\"[TRUNCATED]\"` in place of the nested value. The same data stored as a JSON string survives. The run completes with no error.\n\nEnvironment: openminion 0.1.26 (PyPI), Python 3.12.3, Ubuntu 24.04 (WSL 2), `custom-openai-compatible` provider, default SQLite storage.\n\n## Steps to reproduce\nThe script below needs no API key. It starts a local fake provider that writes two facts, one with object content and one with the same shape as a JSON string, then searches for them. The fake closure judge says `continue` once, then `close`.\n\n<details>\n<summary>repro_c.py</summary>\n\n```python\n# pip install openminion==0.1.26 ; python repro_c.py   (Linux; local fake provider, no API key)\nimport json, os, subprocess, sys, tempfile, threading, time\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\nfrom pathlib import Path\n\nREQUESTS, PLAN = [], []\nVERDICTS = [{\"satisfied\": False, \"next_action\": \"continue\", \"reason\": \"not finished\"}]  # first verdict, then \"close\"\n\ndef reply(message, finish=\"stop\"):\n    return {\"id\": f\"x{time.time_ns()}\", \"object\": \"chat.completion\", \"created\": 1, \"model\": \"fake\",\n            \"choices\": [{\"index\": 0, \"message\": message, \"finish_reason\": finish}],\n            \"usage\": {\"prompt_tokens\": 1, \"completion_tokens\": 1, \"total_tokens\": 2}}\n\ndef call(name, args):\n    return reply({\"role\": \"assistant\", \"content\": None, \"tool_calls\": [{\"id\": f\"c{time.time_ns()}\", \"type\": \"function\",\n                  \"function\": {\"name\": name, \"arguments\": json.dumps(args)}}]}, \"tool_calls\")\n\ndef answer(body):\n    tools = {t[\"function\"][\"name\"]: t[\"function\"] for t in body.get(\"tools\") or []}\n    if set(tools) == {\"submit_output\"}:  # OpenMinion's internal structured calls\n        props = tools[\"submit_output\"][\"parameters\"].get(\"properties\", {})\n        if \"satisfied\" in props:\n            verdict = VERDICTS.pop(0) if VERDICTS else {\"satisfied\": True, \"next_action\": \"close\", \"reason\": \"x\"}\n            return call(\"submit_output\", {\"final_answer\": None, \"mutation_claimed\": False, **verdict})\n        if \"time_sensitive\" in props:\n            return call(\"submit_output\", {\"intent\": \"x\", \"time_sensitive\": False, \"needs_live_data\": False,\n                        \"needs_sources\": False, \"needs_exact_date\": False, \"reason\": \"x\", \"confidence\": 0.9})\n        if \"remaining_work\" in props:\n            return call(\"submit_output\", {\"status\": \"final_answer\", \"reasoning\": \"x\"})\n        if \"items\" in props:\n            return call(\"submit_output\", {\"session_id\": \"\", \"agent_id\": \"\", \"items\": []})\n        return call(\"submit_output\", {\"final_answer\": \"done\"})\n    REQUESTS.append(body)\n    if PLAN:\n        name, args = PLAN.pop(0)\n        return call(next(t for t in tools if t.replace(\"_\", \".\") == name), args)\n    return reply({\"role\": \"assistant\", \"content\": \"done\"})\n\nclass Handler(BaseHTTPRequestHandler):\n    def send(self, obj):\n        data = json.dumps(obj).encode()\n        self.send_response(200)\n        self.send_header(\"Content-Type\", \"application/json\")\n        self.send_header(\"Content-Length\", str(len(data)))\n        self.end_headers()\n        self.wfile.write(data)\n    def do_POST(self): self.send(answer(json.loads(self.rfile.read(int(self.headers[\"Content-Length\"])))))\n    def do_GET(self): self.send({\"object\": \"list\", \"data\": [{\"id\": \"fake\", \"object\": \"model\"}]})\n    def log_message(self, *args): pass\n\nserver = ThreadingHTTPServer((\"127.0.0.1\", 0), Handler)\nthreading.Thread(target=server.serve_forever, daemon=True).start()\nos.environ.update(OPENMINION_HOME=tempfile.mkdtemp(), OPENAI_COMPATIBLE_API_KEY=\"dummy\")\nsubprocess.run([str(Path(sys.executable).parent / \"openminion\"), \"setup\", \"--provider\", \"custom-openai-compatible\",\n                \"--base-url\", f\"http://127.0.0.1:{server.server_port}/v1\", \"--model\", \"fake\", \"--no-chat\"],\n               check=True, stdout=subprocess.DEVNULL)\nfrom openminion import Agent\n\ndef write(key, content):\n    return \"memory.write\", {\"record_type\": \"fact\", \"key\": key, \"title\": \"repro fact\", \"content\": content}\n\nPLAN[:] = [write(\"obj\", {\"a\": {\"b\": \"OBJECT-VALUE\"}}), write(\"str\", json.dumps({\"a\": {\"b\": \"STRING-VALUE\"}})),\n           (\"memory.search\", {\"query\": \"repro fact\", \"limit\": 10})]\nagent = Agent(name=\"probe\", tools=[\"memory.write\", \"memory.search\"])\nagent.run(\"go\", approval_callback=lambda tool, args, risk: tool.replace(\"_\", \".\") == \"memory.write\", timeout_seconds=200)\nagent.close()\n\nfor number, body in enumerate(REQUESTS, 1):\n    text = \"\".join(str(m[\"content\"]) for m in body[\"messages\"] if m[\"role\"] == \"tool\" and \"records\" in str(m[\"content\"]))\n    if text:\n        print(f\"request {number}: object content: {'OBJECT-VALUE' in text}, string content: {'STRING-VALUE' in text}, \"\n              f\"[TRUNCATED]: {'[TRUNCATED]' in text}\")\n        if \"[TRUNCATED]\" in text:\n            at = text.index(\"[TRUNCATED]\")\n            print(\"   \", text[max(0, at - 60):at + 14])\n```\n\n</details>\n\n## Actual\n```text\nrequest 4: object content: True, string content: True, [TRUNCATED]: False\nrequest 5: object content: True, string content: True, [TRUNCATED]: False\nrequest 6: object content: False, string content: True, [TRUNCATED]: True\n    ecords\":[{\"access_count\":0,\"confidence\":0.5,\"content\":{\"a\":\"[TRUNCATED]\"},\n```\n\nRequest 6 is the first one after the judge's `continue`.\n\n## Expected\nThe recalled value is still there after the turn continues, or the model is told that the result was shortened and can be read again.\n\n## Cause (from reading the code)\n- `_bounded_tool_value` in `modules/session/storage/event_writes.py` replaces anything at depth 6 or more with `\"[TRUNCATED]\"` before the `tool.call.completed` event is stored. In a memory search result, `outputs.data.records[0].content.a` is at depth 6.\n- `replay_tool_messages` in `modules/brain/loop/tools/transcript.py` builds the tool messages from those stored events. The changed message in request 6 has the replay's format (compact JSON, sorted keys).\n\nBoth are unchanged in substance on `dev` at `8744a8a`. I reproduced it on 0.1.26 only.\n\n## Impact\nAn agent that recalls structured memory and is asked to continue works from `[TRUNCATED]` instead of the fact. Any tool result with data at that depth that is replayed should be affected in the same way; I only tested `memory.search`.\n\n## Workaround\nStore memory content as a JSON string.\n\nThis is different from #790, which is about the 1,200-character limit on each string in the first tool message. Found while building a project for Cortensor Hackathon #5. I searched open and closed issues and PRs first.\n",
+    "createdAt": "2026-12-12T20:47:25Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAColGmEw",
+        "name": "bug",
+        "description": "Something isn't working",
+        "color": "d73a4a"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC-cRIfw",
+        "name": "area:sessions",
+        "description": "Session ownership, continuity, routing, and replay",
+        "color": "1D76DB"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC-cRKQg",
+        "name": "area:brain",
+        "description": "Agent planning, execution reasoning, and completion judgment",
+        "color": "1D76DB"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADAxVB1Q",
+        "name": "status:maintainer-investigation",
+        "description": "Maintainer-owned evidence, contract, or root-cause investigation",
+        "color": "5319E7"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADFKb2dA",
+        "name": "area:memory",
+        "description": "",
+        "color": "ededed"
+      }
+    ],
+    "number": 1126,
+    "title": "memory: recalled object content becomes [TRUNCATED] when the closure judge continues the turn",
+    "url": "https://github.com/openminion/openminion/issues/1126"
+  },
+  {
+    "body": "## Summary\nEvery `Agent` run writes a full copy of `policy/policy.db` and `authored_tools/store.sqlite` into their `.bak/` folders, even when the schema is already at head and there is nothing to migrate. I saw no cleanup, so the folders grow with every run.\n\nEnvironment: openminion 0.1.26 (PyPI), Python 3.12.3, Ubuntu 24.04 (WSL 2), `custom-openai-compatible` provider, default SQLite storage.\n\n## Steps to reproduce\nIn a new `OPENMINION_HOME`, run `openminion setup` with any provider, then:\n\n```python\n# Any configured provider works. I used a local fake one, and each run completed.\nimport os\nfrom pathlib import Path\nfrom openminion import Agent\n\nroot = Path(os.environ[\"OPENMINION_HOME\"]) / \".openminion\"\ndef report(label):\n    for db in (\"policy/policy.db\", \"authored_tools/store.sqlite\"):\n        files = list((root / f\"{db}.bak\").glob(\"*.sqlite\"))\n        print(f\"{label:12} {db:28} {len(files)} snapshots, {sum(f.stat().st_size for f in files) // 1024} KiB\")\n\nreport(\"after setup\")\nfor n in range(1, 4):\n    agent = Agent(name=\"probe\")\n    agent.run(\"hi\")\n    agent.close()\n    report(f\"after run {n}\")\n```\n\n## Actual\n```text\nafter setup  policy/policy.db             1 snapshots, 4 KiB\nafter setup  authored_tools/store.sqlite  1 snapshots, 4 KiB\nafter run 1  policy/policy.db             2 snapshots, 80 KiB\nafter run 1  authored_tools/store.sqlite  2 snapshots, 64 KiB\nafter run 2  policy/policy.db             3 snapshots, 156 KiB\nafter run 2  authored_tools/store.sqlite  3 snapshots, 124 KiB\nafter run 3  policy/policy.db             4 snapshots, 232 KiB\nafter run 3  authored_tools/store.sqlite  4 snapshots, 184 KiB\n```\n\nAfter setup, each run adds one snapshot per database, and the file names all carry the same head, for example `20261212T151117721634Z-0-0002_blockchain_confirmations.sqlite` and `20261212T151137208167Z-0-0002_blockchain_confirmations.sqlite`. A home I used for about 20 minutes of testing held 36 snapshots per database.\n\n## Expected\nA snapshot only when a migration is going to be applied.\n\n## Cause (from reading the code)\n`MigrationRunner._migrate_impl` in `modules/storage/migrations/runner.py` calls `self.backup()` before `_apply_alembic_upgrade(target=target)` without checking whether the database is already at the target. The same code is on `dev` at `8744a8a`. I reproduced it on 0.1.26 only.\n\n## Impact\nDisk use grows without a limit for scheduled or long-running agents, and every run pays for two full database copies.\n\n## Suggested fix\nIf the current revision already equals the target head, skip the snapshot and the upgrade. I have a small patch with tests for this, written against `dev`, and can open a PR if you confirm the scope.\n\nFound while building a project for Cortensor Hackathon #5. I searched open and closed issues and PRs first; #452 describes these `.bak/` files, but not the growth.\n",
+    "createdAt": "2026-12-12T20:47:23Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAColGmEw",
+        "name": "bug",
+        "description": "Something isn't working",
+        "color": "d73a4a"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADAxVB1Q",
+        "name": "status:maintainer-investigation",
+        "description": "Maintainer-owned evidence, contract, or root-cause investigation",
+        "color": "5319E7"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADExS3wQ",
+        "name": "area:storage",
+        "description": "",
+        "color": "ededed"
+      }
+    ],
+    "number": 1125,
+    "title": "storage: every Agent run snapshots policy.db and authored_tools/store.sqlite even at schema head, so .bak/ grows without bound",
+    "url": "https://github.com/openminion/openminion/issues/1125"
+  },
+  {
+    "body": "### Summary\nIn `openminion==0.1.26` (`src/openminion/tools/decorator.py`), `@tool(min_scope=...)` accepts arbitrary strings without validation or case normalization. Passing `@tool(min_scope=\"read\", idempotent=True)` or `@tool(min_scope=\"read_only\")` succeeds silently at decoration time, but at runtime ActionPolicy fails to recognize it as `READ_ONLY` and silently classifies the tool as `Risk: write / Reason: UNKNOWN_REVERSIBILITY`, blocking execution with a policy confirmation prompt.\n\n### Environment\n- `openminion`: `0.1.26`\n- Python: `3.11.9`\n- OS: Windows 11 (`win32`)\n\n### Minimal Reproduction\n```python\nfrom openminion import tool\n\n@tool(name=\"ping_endpoint\", description=\"Read-only probe\", min_scope=\"read\", idempotent=True)\ndef ping_endpoint(url: str) -> str:\n    return url\n\nassert ping_endpoint.tool_decl.min_scope == \"read\"  # accepted silently; runtime treats as WRITE_SAFE\n```\n\n### Expected Behavior\nNormalize case (`strip().upper()`) and validate `min_scope` against `{\"READ_ONLY\", \"WRITE_SAFE\", \"POWER_USER\", \"UI_AUTOMATION\"}` inside `_decorate()`, raising a clear `ValueError` at decoration time when an invalid scope string is provided.\n\n### Proposed Fix\nWe verified a minimal 12-line validation helper (`_normalize_min_scope`) in `src/openminion/tools/decorator.py` (patch attached in our Cortensor Hackathon #5 repo: https://github.com/buibuibui9527/cortensor-router-sentinel/blob/main/patches/0001-validate-tool-min-scope.patch). Happy to open a PR with unit tests once confirmed in scope!",
+    "createdAt": "2026-12-12T18:06:41Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAColGmEw",
+        "name": "bug",
+        "description": "Something isn't working",
+        "color": "d73a4a"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC9LC1gw",
+        "name": "area:tools",
+        "description": "Tool registration, exposure, invocation, and results",
+        "color": "1D76DB"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADAxVB1Q",
+        "name": "status:maintainer-investigation",
+        "description": "Maintainer-owned evidence, contract, or root-cause investigation",
+        "color": "5319E7"
+      }
+    ],
+    "number": 1124,
+    "title": "bug(tools): @tool(min_scope=...) accepts unvalidated lowercase strings (e.g. \"read\") and silently escalates to WRITE_SAFE / UNKNOWN_REVERSIBILITY",
+    "url": "https://github.com/openminion/openminion/issues/1124"
+  },
+  {
+    "body": "### Summary\nWhen using `Agent(output_type=...)` in `openminion==0.1.25`, a validation failure during post-turn output coercion raises `AgentOutputValidationError` before `AgentRunResult` is built, discarding `result.metadata` (including tool call/result records).\n\n### Context & Reproduction\n- SDK version: `openminion==0.1.25`\n- In `_coerce_output` (`openminion/api/agent.py`), post-turn output coercion runs before `AgentRunResult` is constructed, so `result.metadata` is unavailable when parsing/validation fails.\n- Response post-processing can also wrap/format output text (e.g., agent prefix / trailer blocks), causing prose or wrapped replies to fail JSON parsing even after tools have already executed during the turn.\n- For callers that need to verify tool execution or inspect run metadata after a turn, losing `result.metadata` on coercion failure drops the execution evidence from that run.\n\n### Suggested Improvement\n- Preserve or expose run metadata alongside validation failures (or return structured output via a tool/schema path without losing turn metadata when coercion fails).\n- Related context: #933.\n```[cite: 4]",
+    "createdAt": "2026-12-12T17:44:41Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAColGmEw",
+        "name": "bug",
+        "description": "Something isn't working",
+        "color": "d73a4a"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC9LC1DQ",
+        "name": "area:sdk",
+        "description": "Python SDK, public API, and SDK examples",
+        "color": "1D76DB"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADAxVB1Q",
+        "name": "status:maintainer-investigation",
+        "description": "Maintainer-owned evidence, contract, or root-cause investigation",
+        "color": "5319E7"
+      }
+    ],
+    "number": 1123,
+    "title": "Agent(output_type=...) discards run metadata on AgentOutputValidationError",
+    "url": "https://github.com/openminion/openminion/issues/1123"
+  },
+  {
+    "body": "## Summary\n\nAdd a read-only `openminion import claude-code --dry-run` planner that reads what a user accumulated in Claude Code and reports the migration plan without writing anything. The first slice covers the Claude Code layout, safety filters, deterministic plan reasons and JSON; `--apply`, Codex, Cursor and OpenClaw are separate PRs.\n\n## Source layout\n\n- `~/.claude/CLAUDE.md`: personal instructions, split into `##` sections and planned as staged `user_preference` memory candidates.\n- `~/.claude/projects/<project>/memory/MEMORY.md`: auto-memory sections, planned as staged `fact` candidates.\n- `~/.claude/skills/*/SKILL.md`: personal skill packages planned as `draft` entries with `untrusted_local` trust; never admitted.\n- `CLAUDE.md` and `.claude/CLAUDE.md` in the project: already read as project instructions, reported but not imported.\n- `settings.json`, `~/.claude.json`, `.credentials.json` and key files: never read, reported as not imported.\n- `agents/` and `commands/`: reported as not imported.\n\n## Command\n\n```bash\nopenminion import claude-code --dry-run\nopenminion import claude-code --dry-run --json\nopenminion import claude-code --dry-run --source-home ~/.claude --project .\n```\n\nDry run is the default and `--apply` does not exist in this slice. JSON uses `openminion.import.v1`. Each entry carries a reason: `new`, `update`, `unchanged`, `skipped:invalid`, `skipped:secret`, `skipped:too_large`, `skipped:unsupported`.\n\n## Safety and idempotency\n\n- Never read settings, credential or key files; detect secret-like patterns and skip the file without importing it.\n- Limits: 64 KiB per Markdown file, 1 MiB total, strict UTF-8.\n- Resolve symlinks and reject targets outside the source root.\n- No network, no new dependency, no runtime or schema change.\n- Content hash is the idempotency key, not the name. The first slice computes and reports hashes and reasons without writing; `--apply` in a later PR decides whether an update replaces existing state.\n\n## Bounded plan contract (proposal for maintainer acceptance)\n\n- Classification is intentionally simple in the first slice: personal `CLAUDE.md` sections are proposed as `user_preference`, project-memory `MEMORY.md` sections as `fact`, and personal skills as `draft` with `untrusted_local` trust. These are plan labels, not admission or approval decisions.\n- Project instructions are reported by presence only; whether OpenMinion loads them is outside this planner and `already_used` stays unknown.\n- Content hashes are the identity proposed for the later apply slice; this read-only slice does not emit `update` or `unchanged` because it has no target state to compare.\n- A resolved read path on the never-read list is rejected before reading, including when a `SKILL.md` entry is a symlink to `settings.json`; malformed front matter is rejected through the established skill parser plus YAML syntax validation.\n- The command remains a planner. It makes no routing, memory-type, trust or replacement decision on behalf of an operator, and no `--apply` authorization is claimed.\n\n## Owner and tests\n\n`cli/commands/import_agent.py` plus registration in `cli/parser/base.py`, tests in `tests/cli/test_import_agent_command.py`. Dry run must leave the source tree, skill catalog and memory store unchanged; focused tests cover valid/invalid skills, project instructions, secret-like content, symlink escape, oversize files and JSON reasons.\n\n",
+    "createdAt": "2026-12-12T14:35:39Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAColGmMQ",
+        "name": "enhancement",
+        "description": "New feature or request",
+        "color": "a2eeef"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC-cRJtg",
+        "name": "area:skills",
+        "description": "Skill authoring, ingestion, admission, and catalog operations",
+        "color": "1D76DB"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADAxVB1Q",
+        "name": "status:maintainer-investigation",
+        "description": "Maintainer-owned evidence, contract, or root-cause investigation",
+        "color": "5319E7"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADFKb2dA",
+        "name": "area:memory",
+        "description": "",
+        "color": "ededed"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADFKdzlQ",
+        "name": "area:cli",
+        "description": "",
+        "color": "ededed"
+      }
+    ],
+    "number": 1121,
+    "title": "cli: add an openminion import claude-code dry-run planner",
+    "url": "https://github.com/openminion/openminion/issues/1121"
+  },
+  {
+    "body": "## Summary\n\nA large share of `[act] closure judgment unavailable; turn marked unverified and stopped` replies (the symptom in #1021) come from one place: `_validate_closure_memory_use_refs` raises a `ValueError` whenever the **closure judge model** puts a `memory_use_ref` in its verdict that isn't in `state.decision_memory_refs`, or adds one to a verdict that doesn't close. Because closure fails closed (#905), the turn is thrown away **after its tools already ran**, and the user gets the canned unverified message instead of a correct answer.\n\nThe refs are attribution *claims* written by the judge model. A bad claim should never be credited to memory, but it is not evidence that the turn failed.\n\n## Environment\n\n- openminion 0.1.26 (pip) and `dev` @ 8b62705, Python 3.13, Linux\n- OpenRouter `openai/gpt-4.1-mini` (most frequent), also seen on `google/gemma-4-31b-it`\n\n## Steps to reproduce\n\n```bash\npip install openminion==0.1.26\nopenminion setup --agent gpt41mini --provider openrouter --model openai/gpt-4.1-mini --no-chat\npython repro/f10.py --agent gpt41mini --tries 6\n```\n\n[`repro_f10.py`](https://github.com/Redoxwork/MinionBench/blob/main/repro/f10.py) runs a forced read-only `@tool` turn six times. It wraps `_evaluate_closure_or_unverified` only to **print the exception that OpenMinion swallows** (upstream keeps only the type).\n\nTypical output:\n\n```\ntry 0: tool_calls=1 broken=False []\ntry 1: tool_calls=1 broken=True ['ValueError: judge memory use references unavailable memory']\ntry 2: tool_calls=1 broken=True ['ValueError: judge memory use requires a closing final answer']\n...\n```\n\n## Expected\n\nThe tool ran and the judge produced a closing verdict with a correct `final_answer`, so the turn should close. Any `memory_use_ref` that cannot be proven (unavailable record, wrong producer, non-closing verdict) is dropped and never reaches memory feedback.\n\n## Actual\n\n`modules/brain/execution/runtime/closure/evaluator.py`:\n\n```python\ndef _validate_closure_memory_use_refs(*, state, judgment, llm_call_id) -> None:\n    if judgment.memory_use_refs and not (judgment.satisfied and ... and judgment.final_answer):\n        raise ValueError(\"judge memory use requires a closing final answer\")\n    allowed = set(state.decision_memory_refs)\n    for ref in judgment.memory_use_refs:\n        if ref.record_id not in allowed:\n            raise ValueError(\"judge memory use references unavailable memory\")\n        ...\n```\n\nThe raise propagates to `finalization._evaluate_closure_or_unverified`, which returns `_ClosureFailure(\"closure_judge_exception\", \"ValueError\")` and drops the message. The user-visible result is the unverified text from #1021.\n\n## Measured impact (MinionBench)\n\nSame 14 tests (tools, permissions, models) \u00d7 2 repeats on `gpt-4.1-mini`:\n\n| build | closure-judge failures | tests passing |\n|---|---|---|\n| 0.1.26 as released | 8 / 28 (10 swallowed judge exceptions) | 18 / 28 |\n| 0.1.26 + fix below | 0 / 28 | 20 / 28 |\n\n`repro_f10.py` with 4 tries on `gpt-4.1-mini`: **4/4 turns lost on 0.1.26, 0/4 with the fix.**\n\nOn a full 3-model bench run of 0.1.26, `closure_judge` was the largest single runtime cause on `gpt-4.1-mini` (5 of its 16 failures).\n\n## Proposed fix (PR ready)\n\nMake `_validate_closure_memory_use_refs` return the judgment with only the provable refs kept, and emit `brain.closure.memory_use_refs_dropped` (kept/dropped counts and reasons) when it drops any. Memory integrity is unchanged: invalid refs still never reach `_apply_typed_closure_memory_outcome`. The turn's verdict is no longer voided by them.\n\nTests: the two existing `pytest.raises` tests become drop tests (unavailable memory, foreign producer). New tests cover a non-closing verdict and confirm valid",
+    "createdAt": "2026-12-12T10:36:53Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC-cRKQg",
+        "name": "area:brain",
+        "description": "Agent planning, execution reasoning, and completion judgment",
+        "color": "1D76DB"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADAxVB1Q",
+        "name": "status:maintainer-investigation",
+        "description": "Maintainer-owned evidence, contract, or root-cause investigation",
+        "color": "5319E7"
+      }
+    ],
+    "number": 1119,
+    "title": "brain(closure): model-written memory_use_refs make _validate_closure_memory_use_refs raise, voiding finished turns (\"closure judgment unavailable\")",
+    "url": "https://github.com/openminion/openminion/issues/1119"
+  },
+  {
+    "body": "## Summary\n`_model_type_coercions()` in `src/openminion/modules/tool/runtime/argument_repair.py` attaches `_decode_json_container` to `\"array\"` and `\"object\"` fields so stringified JSON tool arguments are decoded before `model_validate`.\n\nHowever, `_structured_schema_field()` only checks top-level `resolved.get(\"type\") in {\"array\", \"object\"}`. In Pydantic v2, optional container/model fields (`list[str] | None = None`, `dict[str, str] | None = None`, `BaseModel | None = None`) emit `{\"anyOf\": [{\"type\": \"array\", ...}, {\"type\": \"null\"}]}` without a top-level `\"type\"` key.\n\nAs a result:\n1. Optional `list[...] | None`, `dict[...] | None`, and `BaseModel | None` `@tool` parameters fail validation (`tool_arg_validation_failed` / `ValidationError`) when a model passes stringified JSON.\n2. `_model_type_coercions()` keys coercers only by JSON-schema alias instead of canonical field names normalized earlier by `repair_field_alias`.\n3. `_decode_json_container()` does not catch `json.JSONDecodeError`, leaking raw `JSONDecodeError` instead of falling through to Pydantic `ValidationError`.\n\n## Environment\n- `openminion==0.1.26` (`main` `737d4797` / `dev` `8b627058`)\n- Python `3.11.15`, Pydantic `2.14.4`\n\n## Minimal Reproduction\n```python\nfrom openminion import tool\nfrom openminion.modules.tool.base import ToolExecutionContext\nfrom openminion.modules.tool.contracts import ProviderToolCall\nfrom openminion.modules.tool.registry import ToolRegistry\nfrom openminion.modules.tool.executor import execute_calls\nfrom openminion.modules.tool.framework import derive_tool_specs\n\n@tool(min_scope=\"READ_ONLY\", idempotent=True)\ndef triage_check(paths: list[str], ignore_patterns: list[str] | None = None, labels: dict[str, str] | None = None):\n    return {\"ok\": True, \"data\": {\"paths\": paths, \"ignore_patterns\": ignore_patterns, \"labels\": labels}}\n\nregistry = ToolRegistry()\nfamily = triage_check.tool_family_spec()\nregistry.exposure_service.register_profiles(family.exposure_profiles)\nfor spec in derive_tool_specs(family):\n    spec.prompt_visible_runtime_name = True\n    registry.add(spec)\n\nres = execute_calls(\n    registry,\n    [ProviderToolCall(id=\"c2\", name=\"triage_check\", arguments={\"paths\": '[\"README.md\"]', \"ignore_patterns\": '[\"*.pyc\"]'})],\n    context=ToolExecutionContext(session_id=\"s1\", channel=\"console\", target=\"user\"),\n)\nprint(res.results[0].ok, res.results[0].error)\n# Actual: False  Invalid tool arguments: ignore_patterns other\n# Expected: True with ignore_patterns=['*.pyc']\n```\n\n## Proposed Fix\nFix PR incoming with 3 regression tests (`136 passed, 1 xfailed` across tool/recovery/api tests and all 7 upstream pattern validators passing).",
+    "createdAt": "2026-12-12T03:57:40Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAColGmEw",
+        "name": "bug",
+        "description": "Something isn't working",
+        "color": "d73a4a"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC9LC1gw",
+        "name": "area:tools",
+        "description": "Tool registration, exposure, invocation, and results",
+        "color": "1D76DB"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC-c3nxQ",
+        "name": "status:contributor-in-progress",
+        "description": "Contributor has claimed the fix and provided an ETA; coordinate before duplicating work",
+        "color": "0E8A16"
+      }
+    ],
+    "number": 1116,
+    "title": "bug(tool): Optional/Union container & aliased @tool arguments fail stringified-JSON coercion",
+    "url": "https://github.com/openminion/openminion/issues/1116"
+  },
+  {
+    "body": "- `examples/skills/security-reviewer-readonly/SKILL.md` step 2 asks the operator to load the report and evidence with `openminion artifactctl view <ref> --type json`.\n- `artifactctl` is a separate console script (`pyproject.toml` `[project.scripts]`: `artifactctl = \"openminion.modules.artifact.cli:main\"`); `openminion` has no `artifactctl` subcommand.\n- Reproduction on `dev` `8b627058`: `openminion artifactctl view abc --type json` exits 2 with `invalid choice: 'artifactctl'`. `artifactctl view abc --type json` parses (`cmd='view'`, `target='abc'`, `type='json'`).\n- The sibling `examples/security-reviewer-readonly/README.md` already uses plain `artifactctl view <report-ref> --type json`; the skill text was missed.\n- Proposed smallest scope: drop the `openminion ` prefix in that one line and add one control in `tests/tools/security/test_researcher_profile.py` that parses the skill's command with the real `artifactctl` parser. No runtime change. I can submit it.",
+    "createdAt": "2026-12-11T22:27:03Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC-jFOAg",
+        "name": "status:awaiting-release",
+        "description": "Fix merged to dev; keep open until published-package verification",
+        "color": "FBCA04"
+      }
+    ],
+    "number": 1113,
+    "title": "docs: the security-reviewer-readonly skill tells the operator to run \"openminion artifactctl view\", which is not an openminion subcommand",
+    "url": "https://github.com/openminion/openminion/issues/1113"
+  },
+  {
+    "body": "- `docs/system-operations.md` shows `opsctl command-plan staging-web uname -a --session SESSION_ID --config /path/to/openminion.yaml`.\n- `command-plan` takes the remote command as a variadic argument (`argv: list[str] = typer.Argument(...)` in `src/openminion/tools/ops/cli.py`), so a dashed word inside it is read as an `opsctl` option.\n- Reproduction on `dev` `8b627058`: the documented line exits 2 with `No such option: -a`, before the configuration is loaded. With the command after `--` (`opsctl command-plan staging-web --session SESSION_ID --config ... -- uname -a`) it parses and the plan carries `\"argv\": [\"uname\", \"-a\"]`.\n- Proposed smallest scope: move the remote command after `--` in the example and add one control in `tests/tools/ops/test_operator_surfaces.py` using the existing local service fixture. No CLI change. If you would rather have `command-plan` accept dashed words without the separator, that is a CLI change and I will leave it to you. I can submit the documentation fix.",
+    "createdAt": "2026-12-11T22:26:48Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC-jFOAg",
+        "name": "status:awaiting-release",
+        "description": "Fix merged to dev; keep open until published-package verification",
+        "color": "FBCA04"
+      }
+    ],
+    "number": 1111,
+    "title": "docs: the opsctl command-plan example in system-operations.md fails with \"No such option: -a\"",
+    "url": "https://github.com/openminion/openminion/issues/1111"
+  },
+  {
+    "body": "- `docs/system-operations.md` (\"Debugging evidence owners\" table) lists `openminion debug module <name>`.\n- The parser has no positional there: `src/openminion/cli/commands/debug/cli.py` declares `--name` (`dest=\"module_name\"`, `required=True`).\n- Reproduction on `dev` `8b627058`: `openminion debug module openminion-brain` exits 2 with `openminion debug module: error: the following arguments are required: --name`. `openminion debug module --name openminion-brain` parses.\n- `--name` has been required since the first commit of the command; the documentation row was added later, so the documentation is the side to correct.\n- Proposed smallest scope: correct the table cell and add one parser control in `tests/cli/test_operator_contract.py`, next to the existing `debug module` tests. No parser or handler change. I can submit it.",
+    "createdAt": "2026-12-11T22:26:30Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC-jFOAg",
+        "name": "status:awaiting-release",
+        "description": "Fix merged to dev; keep open until published-package verification",
+        "color": "FBCA04"
+      }
+    ],
+    "number": 1109,
+    "title": "docs: system-operations.md shows openminion debug module <name>, but the command requires --name",
+    "url": "https://github.com/openminion/openminion/issues/1109"
+  },
+  {
+    "body": "- `CONTRIBUTING.md`, `CODE_QUALITY.md`, `docs/code-quality-enforcement.md` and `docs/testing-and-validation.md` tell contributors to run `make lint` (and `make ci-check` / `make check`, which include it). None of them says that `make lint` needs a separate `openminion-eval` checkout.\n- `make lint` runs `validate.openminion_eval_layout` (`Makefile` `VALIDATE_PATTERN_MODULES`). `scripts/validate/openminion_eval_layout.py` `_resolve_eval_root` looks for `src/openminion_eval` under `OPENMINION_EVAL_ROOT` (only when the value is non-empty after trimming), then `.deps/openminion-eval` in the checkout, then `../openminion-eval`. With none present it reports `openminion-eval package root missing at .../.deps/openminion-eval/src/openminion_eval` and the validator fails.\n- Reproduction on `dev` `8b627058`, plain clone, `OPENMINION_EVAL_ROOT` unset: `python scripts/validate/openminion_eval_layout.py` prints `[FAIL] Findings` with that message. The hosted `lint` job avoids it by cloning `openminion/openminion-eval` into `.deps/openminion-eval` before `make lint` (`.github/workflows/ci.yml`, step `Prepare lint workspace`).\n- Contributors already hit it: the Validation section of #1085 records the `openminion_eval_layout` failure and calls it unrelated.\n- Proposed smallest scope: one paragraph in `CONTRIBUTING.md`, next to the `test-configs/` prerequisite added for #1052, naming the validator, the lookup order and what the hosted job does; plus one test in `tests/scripts/test_validate_openminion_eval_layout.py` that pins the lookup order. No Makefile, script or workflow change. I can submit it.",
+    "createdAt": "2026-12-11T22:26:12Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC-jFOAg",
+        "name": "status:awaiting-release",
+        "description": "Fix merged to dev; keep open until published-package verification",
+        "color": "FBCA04"
+      }
+    ],
+    "number": 1107,
+    "title": "docs: make lint fails in a plain clone because the openminion-eval checkout it needs is not documented",
+    "url": "https://github.com/openminion/openminion/issues/1107"
+  },
+  {
+    "body": "### Affected version and environment\n- OpenMinion **0.1.26** (PyPI), Python 3.12, Windows x86_64 (no server needed \u2014 classification is offline).\n- Public API surface: `@openminion.tool(min_scope=...)`.\n\n### Summary\n`@tool(min_scope=...)` performs **no validation of its value**, and the risk-class fallback for an unrecognized value depends on casing, which produces a silent security-relevant downgrade:\n\n```python\nfrom openminion.modules.policy.runtime.action_policy import derive_tool_risk_spec\n\nclass Decl:  # minimal stand-in for the tool declaration\n    def __init__(self, min_scope, dangerous=False, idempotent=True):\n        self.min_scope = min_scope; self.dangerous = dangerous\n        self.idempotent = idempotent; self.policy = None\n\nfor scope in (\"READ_ONLY\", \"READ_ONLYY\", \"read_only\", \"\", None):\n    spec = derive_tool_risk_spec(tool_name=\"t\", tool=Decl(scope))\n    print(f\"{scope!r:12} -> risk={spec.risk_class} confirm={spec.default_confirm}\")\n```\n\nObserved on 0.1.26:\n\n| `min_scope` | risk_class | default_confirm | reversibility |\n|---|---|---|---|\n| `\"READ_ONLY\"` (correct) | `read` | False | reversible |\n| `\"READ_ONLYY\"` (typo) | **`write`** | False | **unknown** |\n| `\"read_only\"` (lowercase) | `read` | False | reversible |\n| `\"\"` | `read` | False | reversible |\n| `None` | `read` | False | reversible |\n\nThe classifier (`modules/policy/runtime/action_policy.py::derive_tool_risk_spec`, lines ~154\u2013195) applies `.strip().upper()` first, so `read_only` / `\"\"` / `None` all normalize to `READ_ONLY` \u2014 but a **casing-correct, spelling-wrong** value like `READ_ONLYY` falls through every known-scope branch into the generic fallback, which classifies as a **write with unknown reversibility** instead of a read.\n\n### Why this matters\n1. The tool decorator docstring documents only four valid scopes but accepts any string; the author of `@tool(min_scope=\"READ_ONLY\", idempotent=True)` who typos gets a tool that (a) silently loses its read-only classification and (b) is subject to confirmation under a *stricter-sounding* fallback \u2014 so the failure direction depends on the operator's confirmation policy, and the developer sees no warning in either direction.\n2. Conversely, an *invalid* scope on a genuinely destructive tool can mask as the generic write path rather than being rejected, i.e. the parameter cannot fail loudly exactly when it should.\n3. The asymmetry (case-insensitive but not spell-insensitive) is undocumented and surprising.\n\n### Expected behavior\nEither reject unknown `min_scope` values at decoration time (`@tool` already resolves the name and builds a `ToolDecl` \u2014 one membership check against the documented scope set would do), or normalize + warn on unrecognized values.\n\n### Actual behavior\nAccepted silently at decoration (`decl.min_scope == \"READ_ONLYY\"` survives verbatim into the declaration) and classified by fall-through at policy time.\n\n### Impact\nLow frequency, high confusion: scope declarations are security-relevant, and the tool author's stated intent is silently replaced by a different risk class without any log or error. Found while building [CareRelay](https://github.com/freshcanibowl/CareRelay) (Cortensor Hackathon #5, PR [cortensor/community-projects#164](https://github.com/cortensor/community-projects/pull/164)), where the single app tool is a `READ_ONLY` availability lookup.\n\n### Fix attempt\nA minimal fix is a `Literal`-style membership check in `openminion/tools/decorator.py::_decorate` (or normalization in the classifier). Happy to attempt the PR if the team confirms scope.\n",
+    "createdAt": "2026-12-11T18:19:09Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAColGmEw",
+        "name": "bug",
+        "description": "Something isn't working",
+        "color": "d73a4a"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC9LC1gw",
+        "name": "area:tools",
+        "description": "Tool registration, exposure, invocation, and results",
+        "color": "1D76DB"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADAxVB1Q",
+        "name": "status:maintainer-investigation",
+        "description": "Maintainer-owned evidence, contract, or root-cause investigation",
+        "color": "5319E7"
+      }
+    ],
+    "number": 1105,
+    "title": "tools: @tool(min_scope=...) accepts any string; a casing-correct typo (READ_ONLYY) silently reclassifies the tool's risk",
+    "url": "https://github.com/openminion/openminion/issues/1105"
+  },
+  {
+    "body": "### Affected version and environment\n- OpenMinion **0.1.26** (PyPI), Python 3.12, Windows x86_64; the `echo` provider preset (offline, no network needed).\n- Public API surface: `Agent(runtime=..., tools=[...], forced_tools=[...])`.\n\n### Summary\n`forced_tools` names are **not validated anywhere an application can see**. A one-character typo in a forced tool name \u2014 the exact mistake the parameter invites, since names are hand-typed strings \u2014 is silently dropped, and the resulting turn is publicly indistinguishable from a turn with no `forced_tools` at all.\n\nThis is adjacent to but distinct from:\n- **#724** (provider never enforces the constraint) \u2014 that is an execution problem on a provider.\n- **#909** (forced tool can end a turn with 0 calls) \u2014 that is about the constraint not guaranteeing execution.\n- **#934** (mock brain needs undocumented syntax) \u2014 that is about offline tool-command syntax.\n\nThis report is about **developer-facing validation**: even when the SDK internally detects that a forced name matches nothing, no signal (exception, metadata, warning) reaches the application.\n\n### Reproduction (minimal, offline, no model server)\n\n```python\nimport json, tempfile\nfrom pathlib import Path\nfrom openminion.api.runtime import APIRuntime\nfrom openminion.api.agent import Agent\nfrom openminion import tool\n\ntmp = Path(tempfile.mkdtemp())\nconfig = tmp / \"agents.json\"\nconfig.write_text(json.dumps({\n    \"agents\": {\"a\": {\"provider\": \"echo\", \"default_channel\": \"console\"}},\n    \"default_agent\": \"a\",\n    \"providers\": {\"echo\": {\"model\": \"echo-1\"}},\n}))\n\n@tool(min_scope=\"READ_ONLY\", idempotent=True)\ndef lookup(day: str) -> str:\n    \"\"\"Lookup.\"\"\"\n    return f\"lookup:{day}\"\n\nruntime = APIRuntime.from_config_path(str(config), home_root=tmp/\"h\", data_root=tmp/\"r\", logging_mode=\"interactive\")\nwith Agent(runtime=runtime, tools=[lookup], forced_tools=[\"looup\"]) as agent:  # typo\n    result = agent.run(\"hi\", timeout_seconds=30)\n\nprint(result.run_state)                                    # completed\nprint(result.metadata.get(\"tool_calls_count\"))             # 0\nprint(result.metadata.get(\"tool_loop_termination_reason\")) # model_final\n```\n\nCompare the three runs on the same runtime (metadata filtered to tool keys):\n\n| Setup | `run_state` | `tool_calls_count` | `tool_loop_termination_reason` |\n|---|---|---|---|\n| `forced_tools=[\"looup\"]` (typo) | `completed` | `0` | `model_final` |\n| `forced_tools=[\"lookup\"]` (valid, echo brain) | `completed` | `0` | `model_final` |\n| no `forced_tools` | `completed` | `0` | `model_final` |\n\nAll three are **byte-identical** on the tool-activity metadata an application can read. `Agent(forced_tools=[\"looup\"])` also raises nothing at construction time.\n\n### Expected behavior\nAt least one of:\n1. `Agent(...)` / `Agent.run(...)` raises or warns when a forced name matches no registered tool;\n2. the turn metadata carries the detection the SDK already performs internally (e.g. `capability_attempted_tools` / a `forced_tool_unavailable` termination reason reaching the public metadata \u2014 `services/agent/execution/flow.py` already builds an `_unavailable_response` with `termination_reason=\"forced_tool_unavailable\"` for the plan path, but the facade/brain path never surfaces it);\n3. `AgentRunResult` exposes the requested-but-unresolved names.\n\n### Actual behavior\nSilent no-op; zero distinguishing signal. The internal detection exists (`modules/brain/execution/tool_resolution.py` returns `forced_tool_unavailable`; `services/agent/execution/tool_plan.py` sets the same reason) but it does not survive to the public result on the `Agent`/brain path \u2014 `_with_forced_runtime_tool_specs` (`modules/brain/loop/orchestration.py`) simply drops unknown names from the spec list.\n\n### Impact\nApplications that rely on `forced_tools` for critical workflows (CareRelay gates its care-handoff proposal on a forced lookup) cannot detect a misconfiguration before or after the run. A typo ships silently and only surfaces as \"no assignments were saved\" at runtime.\n\n### Fix attempt\nHappy to attempt a PR (validate at `Agent.__init__` against the runtime registry, or surface `forced_tool_unavailable` in metadata) if the team confirms scope. Related consumer context: Cortensor Hackathon #5 submission [CareRelay](https://github.com/freshcanibowl/CareRelay), PR [cortensor/community-projects#164](https://github.com/cortensor/community-projects/pull/164).\n",
+    "createdAt": "2026-12-11T18:18:49Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAColGmEw",
+        "name": "bug",
+        "description": "Something isn't working",
+        "color": "d73a4a"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC9LC1DQ",
+        "name": "area:sdk",
+        "description": "Python SDK, public API, and SDK examples",
+        "color": "1D76DB"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADAxVB1Q",
+        "name": "status:maintainer-investigation",
+        "description": "Maintainer-owned evidence, contract, or root-cause investigation",
+        "color": "5319E7"
+      }
+    ],
+    "number": 1104,
+    "title": "sdk: a typo in forced_tools is silently dropped with zero signal (construction, run result, and metadata are all indistinguishable from not setting it)",
+    "url": "https://github.com/openminion/openminion/issues/1104"
+  },
+  {
+    "body": "## Affected version and environment\n\n- `openminion==0.1.26` from PyPI (also reproduced on `0.1.24`), installed with no extras into a fresh uv venv\n- Python 3.12.13, macOS (Darwin arm64)\n- A brand-new home root and data root; the only prior command is `config init --provider echo`\n- Source reading below is against `main` at `737d4797`\n\n## Reproduction\n\n```sh\nH=$(mktemp -d); D=$H/data\nopenminion --home-root \"$H\" --data-root \"$D\" --no-interactive --no-update-check config init --provider echo\nopenminion --home-root \"$H\" --data-root \"$D\" --no-interactive --no-update-check agent list; echo \"exit=$?\"\nopenminion --home-root \"$H\" --data-root \"$D\" --no-interactive --no-update-check agent inspect --agent-id openminion --json; echo \"exit=$?\"\n```\n\n## Expected\n\n`agent list` prints an empty table (no daemon has registered yet) and exits 0; `agent inspect` reports the configured agent or a \"not registered\" error.\n\n## Actual\n\n```\nopenminion: internal error: OperationalError: no such table: daemon_registry (rerun with --verbosity verbose for a traceback)\nexit=1\n```\n\n```\n{\"error\":{\"code\":\"INTERNAL_ERROR\",\"hint\":\"rerun with --verbosity verbose for a traceback\",\"message\":\"OperationalError: no such table: daemon_registry\"},\"ok\":false}\nexit=1\n```\n\n## Impact\n\nA new user's first look at their agents fails with an internal error that names a database table instead of the missing step. `README.md:95` (v0.1.26) points readers at `openminion agent inspect --agent-id default --json`; on a fresh config that command hits the same error (and the configured agent id is `openminion`, not `default`).\n\n## Root cause\n\n`run_agent_operator` (`src/openminion/cli/commands/agent/control.py`) builds `AgentRegistryStore(storage_path)` and queries it directly. `AgentRegistryStore` never runs the storage migrations, and `daemon_registry` is only created by `migrate_database()` (`modules/storage/runtime/migrations.py`). The other CLI paths reach the database through the storage context, which migrates first, so the table exists only after some other command has opened storage that way.\n\nCheck: on the fresh config above, running `migrate_database(\"$D/state/openminion.db\")` once makes `agent list` print the empty table and exit 0.\n\n## Proposed fix (happy to open a PR once you confirm it's in scope)\n\nRun the (idempotent, ledger-tracked) migrations when the store is opened, so every `agent` subcommand works on a fresh database:\n\n```diff\n--- a/src/openminion/modules/storage/runtime/registry_store.py\n+++ b/src/openminion/modules/storage/runtime/registry_store.py\n@@\n from openminion.base.time import utc_now_iso as _now_iso\n+from .migrations import migrate_database\n from .sqlite import connect_database\n@@\n     def __init__(self, database_path: str) -> None:\n         self._path = database_path\n+        # `agent ls/status/spawn/stop` open the store directly, so a fresh config has no\n+        # daemon_registry table yet; migrations are idempotent (ledger-tracked).\n+        migrate_database(database_path)\n```\n\nWith a regression test (`tests/test_agent_commands.py`: a fresh DB, `AgentRegistryStore(...).list_agents() == []`). That test fails on `main` and passes with the change, the existing tests that reference the registry (5 files, 44 passed / 38 skipped) still pass, ruff reports no new findings on the touched files, and the end-to-end commands above exit 0.\n\n## Logs\n\nThe outputs above are the full logs (`--verbosity verbose` before the subcommand printed the same single line, no traceback). Tracker search on 2026-12-11: `daemon_registry` returns no issue; `agent list` returns #393, #495, #239, none about this error.\n\nFound by docstruth (an OpenMinion agent that checks OpenMinion's docs against the release, Cortensor Hackathon #5): https://github.com/edycutjong/docstruth\n",
+    "createdAt": "2026-12-11T18:06:04Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAColGmEw",
+        "name": "bug",
+        "description": "Something isn't working",
+        "color": "d73a4a"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC-c3nxQ",
+        "name": "status:contributor-in-progress",
+        "description": "Contributor has claimed the fix and provided an ETA; coordinate before duplicating work",
+        "color": "0E8A16"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADExS3wQ",
+        "name": "area:storage",
+        "description": "",
+        "color": "ededed"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADFKdzlQ",
+        "name": "area:cli",
+        "description": "",
+        "color": "ededed"
+      }
+    ],
+    "number": 1103,
+    "title": "openminion agent list exits 1 on a fresh config: OperationalError: no such table: daemon_registry",
+    "url": "https://github.com/openminion/openminion/issues/1103"
+  },
+  {
+    "body": "**Version:** 0.1.24, 0.1.25, 0.1.26 and `dev` at `8b627058`.\n\n**What happens**\n\nWithout `--sqlite`, `run_storage_verify` and `run_storage_migrate` give the runner `sqlite_path or \":memory:\"`. The runner resolves it with `Path(...).resolve()`, so it is no longer SQLite's in-memory database but a file `<current folder>/:memory:`. The home from `--home-root` or the config is never used.\n\n- **Windows:** that name can't be a file. `openminion --home-root <home> storage verify` gives `unable to open database file` for every module and exits 1, even for a healthy home. `storage migrate --module session` gives `Cannot migrate missing DB: <current folder>\\:memory:`.\n- **Linux** (our CI, ubuntu-latest): the name is a valid file, so it checks an empty database there and exits 0, also after every database of the home was overwritten with text.\n\n`storage backup` and `storage restore` already stop with `--sqlite is required for SQLite backup`.\n\n**Steps:** [t07_storage_verify.py](https://github.com/bilal-feroz/Theseus-The-Kitchen-Continuity-Lab/blob/6e9ac343d2ff8e86d3072e4866e49e9db71fb89d/repro/t07_storage_verify.py) makes a home with one turn, runs `storage verify` with and without `--sqlite`, then overwrites the databases with text and runs it again.\n\n**Expected:** it checks the databases of the home, or it says that `--sqlite` is needed.\n\n**Actual:** as above. Also, with `--sqlite <main database>` it checks that one file for every module, so 15 other databases overwritten with text still give exit 0.\n\n**Impact:** right after an upgrade, the obvious command gives a false alarm on Windows and a false all-clear on Linux.\n\n**Fix:** the smallest one is to stop with `--sqlite is required` for SQLite, the same as backup. The bigger one is to go through the databases of the home. Happy to send either, whichever you prefer.\n",
+    "createdAt": "2026-12-11T14:54:26Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAColGmEw",
+        "name": "bug",
+        "description": "Something isn't working",
+        "color": "d73a4a"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADAxVB1Q",
+        "name": "status:maintainer-investigation",
+        "description": "Maintainer-owned evidence, contract, or root-cause investigation",
+        "color": "5319E7"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADExS3wQ",
+        "name": "area:storage",
+        "description": "",
+        "color": "ededed"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADFKdzlQ",
+        "name": "area:cli",
+        "description": "",
+        "color": "ededed"
+      }
+    ],
+    "number": 1098,
+    "title": "cli: storage verify and migrate without --sqlite use a file named \":memory:\" instead of the home",
+    "url": "https://github.com/openminion/openminion/issues/1098"
+  },
+  {
+    "body": "**Version:** 0.1.24, 0.1.25, 0.1.26 and `dev` at `8b627058`. Windows 11, Python 3.11.\n\n**What happens**\n\n`openminion storage verify` never reports a failed check. In `run_storage_verify` (`cli/commands/storage.py`):\n\n```python\npassed = getattr(report, \"passed\", True)\n```\n\n`VerificationReport` has no `passed` field, only `ok`, so `passed` is always `True`. When `PRAGMA quick_check` finds a problem, `run_verification` returns `ok=False` with a `quick_check_failed` finding, but the command prints `pass` and exits 0. It only fails when SQLite raises, for example when the file is not a database at all.\n\n**Steps**\n\n[t10_verify_reports_pass.py](https://github.com/bilal-feroz/Theseus-The-Kitchen-Continuity-Lab/blob/6e9ac343d2ff8e86d3072e4866e49e9db71fb89d/repro/t10_verify_reports_pass.py) makes a small database where `quick_check` returns `NULL value in t.a`, then runs:\n\n```\nopenminion storage verify --sqlite session.db --module session --json\n```\n\n**Expected:** status `failed`, exit code 1.\n\n**Actual:**\n\n| | 0.1.24 | 0.1.25 | 0.1.26 | dev `8b627058` |\n|---|---|---|---|---|\n| `PRAGMA quick_check` | `NULL value in t.a` | same | same | same |\n| `run_verification(...).ok` | `False` | `False` | `False` | `False` |\n| CLI status | `passed` | `passed` | `passed` | `passed` |\n| exit code | 0 | 0 | 0 | 0 |\n\nThe two tests in `TestStorageVerify` set `passed` on a `MagicMock`, so they don't catch it.\n\n**Impact:** `storage verify` is the check you run after an upgrade or a restore. A damaged database that SQLite can still open gets an all-clear.\n\n**Fix:** if it's in scope I'd like to send it. Read `report.ok`, set `ok` in the two mocks, and add one test with a real database whose `quick_check` fails. It's 1 line in `storage.py` plus the test. Without the fix the new test fails; with it `tests/cli/test_storage_migration_commands.py` and `tests/cli/test_storage_migrate_report_fields.py` pass (29) and ruff is clean.\n",
+    "createdAt": "2026-12-11T14:54:17Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAColGmEw",
+        "name": "bug",
+        "description": "Something isn't working",
+        "color": "d73a4a"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC-c3nxQ",
+        "name": "status:contributor-in-progress",
+        "description": "Contributor has claimed the fix and provided an ETA; coordinate before duplicating work",
+        "color": "0E8A16"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADExS3wQ",
+        "name": "area:storage",
+        "description": "",
+        "color": "ededed"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADFKdzlQ",
+        "name": "area:cli",
+        "description": "",
+        "color": "ededed"
+      }
+    ],
+    "number": 1097,
+    "title": "cli: storage verify reports a failed quick_check as passed and exits 0",
+    "url": "https://github.com/openminion/openminion/issues/1097"
+  },
+  {
+    "body": "### Affected version and environment\n- OpenMinion **0.1.26** (PyPI), Python 3.12, Linux x86_64; also verified against the installed package on Windows/Python 3.12.\n- Observed while building a hackathon app that uses `APIRuntime.from_config_path` + `Agent(forced_tools=[...])` + `Agent.run` with a local OpenAI-compatible server.\n\n### Summary\nA completed `AgentRunResult` does not by itself tell an application whether its `@tool` actually executed \u2014 we hit a run where `run_state == \"completed\"` but zero application tools ran (llama.cpp grammar parse failure; cf. #900/#909). While diagnosing that, we found that **0.1.26 already attaches per-turn tool-execution evidence to the result**, but neither the docs, the `AgentRunResult` dataclass, nor its docstring mention these keys. Applications that need \"did my tool actually run?\" must currently read undocumented metadata \u2014 or capture tool invocations in a closure, which is the workaround this issue asks to retire.\n\n### What already exists (undocumented)\nAfter a turn that dispatches tools, `result.metadata` contains:\n\n| Key | Meaning | Producer |\n|---|---|---|\n| `tool_execution_count` | number of tool executions the runtime performed | `services/brain/post_execution/postprocess_metadata.py::_attach_tool_result_metadata` |\n| `tool_verified` | `\"true\"` when every executed tool result was verified | same |\n| `tool_results` | JSON array of each executed call (name, arguments, outcome) | same |\n| `tool_execution_count_cumulative`, `tool_calls_cumulative` | cumulative variants | same |\n\n`Agent._to_run_result` (`openminion/api/agent.py`) passes the metadata dict through to the public `AgentRunResult.metadata` without filtering, so the data is already reachable from the fully public API \u2014 nothing private is involved.\n\n### Reproduction (minimal example)\n1. `pip install openminion==0.1.26`\n2. Configure any provider and register a trivial `@tool`.\n3. Run `result = agent.run(\"...\")` for a message that triggers the tool.\n4. `print(result.metadata.get(\"tool_execution_count\"), result.metadata.get(\"tool_verified\"))` \u2192 e.g. `1 true`.\n5. `print(result.metadata[\"tool_results\"])` \u2192 JSON array with the executed call's name/arguments/outcome.\n\nStatic confirmation on 0.1.26 (installed package):\n- `AgentRunResult.__dataclass_fields__` advertises only `output, text, raw, run_id, run_state, session_id, id, metadata, stats, thread_id` \u2014 no tool-activity field.\n- Package markdown docs contain zero mentions of `tool_execution_count`/`tool_verified`; `docs/session-timeline.md` references `tool_execution_count` only as a CLI-timeline display detail, and `docs/building-agentic-applications.md` documents `AgentRunResult` outcomes without the metadata contract.\n- Meanwhile the SDK's own gateway treats these keys as the authoritative tool-activity signal (`services/gateway/turn/runtime.py::_response_has_tool_activity` reads `tool_calls_count`/`tool_execution_count`).\n\n### Expected behavior\nThe executed-tool contract is discoverable: documented (e.g. in `building-agentic-applications.md`) and/or exposed as typed fields on `AgentRunResult`.\n\n### Actual behavior\nThe keys exist and are stable within the turn lifecycle but appear nowhere in public docs or the dataclass; applications either rely on undocumented strings or wrap tools in closures to observe execution.\n\n### Impact\n- Applications cannot distinguish \"turn finished\" from \"workflow succeeded\" without undocumented reads \u2014 directly relevant to the failure mode in #900/#909 where a turn completes with no executed tool.\n- Related but distinct from #641 (completion gate not consuming these fields): that issue is about internal gating logic; this one is about the public contract/observability for SDK consumers.\n\n### Suggested fix (we have a working consumer)\nEither:\n1. Document the metadata keys, or\n2. Expose typed `AgentRunResult` fields, e.g. `tools_executed: list[ToolExecution]` populated from `tool_results`, plus `bool`/count helpers.\n\nReference consumer: [CareRelay `evaluate_result`](https://github.com/freshcanibowl/CareRelay/blob/main/care_relay.py) \u2014 gates proposals on `tool_execution_count` + `tool_verified`, pinned by [test_metadata_gate.py](https://github.com/freshcanibowl/CareRelay/blob/main/test_metadata_gate.py). Submitted for [Cortensor Hackathon #5](https://github.com/cortensor/community-projects/pull/164). Happy to attempt the fix PR if the team confirms it's in scope.\n",
+    "createdAt": "2026-12-11T11:45:45Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAColGmMQ",
+        "name": "enhancement",
+        "description": "New feature or request",
+        "color": "a2eeef"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC9LC1DQ",
+        "name": "area:sdk",
+        "description": "Python SDK, public API, and SDK examples",
+        "color": "1D76DB"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADAxVB1Q",
+        "name": "status:maintainer-investigation",
+        "description": "Maintainer-owned evidence, contract, or root-cause investigation",
+        "color": "5319E7"
+      }
+    ],
+    "number": 1095,
+    "title": "SDK docs/API: executed-tool metadata (tool_execution_count, tool_verified, tool_results) exists on AgentRunResult.metadata but is undocumented",
+    "url": "https://github.com/openminion/openminion/issues/1095"
+  },
+  {
+    "body": "## Summary\n\nAdd a read-only `openminion models` view over configured agent and provider facts, so operators can answer \"what can I use now?\" and \"can I run this on Ollama?\" without routing, enforcement or context budgeting. Curated model facts are provider-qualified; the command does not infer facts from a model name.\n\n## First slice\n\n- `openminion models list [--local] [--json]` shows one row per configured provider/model pair: profile id, provider, model, local, provider-qualified context window and max output, tools, vision, JSON, streaming, prompt caching, curated input/output/cached cost, reasoning, configured and `auth_ref`.\n- `openminion models show <model> [--json]` shows one row, resolving profile id, `provider:model`, or a unique model name; ambiguous and unknown references exit 2 with suggestions.\n- `openminion models compare <a> <b> [--require tools,vision] [--json]` renders the two rows side by side, marks differences and prints a short verdict. `--require` exits 1 when either model does not declare every required capability.\n- JSON list shape: `{\"schema\": \"openminion.models.v1\", \"models\": [...]}`. Unknown curated facts are `null` in JSON and `n/a` in the table.\n\n## Contract\n\n- Known: a curated `provider:model` pair emits its recorded facts.\n- Unknown: any missing pair or field stays unavailable; it is never rendered as false and never satisfies `--require`. Configured vision enablement is not model capability evidence.\n- Disabled: not represented in this slice; only configured rows are listed.\n- Multiple connection overrides: named model connections own a profile's route when present, and each model in each named connection is a row; `legacy_model_connection` is used only for profiles without named connections, matching the existing connection catalog.\n- `auth_ref`: a credential reference is configured on the route or provider; the command does not resolve, validate, claim or print a credential.\n\n## Sources\n\n- Configured agents and provider settings from `agents.json`.\n- `ProviderSetupPreset` for local posture and provider labels.\n- A provider-qualified curated metadata map in `modules/llm/setup_catalog.py`. Only reviewed provider/model deployments receive facts; no bare-model fallback, no cross-provider inheritance and no inferred capability or price claims. `--all`, `--check` and `--discover` are separate slices.\n\n## Owner and limits\n\n`modules/llm/setup_catalog.py` for curated metadata, `cli/commands/models.py` for the command, registration in `cli/parser/base.py`, tests in `tests/cli/test_models_command.py`, operator guidance in `docs/runtime-surfaces.md`, and the docs ledger. No orchestration/capability enforcement, no context budgeting, no routing, no new dependency, no network.\n\n## Curated metadata contract (proposal for maintainer review)\n\n- Owner: `modules/llm/setup_catalog.py` owns the reviewed table; the feature PR is the only consumer in this slice.\n- Key: `provider:model` exactly. Bare model names are not provenance and never inherit another provider deployment's facts.\n- Provenance: each entry records a public source URL and `reviewed_at` date. The reviewed values are catalog facts for the public provider/model offering, not effective facts for a configured endpoint, account, cache or local Ollama build.\n- Update: the owner refreshes an entry when the reviewed provider publishes a change, and records the new review date; unverified deployments stay unknown instead of being inferred. Endpoint freshness, `/api/show` discovery and live verification are later slices.\n- Comparison and requirement verdict are a proposed read-only contract, not routing or authorization. Nothing in the view decides routing, approvals or provider eligibility.\n- No runtime or provider/brain/core change is proposed by this issue.\n\n## Acceptance\n\n- List without filters and with `--local`; JSON includes the schema key, nullable facts and `auth_ref`.\n- A local-only filter over hosted rows returns a successful header-only table and an empty JSON list.\n- Compare reports context, tools and vision differences and a verdict; unknown capabilities are not reported as missing; `--require tools,vision` exits 1 on a missing requirement and 0 when satisfied.\n- Ambiguous and unknown model references exit 2 with suggestions; an unknown model renders `n/a`/null, never an exception or inherited facts.\n- Named connections take precedence over the legacy route and are covered by a focused control.\n\n",
+    "createdAt": "2026-12-11T09:43:49Z",
+    "labels": [
+      {
+        "id": "LA_kwDOTCvjEc8AAAAColGmMQ",
+        "name": "enhancement",
+        "description": "New feature or request",
+        "color": "a2eeef"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAAC9LC2Vg",
+        "name": "area:providers",
+        "description": "Model provider adapters, transport, and provider error handling",
+        "color": "1D76DB"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADAxVB1Q",
+        "name": "status:maintainer-investigation",
+        "description": "Maintainer-owned evidence, contract, or root-cause investigation",
+        "color": "5319E7"
+      },
+      {
+        "id": "LA_kwDOTCvjEc8AAAADFKdzlQ",
+        "name": "area:cli",
+        "description": "",
+        "color": "ededed"
+      }
+    ],
+    "number": 1089,
+    "title": "cli: add an offline openminion models view (list, show, compare)",
+    "url": "https://github.com/openminion/openminion/issues/1089"
+  }
+]

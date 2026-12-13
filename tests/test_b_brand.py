@@ -35,3 +35,17 @@ def test_check_project_branding_passes_and_covers_v6_card(tmp_path: Path) -> Non
 def test_index_page_uses_status_fallback_token() -> None:
     page = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
     assert "--status-fallback" in page and "--chart-fallback" not in page
+
+
+def test_stand_in_vocabulary_has_no_retired_terms() -> None:
+    """One name per concept: stand-in votes and the parent-direct handoff fallback."""
+    banned = ("FALLBACK:", "local-fb-", "handoff.fallback_direct")
+    roots = [ROOT / "src", ROOT / "scripts", ROOT / "README.md", ROOT / "STATUS.md", ROOT / "docs" / "index.html"]
+    hits = []
+    for root in roots:
+        files = [root] if root.is_file() else [p for p in root.rglob("*") if p.suffix in {".py", ".md", ".html"}]
+        for path in files:
+            # gen_docs.py maps the retired event name of older recorded runs; that mapping is the one allowed use.
+            lines = [ln for ln in path.read_text(encoding="utf-8").splitlines() if "_LEGACY_EVENT" not in ln and "Recorded runs before" not in ln]
+            hits += [f"{path.relative_to(ROOT)}: {term}" for term in banned if any(term in ln for ln in lines)]
+    assert not hits, hits

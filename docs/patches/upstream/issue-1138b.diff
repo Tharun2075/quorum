@@ -1,0 +1,62 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 13c167e5..ffa54820 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -7,6 +7,10 @@ This file tracks package-facing release notes for `openminion`.
+ 
+ ## Unreleased
+ 
++- Fixed unscoped memory bundle export with `include_candidates=True`: it now
++  lists candidates through the existing `candidate_list` API with no scope
++  filter instead of returning none. Scoped exports and
++  `include_candidates=False` are unchanged (Refs #1138, part B).
+ - Documented how `runtime.mcp_publish` selects tools: an omitted or empty
+   `include_tools` behaves like `["*"]` and publishes every eligible runtime
+   tool, `exclude_tools` wins over `include_tools`, and nothing is published
+diff --git a/src/openminion/modules/memory/portability/service.py b/src/openminion/modules/memory/portability/service.py
+index 6b63a6eb..da67056e 100644
+--- a/src/openminion/modules/memory/portability/service.py
++++ b/src/openminion/modules/memory/portability/service.py
+@@ -117,6 +117,10 @@ class MemoryBundleServiceOps:
+     ) -> list[Any]:
+         if not include_candidates:
+             return []
++        if not normalized_scopes:
++            # No scope filter: the same candidate_list call with
++            # proposed_scope=None, which every store already supports.
++            return list(self._service.candidate_list(CandidateListOptions(limit=None)))
+         candidates: list[Any] = []
+         for scope in normalized_scopes:
+             candidates.extend(
+diff --git a/tests/memory/test_memory_export_import.py b/tests/memory/test_memory_export_import.py
+index cd462285..89ac0a32 100644
+--- a/tests/memory/test_memory_export_import.py
++++ b/tests/memory/test_memory_export_import.py
+@@ -255,3 +255,27 @@ def test_candidate_mode_import_stages_records_and_skips_durable_sections() -> No
+     assert len(candidates) == 2
+     records = service.list(ListQueryOptions(scopes=["agent:source"], limit=None))
+     assert records == []
++
++
++
++def test_unscoped_export_includes_all_candidates() -> None:
++    service = _service()
++    service.stage_candidate(
++        scope="project:p1", record_type="fact", title="a", content="A"
++    )
++    service.stage_candidate(scope="agent:x", record_type="fact", title="b", content="B")
++
++    full = service.export_bundle_snapshot(
++        MemoryBundleExportOptions(scopes=[], include_candidates=True)
++    )
++    scoped = service.export_bundle_snapshot(
++        MemoryBundleExportOptions(scopes=["project:p1"], include_candidates=True)
++    )
++
++    assert len(full.candidates) == 2
++    assert len(scoped.candidates) == 1
++    destination = _service()
++    imported = destination.import_bundle_snapshot(
++        full, MemoryBundleImportOptions(trust_mode="direct")
++    )
++    assert imported.imported_candidates == 2

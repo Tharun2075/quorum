@@ -23,7 +23,7 @@
         "tool_name": "write_issue_digest",
         "initial_policy_decision": "REQUIRE_CONFIRM",
         "final_policy_decision": "ALLOW",
-        "grant_id": "74451f7f-4b48-4d18-b0ca-11f981321cdf",
+        "grant_id": "1e47f6b7-e2bc-46cd-a00d-e854e420a8ca",
         "decision": "allow_once",
         "file_written": true
       },
@@ -32,7 +32,7 @@
         "filename": "digest.md",
         "initial_policy_decision": "REQUIRE_CONFIRM",
         "decision": "allow_once",
-        "grant_id": "89d931e8-ccab-4375-bc5f-cf9cea81ce15",
+        "grant_id": "f590d53b-d338-4a33-9cec-d78d1ea8a87e",
         "tool_ok": true,
         "blocked_error": null,
         "file_written": true
@@ -42,7 +42,7 @@
         "filename": "digest.json",
         "initial_policy_decision": "REQUIRE_CONFIRM",
         "decision": "allow_once",
-        "grant_id": "436810e0-04d8-416b-a78b-eb28942596b5",
+        "grant_id": "d098cb62-a53b-4137-a521-60a15f0b06b0",
         "tool_ok": true,
         "blocked_error": null,
         "file_written": true
@@ -52,7 +52,7 @@
         "filename": "workbench.html",
         "initial_policy_decision": "REQUIRE_CONFIRM",
         "decision": "allow_once",
-        "grant_id": "b3acce15-059a-4efc-a855-90c929589dad",
+        "grant_id": "44ec10c2-1c3a-4bf1-a60a-33c83f502673",
         "tool_ok": true,
         "blocked_error": null,
         "file_written": true
@@ -72,7 +72,7 @@
         ],
         "headline": "LLM Tool Call Handling and Session Configuration Issues",
         "key_theme": "LLM Integration and Session Management",
-        "recommended_action": "Investigate Gemma 4 text tool call handling to ensure proper integration and configure Cortensor provider session_id to avoid unconfigured config probe.",
+        "recommended_action": "Investigate Gemma 4 text tool call handling to ensure proper integration and verify session configuration for Cortensor provider to prevent unconfigured config issues.",
         "via": "handoff"
       },
       "cli_and_doctor": {
@@ -85,8 +85,8 @@
           1089
         ],
         "headline": "Various CLI and database-related issues in openminion",
-        "key_theme": "Command-line interface improvements and database schema consistency",
-        "recommended_action": "Address each issue by reviewing the respective CLI commands and database schema to ensure consistency and correct error handling.",
+        "key_theme": "CLI functionality and database schema inconsistencies",
+        "recommended_action": "Investigate and address each issue individually, focusing on CLI improvements and database schema updates.",
         "via": "handoff"
       },
       "config_and_storage": {
@@ -95,8 +95,8 @@
           1125
         ],
         "headline": "Storage: Uncontrolled growth of .bak/ directory due to frequent snapshots",
-        "key_theme": "Storage management and snapshot policy",
-        "recommended_action": "Implement a retention policy for snapshots and monitor the .bak/ directory growth.",
+        "key_theme": "Storage management and disk space optimization",
+        "recommended_action": "Implement a retention policy for snapshots and monitor disk usage to prevent unbounded growth of the .bak/ directory.",
         "via": "handoff"
       },
       "tools_and_security": {
@@ -111,7 +111,7 @@
         ],
         "headline": "Multiple tool execution and security issues in the tools_and_security cluster",
         "key_theme": "Tool execution failures, security misconfigurations, and type coercion issues",
-        "recommended_action": "Investigate and address the reported issues, including failure path handling, instance method binding, scope validation, type coercion, and typo handling in tool configurations.",
+        "recommended_action": "Investigate and address the identified issues in the tools_and_security cluster, focusing on tool execution failure paths, security misconfigurations, and type coercion problems.",
         "via": "handoff"
       },
       "memory_and_runtime": {
@@ -139,8 +139,8 @@
           1095
         ],
         "headline": "Documentation and DX issues in openminion and related tools",
-        "key_theme": "Documentation accuracy and clarity for openminion and its ecosystem",
-        "recommended_action": "Review and update the documentation to correct the mentioned issues, including command syntax, subcommand availability, and missing dependencies.",
+        "key_theme": "Documentation inaccuracies and missing information",
+        "recommended_action": "Review and update the documentation to correct the mentioned issues, including command syntax, required parameters, and missing dependencies.",
         "via": "handoff"
       }
     },
@@ -149,8 +149,9 @@
       "quorum_consensus_call",
       "write_issue_digest"
     ],
-    "gated_rows_written": 4,
-    "gated_rows_held": 6,
+    "consensus_calls_via_agent_turn": 10,
+    "gated_rows_written": 7,
+    "gated_rows_held": 3,
     "digest_written": {
       "digest.md": true,
       "digest.json": true,
@@ -166,11 +167,11 @@
       "details": {
         "tools": 106
       },
-      "timestamp": "2026-12-13T16:18:58.490174+00:00"
+      "timestamp": "2026-12-13T18:05:35.068249+00:00"
     },
     {
       "event": "apiruntime.booted",
-      "timestamp": "2026-12-13T16:18:58.490177+00:00"
+      "timestamp": "2026-12-13T18:05:35.068253+00:00"
     },
     {
       "event": "subagent.configured",
@@ -182,15 +183,15 @@
     {
       "event": "handoff.approval",
       "tool": "delegate_cluster_summary",
-      "approval_id": "27387c89-3b27-40e7-9288-2380ecec5063",
+      "approval_id": "740de958-6302-49c3-bae9-3edf416fbdc6",
       "decision": "allow_once"
     },
     {
       "event": "session.turn",
       "cluster": "providers_and_llm",
-      "run_id": "8aee424d35fa4f7d90579d15e4aab6a6",
-      "session_id": "quorum-92b71d1e8f",
-      "thread_id": "quorum-92b71d1e8f:3f164d6a88634c2b95b1e76f339d47a1",
+      "run_id": "74243998b57945a8a1e0f545159e2001",
+      "session_id": "quorum-537dd2348f",
+      "thread_id": "quorum-537dd2348f:7bbe3fdf7e4d4e26b7a395d481b65b00",
       "run_state": "completed",
       "resume": false
     },
@@ -198,8 +199,8 @@
       "event": "handoff.dispatched",
       "handoff": "delegate_cluster_summary",
       "cluster": "providers_and_llm",
-      "parent_run_id": "8aee424d35fa4f7d90579d15e4aab6a6",
-      "child_run_id": "270a6c3f71da4b84b13eb373dc70f367",
+      "parent_run_id": "74243998b57945a8a1e0f545159e2001",
+      "child_run_id": "d476663eef294542a7751c6eb8236ce0",
       "output": {
         "cluster_name": "providers_and_llm",
         "issue_numbers": [
@@ -208,22 +209,22 @@
         ],
         "headline": "LLM Tool Call Handling and Session Configuration Issues",
         "key_theme": "LLM Integration and Session Management",
-        "recommended_action": "Investigate Gemma 4 text tool call handling to ensure proper integration and configure Cortensor provider session_id to avoid unconfigured config probe.",
+        "recommended_action": "Investigate Gemma 4 text tool call handling to ensure proper integration and verify session configuration for Cortensor provider to prevent unconfigured config issues.",
         "via": "handoff"
       }
     },
     {
       "event": "handoff.approval",
       "tool": "delegate_cluster_summary",
-      "approval_id": "bcceb97b-0039-48cf-a61f-698cfc355926",
+      "approval_id": "1f08fd31-e862-4f0c-99fe-04a2a624438d",
       "decision": "allow_once"
     },
     {
       "event": "session.turn",
       "cluster": "cli_and_doctor",
-      "run_id": "16d5a4dfd938409ba4f590acf2073fc3",
-      "session_id": "quorum-92b71d1e8f",
-      "thread_id": "quorum-92b71d1e8f:e9a4302debeb494583332c1f03251bb9",
+      "run_id": "3e7b6eb4442b4548894dc06fd162273d",
+      "session_id": "quorum-537dd2348f",
+      "thread_id": "quorum-537dd2348f:7c8aae50ec884171b9c03ac3843055d1",
       "run_state": "completed",
       "resume": false
     },
@@ -231,8 +232,8 @@
       "event": "handoff.dispatched",
       "handoff": "delegate_cluster_summary",
       "cluster": "cli_and_doctor",
-      "parent_run_id": "16d5a4dfd938409ba4f590acf2073fc3",
-      "child_run_id": "05e71c59d7584b41a7c3d08f226e482b",
+      "parent_run_id": "3e7b6eb4442b4548894dc06fd162273d",
+      "child_run_id": "5234030f82ab4af9811d9b4e1b52c076",
       "output": {
         "cluster_name": "cli_and_doctor",
         "issue_numbers": [
@@ -243,23 +244,23 @@
           1089
         ],
         "headline": "Various CLI and database-related issues in openminion",
-        "key_theme": "Command-line interface improvements and database schema consistency",
-        "recommended_action": "Address each issue by reviewing the respective CLI commands and database schema to ensure consistency and correct error handling.",
+        "key_theme": "CLI functionality and database schema inconsistencies",
+        "recommended_action": "Investigate and address each issue individually, focusing on CLI improvements and database schema updates.",
         "via": "handoff"
       }
     },
     {
       "event": "handoff.approval",
       "tool": "delegate_cluster_summary",
-      "approval_id": "058f3b89-3d89-40f7-b835-c4c39edca9d9",
+      "approval_id": "10c8c7ca-adba-44ce-8307-0c85bd25beb6",
       "decision": "allow_once"
     },
     {
       "event": "session.turn",
       "cluster": "config_and_storage",
-      "run_id": "6c6e4203766d4c1880af207520939191",
-      "session_id": "quorum-92b71d1e8f",
-      "thread_id": "quorum-92b71d1e8f:b86670b5061c472ca6887bd792b0e47c",
+      "run_id": "f3fcb2b135c746628c8741d8719ce25a",
+      "session_id": "quorum-537dd2348f",
+      "thread_id": "quorum-537dd2348f:1e1a957e67644e8e983c9f0009e8c932",
       "run_state": "completed",
       "resume": false
     },
@@ -267,31 +268,31 @@
       "event": "handoff.dispatched",
       "handoff": "delegate_cluster_summary",
       "cluster": "config_and_storage",
-      "parent_run_id": "6c6e4203766d4c1880af207520939191",
-      "child_run_id": "b0d80c78cf154433b088a496492c7c13",
+      "parent_run_id": "f3fcb2b135c746628c8741d8719ce25a",
+      "child_run_id": "40fcc9e9666b482c97b9acea7c1ce2a3",
       "output": {
         "cluster_name": "config_and_storage",
         "issue_numbers": [
           1125
         ],
         "headline": "Storage: Uncontrolled growth of .bak/ directory due to frequent snapshots",
-        "key_theme": "Storage management and snapshot policy",
-        "recommended_action": "Implement a retention policy for snapshots and monitor the .bak/ directory growth.",
+        "key_theme": "Storage management and disk space optimization",
+        "recommended_action": "Implement a retention policy for snapshots and monitor disk usage to prevent unbounded growth of the .bak/ directory.",
         "via": "handoff"
       }
     },
     {
       "event": "handoff.approval",
       "tool": "delegate_cluster_summary",
-      "approval_id": "758b4bd1-03b3-4c45-9722-4cb6256ed0c2",
+      "approval_id": "dc0ee603-18f3-4a71-b743-99dd104c9d17",
       "decision": "allow_once"
     },
     {
       "event": "session.turn",
       "cluster": "tools_and_security",
-      "run_id": "49f89a4f56dc42e5b10d3d744a4b08b1",
-      "session_id": "quorum-92b71d1e8f",
-      "thread_id": "quorum-92b71d1e8f:2aaec42e41c84108b2c64591f1441cac",
+      "run_id": "262c8a8c13144eb2a3fbfd56f6469dc7",
+      "session_id": "quorum-537dd2348f",
+      "thread_id": "quorum-537dd2348f:ab3b73d847c148319906a2100931c545",
       "run_state": "completed",
       "resume": false
     },
@@ -299,8 +300,8 @@
       "event": "handoff.dispatched",
       "handoff": "delegate_cluster_summary",
       "cluster": "tools_and_security",
-      "parent_run_id": "49f89a4f56dc42e5b10d3d744a4b08b1",
-      "child_run_id": "38c31afd24a04b4f9c83915d9354759b",
+      "parent_run_id": "262c8a8c13144eb2a3fbfd56f6469dc7",
+      "child_run_id": "c9808d69a91247c4ac08de070e96c541",
       "output": {
         "cluster_name": "tools_and_security",
         "issue_numbers": [
@@ -313,22 +314,22 @@
         ],
         "headline": "Multiple tool execution and security issues in the tools_and_security cluster",
         "key_theme": "Tool execution failures, security misconfigurations, and type coercion issues",
-        "recommended_action": "Investigate and address the reported issues, including failure path handling, instance method binding, scope validation, type coercion, and typo handling in tool configurations.",
+        "recommended_action": "Investigate and address the identified issues in the tools_and_security cluster, focusing on tool execution failure paths, security misconfigurations, and type coercion problems.",
         "via": "handoff"
       }
     },
     {
       "event": "handoff.approval",
       "tool": "delegate_cluster_summary",
-      "approval_id": "6918d123-6f4e-4a58-b939-43ac8851fceb",
+      "approval_id": "f1e8e89b-2a73-44af-9b79-990259220a7d",
       "decision": "allow_once"
     },
     {
       "event": "session.turn",
       "cluster": "memory_and_runtime",
-      "run_id": "e959bc3d5aa64457a42daa2894d1d475",
-      "session_id": "quorum-92b71d1e8f",
-      "thread_id": "quorum-92b71d1e8f:7d806876d37446dda6f949de30bb72dc",
+      "run_id": "1d0f906632f24f999d700b4cf90b8e98",
+      "session_id": "quorum-537dd2348f",
+      "thread_id": "quorum-537dd2348f:d51e5d9c4c3d4a3badfbdb3582091655",
       "run_state": "completed",
       "resume": false
     },
@@ -336,8 +337,8 @@
       "event": "handoff.dispatched",
       "handoff": "delegate_cluster_summary",
       "cluster": "memory_and_runtime",
-      "parent_run_id": "e959bc3d5aa64457a42daa2894d1d475",
-      "child_run_id": "ef2ab14082c544efbf277471d82f5e4a",
+      "parent_run_id": "1d0f906632f24f999d700b4cf90b8e98",
+      "child_run_id": "72cd4fabe7d5490abcdc9ad002502967",
       "output": {
         "cluster_name": "memory_and_runtime",
         "issue_numbers": [
@@ -357,15 +358,15 @@
     {
       "event": "handoff.approval",
       "tool": "delegate_cluster_summary",
-      "approval_id": "3ed5ea4e-6960-4bbd-8680-516d9485a341",
+      "approval_id": "8ec6954c-2550-4dcb-a809-39c65489c809",
       "decision": "allow_once"
     },
     {
       "event": "session.turn",
       "cluster": "docs_and_dx",
-      "run_id": "d2ccebdd823044888e4047bc470a6093",
-      "session_id": "quorum-92b71d1e8f",
-      "thread_id": "quorum-92b71d1e8f:abb1b419e0a549308c127f9f904ec709",
+      "run_id": "80975cecf75a424699433f0fcf2d9bf9",
+      "session_id": "quorum-537dd2348f",
+      "thread_id": "quorum-537dd2348f:31ba946c8a69404eab4a4d486b781607",
       "run_state": "completed",
       "resume": false
     },
@@ -373,8 +374,8 @@
       "event": "handoff.dispatched",
       "handoff": "delegate_cluster_summary",
       "cluster": "docs_and_dx",
-      "parent_run_id": "d2ccebdd823044888e4047bc470a6093",
-      "child_run_id": "be545ebb1b4e43fca5c8b5b95558faef",
+      "parent_run_id": "80975cecf75a424699433f0fcf2d9bf9",
+      "child_run_id": "c5d022889c7d4575829392e8475e2d98",
       "output": {
         "cluster_name": "docs_and_dx",
         "issue_numbers": [
@@ -385,8 +386,8 @@
           1095
         ],
         "headline": "Documentation and DX issues in openminion and related tools",
-        "key_theme": "Documentation accuracy and clarity for openminion and its ecosystem",
-        "recommended_action": "Review and update the documentation to correct the mentioned issues, including command syntax, subcommand availability, and missing dependencies.",
+        "key_theme": "Documentation inaccuracies and missing information",
+        "recommended_action": "Review and update the documentation to correct the mentioned issues, including command syntax, required parameters, and missing dependencies.",
         "via": "handoff"
       }
     },
@@ -394,104 +395,224 @@
       "event": "tool.executed",
       "tool_name": "fetch_openminion_issues",
       "scope": "READ_ONLY",
-      "call_id": "call-fetch-quorum-92b71d1e8f",
+      "call_id": "call-fetch-quorum-537dd2348f",
       "ok": true
+    },
+    {
+      "event": "session.turn",
+      "agent": "quorum_gate",
+      "claim_id": "cluster-providers_and_llm",
+      "run_id": "d7cd993e032640ed978d74171106155b",
+      "session_id": "quorum-537dd2348f-gate",
+      "thread_id": "quorum-537dd2348f-gate:618e26bb7f6846d4880e07434a5c7146",
+      "run_state": "completed"
     },
     {
       "event": "tool.executed",
       "tool_name": "quorum_consensus_call",
       "scope": "READ_ONLY",
-      "call_id": "call-quorum-1",
+      "via": "agent_turn",
+      "agent": "quorum_gate",
+      "run_id": "d7cd993e032640ed978d74171106155b",
+      "call_id": "d7cd993e032640ed978d74171106155b:quorum_consensus_call:1",
       "claim_id": "cluster-providers_and_llm",
       "status": "VERIFIED",
       "score": 0.7856,
       "ok": true
     },
     {
-      "event": "tool.executed",
-      "tool_name": "quorum_consensus_call",
-      "scope": "READ_ONLY",
-      "call_id": "call-quorum-2",
+      "event": "session.turn",
+      "agent": "quorum_gate",
       "claim_id": "cluster-cli_and_doctor",
-      "status": "UNVERIFIED",
-      "score": 0.6544,
-      "ok": true
+      "run_id": "5b9cedcf4332411c9ebce1ec24a03143",
+      "session_id": "quorum-537dd2348f-gate",
+      "thread_id": "quorum-537dd2348f-gate:6869d0c20487420f8c3cf45f5e60180d",
+      "run_state": "completed"
     },
     {
       "event": "tool.executed",
       "tool_name": "quorum_consensus_call",
       "scope": "READ_ONLY",
-      "call_id": "call-quorum-3",
+      "via": "agent_turn",
+      "agent": "quorum_gate",
+      "run_id": "5b9cedcf4332411c9ebce1ec24a03143",
+      "call_id": "5b9cedcf4332411c9ebce1ec24a03143:quorum_consensus_call:2",
+      "claim_id": "cluster-cli_and_doctor",
+      "status": "UNVERIFIED",
+      "score": 0.6509,
+      "ok": true
+    },
+    {
+      "event": "session.turn",
+      "agent": "quorum_gate",
+      "claim_id": "cluster-config_and_storage",
+      "run_id": "e8b35db2b8304db18923e9b7429cee6f",
+      "session_id": "quorum-537dd2348f-gate",
+      "thread_id": "quorum-537dd2348f-gate:09730e540e9841d0a9754d820e460784",
+      "run_state": "completed"
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "via": "agent_turn",
+      "agent": "quorum_gate",
+      "run_id": "e8b35db2b8304db18923e9b7429cee6f",
+      "call_id": "e8b35db2b8304db18923e9b7429cee6f:quorum_consensus_call:3",
       "claim_id": "cluster-config_and_storage",
       "status": "VERIFIED",
       "score": 0.9632,
       "ok": true
     },
     {
-      "event": "tool.executed",
-      "tool_name": "quorum_consensus_call",
-      "scope": "READ_ONLY",
-      "call_id": "call-quorum-4",
+      "event": "session.turn",
+      "agent": "quorum_gate",
       "claim_id": "cluster-tools_and_security",
-      "status": "UNVERIFIED",
-      "score": 0.665,
-      "ok": true
+      "run_id": "447103c9c2984b938a22814e693cca7d",
+      "session_id": "quorum-537dd2348f-gate",
+      "thread_id": "quorum-537dd2348f-gate:ecc49bf7a3d141f9bf8b81a9f1dabfea",
+      "run_state": "completed"
     },
     {
       "event": "tool.executed",
       "tool_name": "quorum_consensus_call",
       "scope": "READ_ONLY",
-      "call_id": "call-quorum-5",
+      "via": "agent_turn",
+      "agent": "quorum_gate",
+      "run_id": "447103c9c2984b938a22814e693cca7d",
+      "call_id": "447103c9c2984b938a22814e693cca7d:quorum_consensus_call:4",
+      "claim_id": "cluster-tools_and_security",
+      "status": "VERIFIED",
+      "score": 0.9693,
+      "ok": true
+    },
+    {
+      "event": "session.turn",
+      "agent": "quorum_gate",
       "claim_id": "cluster-memory_and_runtime",
-      "status": "UNVERIFIED",
-      "score": 0.9038,
-      "ok": true
+      "run_id": "18aff31dc0c04bd5a1d057a89f917c53",
+      "session_id": "quorum-537dd2348f-gate",
+      "thread_id": "quorum-537dd2348f-gate:ec54ce04a5da4d9da6b1f7bc399e9810",
+      "run_state": "completed"
     },
     {
       "event": "tool.executed",
       "tool_name": "quorum_consensus_call",
       "scope": "READ_ONLY",
-      "call_id": "call-quorum-6",
+      "via": "agent_turn",
+      "agent": "quorum_gate",
+      "run_id": "18aff31dc0c04bd5a1d057a89f917c53",
+      "call_id": "18aff31dc0c04bd5a1d057a89f917c53:quorum_consensus_call:5",
+      "claim_id": "cluster-memory_and_runtime",
+      "status": "VERIFIED",
+      "score": 0.6992,
+      "ok": true
+    },
+    {
+      "event": "session.turn",
+      "agent": "quorum_gate",
       "claim_id": "cluster-docs_and_dx",
-      "status": "UNVERIFIED",
-      "score": 0.6608,
-      "ok": true
+      "run_id": "340f47420f8346969f8dc1fed680cb05",
+      "session_id": "quorum-537dd2348f-gate",
+      "thread_id": "quorum-537dd2348f-gate:6514d818066b45e8aa1d34713d1a73f6",
+      "run_state": "completed"
     },
     {
       "event": "tool.executed",
       "tool_name": "quorum_consensus_call",
       "scope": "READ_ONLY",
-      "call_id": "call-quorum-7",
+      "via": "agent_turn",
+      "agent": "quorum_gate",
+      "run_id": "340f47420f8346969f8dc1fed680cb05",
+      "call_id": "340f47420f8346969f8dc1fed680cb05:quorum_consensus_call:6",
+      "claim_id": "cluster-docs_and_dx",
+      "status": "VERIFIED",
+      "score": 0.9643,
+      "ok": true
+    },
+    {
+      "event": "session.turn",
+      "agent": "quorum_gate",
+      "claim_id": "issue-1141",
+      "run_id": "f41978be64de4d23a72d24ef3e013132",
+      "session_id": "quorum-537dd2348f-gate",
+      "thread_id": "quorum-537dd2348f-gate:3d11908f562f46158a6a7242b8ca87a5",
+      "run_state": "completed"
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "via": "agent_turn",
+      "agent": "quorum_gate",
+      "run_id": "f41978be64de4d23a72d24ef3e013132",
+      "call_id": "f41978be64de4d23a72d24ef3e013132:quorum_consensus_call:7",
       "claim_id": "issue-1141",
       "status": "UNVERIFIED",
       "score": 0.2,
       "ok": true
     },
     {
+      "event": "session.turn",
+      "agent": "quorum_gate",
+      "claim_id": "issue-1133",
+      "run_id": "d5bc0599aca649abb0fa751396326287",
+      "session_id": "quorum-537dd2348f-gate",
+      "thread_id": "quorum-537dd2348f-gate:2d1e6f4f13de4097992c60370e519dc7",
+      "run_state": "completed"
+    },
+    {
       "event": "tool.executed",
       "tool_name": "quorum_consensus_call",
       "scope": "READ_ONLY",
-      "call_id": "call-quorum-8",
+      "via": "agent_turn",
+      "agent": "quorum_gate",
+      "run_id": "d5bc0599aca649abb0fa751396326287",
+      "call_id": "d5bc0599aca649abb0fa751396326287:quorum_consensus_call:8",
       "claim_id": "issue-1133",
       "status": "VERIFIED",
-      "score": 0.9734,
+      "score": 0.9701,
       "ok": true
+    },
+    {
+      "event": "session.turn",
+      "agent": "quorum_gate",
+      "claim_id": "issue-1121",
+      "run_id": "bffc9b3dd2ea40c08e53ec6a6edfc784",
+      "session_id": "quorum-537dd2348f-gate",
+      "thread_id": "quorum-537dd2348f-gate:45721260109d42bd988ee10fa5712aa7",
+      "run_state": "completed"
     },
     {
       "event": "tool.executed",
       "tool_name": "quorum_consensus_call",
       "scope": "READ_ONLY",
-      "call_id": "call-quorum-9",
+      "via": "agent_turn",
+      "agent": "quorum_gate",
+      "run_id": "bffc9b3dd2ea40c08e53ec6a6edfc784",
+      "call_id": "bffc9b3dd2ea40c08e53ec6a6edfc784:quorum_consensus_call:9",
       "claim_id": "issue-1121",
       "status": "VERIFIED",
-      "score": 0.679,
+      "score": 0.987,
       "ok": true
+    },
+    {
+      "event": "session.turn",
+      "agent": "quorum_gate",
+      "claim_id": "issue-1103",
+      "run_id": "c0358cfb1e1b4f1b909a4b90b0af66c7",
+      "session_id": "quorum-537dd2348f-gate",
+      "thread_id": "quorum-537dd2348f-gate:a32c00fa71004ce88f2ec82efb4b80f0",
+      "run_state": "completed"
     },
     {
       "event": "tool.executed",
       "tool_name": "quorum_consensus_call",
       "scope": "READ_ONLY",
-      "call_id": "call-quorum-10",
+      "via": "agent_turn",
+      "agent": "quorum_gate",
+      "run_id": "c0358cfb1e1b4f1b909a4b90b0af66c7",
+      "call_id": "c0358cfb1e1b4f1b909a4b90b0af66c7:quorum_consensus_call:10",
       "claim_id": "issue-1103",
       "status": "UNVERIFIED",
       "score": 0.6,
@@ -503,18 +624,6 @@
       "claims": [
         {
           "claim_id": "cluster-cli_and_doctor",
-          "status": "UNVERIFIED"
-        },
-        {
-          "claim_id": "cluster-tools_and_security",
-          "status": "UNVERIFIED"
-        },
-        {
-          "claim_id": "cluster-memory_and_runtime",
-          "status": "UNVERIFIED"
-        },
-        {
-          "claim_id": "cluster-docs_and_dx",
           "status": "UNVERIFIED"
         },
         {
@@ -530,7 +639,7 @@
     {
       "event": "claim_summary.turn",
       "agent": "claim_summary",
-      "session_id": "quorum-92b71d1e8f"
+      "session_id": "quorum-537dd2348f"
     },
     {
       "event": "claim_summary.rejected",
@@ -545,7 +654,7 @@
     {
       "event": "tool.approval_allowed_and_written",
       "tool_name": "write_issue_digest",
-      "grant_id": "74451f7f-4b48-4d18-b0ca-11f981321cdf",
+      "grant_id": "1e47f6b7-e2bc-46cd-a00d-e854e420a8ca",
       "written_path": "evidence/live-local-tworun/run1/gated_verified_digest.md"
     },
     {
@@ -554,7 +663,7 @@
       "filename": "digest.md",
       "initial_policy_decision": "REQUIRE_CONFIRM",
       "decision": "allow_once",
-      "grant_id": "89d931e8-ccab-4375-bc5f-cf9cea81ce15",
+      "grant_id": "f590d53b-d338-4a33-9cec-d78d1ea8a87e",
       "tool_ok": true,
       "blocked_error": null,
       "file_written": true
@@ -565,7 +674,7 @@
       "filename": "digest.json",
       "initial_policy_decision": "REQUIRE_CONFIRM",
       "decision": "allow_once",
-      "grant_id": "436810e0-04d8-416b-a78b-eb28942596b5",
+      "grant_id": "d098cb62-a53b-4137-a521-60a15f0b06b0",
       "tool_ok": true,
       "blocked_error": null,
       "file_written": true
@@ -576,7 +685,7 @@
       "filename": "workbench.html",
       "initial_policy_decision": "REQUIRE_CONFIRM",
       "decision": "allow_once",
-      "grant_id": "b3acce15-059a-4efc-a855-90c929589dad",
+      "grant_id": "44ec10c2-1c3a-4bf1-a60a-33c83f502673",
       "tool_ok": true,
       "blocked_error": null,
       "file_written": true
@@ -586,7 +695,7 @@
       "bundle": "memory_bundle.json",
       "item_count": 1,
       "claim_statuses": 10,
-      "timestamp": "2026-12-13T16:26:49.173234+00:00"
+      "timestamp": "2026-12-13T18:16:43.774120+00:00"
     }
   ]
 }

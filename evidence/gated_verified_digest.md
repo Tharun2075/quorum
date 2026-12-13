@@ -1,6 +1,7 @@
 - [VERIFIED] cluster-providers_and_llm: The OpenMinion SDK leaks Gemma 4 tool calls in subagent runs due to lack of detection and parsing for its native call syntax, and the Cortensor provider incorrectly reports a configured session when no session_id is set.
-- [VERIFIED] cluster-config_and_storage: The storage subsystem causes unbounded growth of `.bak/` directories because Agent runs snapshot policy.db and authored_tools/store.sqlite even when the schema is already at head (1125).
-- [VERIFIED] cluster-tools_and_security: The 'tools_and_security' subsystem has multiple issues in openminion 0.1.26, including failure to handle policy denials, incorrect error reporting, and improper scope validation.
+- [VERIFIED] cluster-config_and_storage: The storage subsystem causes unbounded growth of `.bak/` directories because Agent runs snapshot policy.db and authored_tools/store.sqlite even when the schema is at head (1125).
+- [VERIFIED] cluster-tools_and_security: The tools subsystem has issues related to execution path loss (1137), incorrect instance method binding (1131), silent scope escalation from lowercase strings (1124), JSON coercion failures for optional arguments (1116), and silent risk downgrades from misspelled scope strings (1105).
+- [VERIFIED] cluster-docs_and_dx [priority disputed: P2 2/3, P3 1/3 (local-standin-m1)]: The docs_and_dx subsystem has issues with documentation accuracy and missing context for commands and metadata, affecting user experience and reliability.
 - [VERIFIED] issue-1133: Issue #1133 reports that the Cortensor provider uses a default session_id=1, causing the doctor session probe to pass even when the config is unconfigured.
-- [VERIFIED] issue-1121: Issue #1121 reports the need to add a read-only `openminion import claude-code --dry-run` planner to report the migration plan without writing data.
-<!-- 5 claim(s) held for review in held_claims.md; not written here -->
+- [VERIFIED] issue-1121 [priority disputed: P3 2/3, P2 1/3 (local-standin-m1)]: Issue #1121 proposes adding a `openminion import claude-code --dry-run` planner to read a user's accumulated changes in Claude Code without performing any actual import, providing a migration plan.
+<!-- 4 claim(s) held for review in held_claims.md; not written here -->

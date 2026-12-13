@@ -252,8 +252,9 @@ def block_sdk(main, write, resume, ranges) -> str:
 
 
 def block_split(main) -> str:
+    # The hero is the injected split call, the same call the workbench screenshots and the film show.
     split = sorted((r for r in main["recs"] if r["status"] == "UNVERIFIED"),
-                   key=lambda r: (bool((r.get("replay_inputs") or {}).get("injected_split")), -r["call_index"]))[0]
+                   key=lambda r: (not (r.get("replay_inputs") or {}).get("injected_split"), r["call_index"]))[0]
     groups: dict[str, list[str]] = collections.defaultdict(list)
     for m in split.get("miners") or []:
         groups[_label(m.get("output"))].append(f"`{m.get('model')}`")
@@ -317,6 +318,7 @@ def _subs(f) -> dict[str, list[tuple[str, str]]]:
         ],
         "STATUS.md": common + [
             (rf"-> \*\*\d+ passed\*\* \(`{DATE}`\)", f"-> **{t['passed']} passed** (`{t['date']}`)"),
+            (r"^Last verified: `[^`]+`(?: \(date of the last `\./scripts/verify\.sh`, from `evidence/verify_run\.txt`\))?", f"Last verified: `{t['date']}` (date of the last `./scripts/verify.sh`, from `evidence/verify_run.txt`)"),
             (rf"headline local run `{SID}`", f"headline local run `{m['sid']}`"),
             (rf"`handoff\.dispatched` in run `{SID}`", f"`handoff.dispatched` in run `{m['sid']}`"),
         ],
@@ -340,15 +342,15 @@ _UT, _SF = "tests/test_upstream_issues.py", "tests/test_sdk_findings.py"
 ANCHOR_SPEC = [
     ("#1131", "tools/decorator.py", "def tool(", f"{_UT}::test_issue_1131_tool_decorator_on_instance_method_never_binds_self", "binds `self` for methods", "_ToolMethod"),
     ("#1131", "tools/decorator.py", "def _wrap(", f"{_UT}::test_issue_1131_tool_decorator_on_instance_method_never_binds_self", "binds `self` for methods", "_ToolMethod"),
-    ("#1132", "modules/memory/portability/bundle.py", "bundle.version", f"{_UT}::test_issue_1132_import_bundle_reports_items_but_stores_nothing", "`imported: False`, rejects unknown version", '"imported": False'),
+    ("#1132", "modules/memory/portability/bundle.py", 'trust_mode: str = "direct",', f"{_UT}::test_issue_1132_import_bundle_reports_items_but_stores_nothing", "docstring only: says it never applies and points to `MemoryService.import_bundle_snapshot`", "import_bundle_snapshot"),
     ("#1133", "base/config/providers.py", "session_id: int = 1", f"{_SF}::test_finding_cortensor_default_session_id_1_false_passes_probe", "default `session_id` stays 1; records whether it was set explicitly", "session_id_explicit"),
     ("#1133", "services/health/probes.py", "def _resolve_cortensor_session_candidates(", f"{_SF}::test_finding_cortensor_default_session_id_1_false_passes_probe", "probe reports a defaulted session as not configured", "session_id_explicit"),
     ("#1134", "api/core/bootstrap.py", "class RuntimeBootstrapMixin", f"{_SF}::test_finding_api_runtime_lacks_context_manager_protocol", "adds `__enter__`/`__exit__` to the bootstrap mixin", "def __enter__"),
     ("#1137", "modules/tool/runtime/registry_toolspec.py", "def _tool_result_from_payload(", f"{_UT}::test_issue_1137b_failed_tool_execution_result_reported_as_ok", "(B) rejects a handler's `ToolExecutionResult` return", "TOOL_HANDLER_RETURN_UNSUPPORTED"),
     ("#1137", "modules/tool/runtime/registry_toolspec.py", "enforce_watch_target_binding(", f"{_UT}::test_issue_1137a_watch_target_mismatch_raises_out_of_execute_calls", "(A) binding mismatch returns the existing denial before effects", "enforce_watch_target_binding(validated_args"),
-    ("#1138", "modules/memory/portability/merger.py", '"normalized_key_conflict"', f"{_UT}::test_issue_1138a_supersede_import_leaves_both_versions_active", "(A) exact-id conflict supersedes", "exact_id_conflict"),
-    ("#1138", "modules/memory/portability/merger.py", "supersede_by_contradiction(", f"{_UT}::test_issue_1138a_supersede_import_leaves_both_versions_active", "(A) exact-id conflict supersedes", "exact_id_conflict"),
-    ("#1138", "modules/memory/portability/service.py", "if not include_candidates:", f"{_UT}::test_issue_1138b_full_export_empty_scopes_drops_candidates", "(B) `scopes=[]` exports all candidates", "candidate_list"),
+    ("#1138a", "modules/memory/portability/merger.py", '"normalized_key_conflict"', f"{_UT}::test_issue_1138a_supersede_import_leaves_both_versions_active", "(A) supersede only on an exact-id conflict; error/skip/dry-run unchanged", "exact_id_conflict"),
+    ("#1138a", "modules/memory/portability/merger.py", "supersede_by_contradiction(", f"{_UT}::test_issue_1138a_supersede_import_leaves_both_versions_active", "(A) supersede only on an exact-id conflict; error/skip/dry-run unchanged", "exact_id_conflict"),
+    ("#1138b", "modules/memory/portability/service.py", "if not include_candidates:", f"{_UT}::test_issue_1138b_full_export_empty_scopes_drops_candidates", "(B) `scopes=[]` lists candidates through the existing `candidate_list`", "candidate_list"),
     ("F2", "modules/llm/providers/cortensor/adapter.py", 'return f"{normalized}/chat/completions"', f"{_SF}::test_finding_cortensor_openai_chat_url_retains_api_v2_prefix", "drops the `/api/v2` prefix", "/api/v2"),
     ("F3", "services/runtime/ingress/types.py", "def stream(", f"{_SF}::test_finding_runtime_turn_handle_stream_ignores_default_timeout_s", "passes the default `timeout_s`", "effective_timeout"),
 ]
@@ -402,11 +404,12 @@ def anchor_rows(patch: Path = PATCH) -> list[dict]:
 
 UPSTREAM_ROWS = [
     ('1131', '[issue-1131.diff](issue-1131.diff)', '[#1131](https://github.com/openminion/openminion/issues/1131) `@tool` on an instance method never binds `self`', '`decorator.py`: a `_ToolMethod` descriptor binds `self` when the decorated function is reached through an instance; plain functions are unchanged', 'new `test_tool_on_instance_method_binds_self` fails on dev, passes with the diff; `tests/tools` + `tests/api` agent suites: 2 failed / 2724 passed on dev, 2 failed / 2725 passed with the diff (the same 2 tests fail before and after)'),
-    ('1132', '[issue-1132.diff](issue-1132.diff)', '[#1132](https://github.com/openminion/openminion/issues/1132) `import_bundle()` stores nothing', '`bundle.py`: result gets `"imported": False`, docstring points to `MemoryService.import_bundle_snapshot`, unknown `bundle.version` raises `InvalidArgumentError`; 3 tests', 'dev 3 failed 6 passed -> 9 passed; suite none new except 2 known load flakes (pass 3/3 alone)'),
+    ('1132', '[issue-1132.diff](issue-1132.diff)', '[#1132](https://github.com/openminion/openminion/issues/1132) `import_bundle()` stores nothing', '`bundle.py`: docstring only: says the helper plans and never applies, and points to the existing `MemoryService.import_bundle_snapshot` path; result shape and accepted versions unchanged (version readers stay with #1038); 1 docstring test', '`tests/memory/test_public_portability.py`: 8 passed with this diff alone on dev 8744a8a; full CI in `make-ci-check.log`'),
     ('1133', '[issue-1133.diff](issue-1133.diff)', '[#1133](https://github.com/openminion/openminion/issues/1133) default `session_id=1` passes the doctor probe', 'default `session_id` stays 1; the parser records whether `session_id` was set explicitly (`session_id_explicit`, not compared, not in repr) and the session probe reports a defaulted 1 as "not configured" instead of probing it', 'new doctor test fails on dev, passes with the diff; targeted files green (159 passed with the dev bundle); full suite in `make-ci-check.log`'),
     ('1134', '[issue-1134.diff](issue-1134.diff)', '[#1134](https://github.com/openminion/openminion/issues/1134) `APIRuntime` has no `with`', '`api/core/bootstrap.py`: `__enter__`/`__exit__` on `RuntimeBootstrapMixin` (calls `close()`), so `api/runtime.py` keeps its size and complexity baseline', 'new `test_api_runtime` test fails on dev, passes with the diff; `api_layout` OK'),
     ('1137', '[issue-1137.diff](issue-1137.diff)', '[#1137](https://github.com/openminion/openminion/issues/1137) ToolSpec execution loses two failure paths', '`registry_toolspec.py`: (A) the binding check runs before any effect and a mismatch returns the existing `POLICY_DENIED` result from the same `ToolRuntimeError` path; (B) a handler that returns a `ToolExecutionResult` is rejected with `TOOL_HANDLER_RETURN_UNSUPPORTED` (mapping returns unchanged)', '2 new tests fail on dev, pass with the diff; `execute_tool_spec_call` stays under 100 LOC'),
-    ('1138', '[issue-1138.diff](issue-1138.diff)', '[#1138](https://github.com/openminion/openminion/issues/1138) supersede import and empty-scope export', '`merger.py`: exact-id conflict in preserve mode supersedes the old record; `service.py`: `scopes=[]` exports all candidates; the merge branch moves into `_direct_conflict` / `_store_direct_record` so `_import_direct_mode` is 155 LOC (baseline lowered 163 -> 155, never raised)', 'dev 2 failed 1 passed -> 8 passed; suite none new except the same 2 load flakes'),
+    ('1138a', '[issue-1138a.diff](issue-1138a.diff)', '[#1138](https://github.com/openminion/openminion/issues/1138) part A: supersede import leaves both versions active', '`merger.py`: supersede only when the record is an exact-id conflict in preserve mode; identical re-import, `error`/`skip`/`dry_run` and normalized-key conflicts unchanged; the merge branch moves into `_direct_conflict` / `_store_direct_record` so `_import_direct_mode` is 155 LOC (baseline lowered, never raised)', '`tests/memory/test_memory_export_import.py`: 8 passed with this diff alone on dev 8744a8a; full CI in `make-ci-check.log`'),
+    ('1138b', '[issue-1138b.diff](issue-1138b.diff)', '[#1138](https://github.com/openminion/openminion/issues/1138) part B: empty-scope export drops candidates', '`service.py`: `scopes=[]` with `include_candidates=True` lists candidates through the existing `candidate_list` API with no scope filter; scoped exports and `include_candidates=False` unchanged; no backend change', '`tests/memory/test_memory_export_import.py`: 6 passed with this diff alone on dev 8744a8a; full CI in `make-ci-check.log`'),
 ]
 
 
@@ -428,7 +431,9 @@ def block_anchors(rows) -> str:
            "|---|---|---|---|---|---|"]
     for r in rows:
         n = r["issue"].lstrip("#")
-        issue = _FINDING.get(r["issue"]) or f"[{r['issue']}]({_ISSUE}{n})"
+        num, part = re.sub(r"\D", "", n), re.sub(r"\d", "", n)
+        label = f"#{num}" + (f" part {part.upper()}" if part else "")
+        issue = _FINDING.get(r["issue"]) or f"[{label}]({_ISSUE}{num})"
         per = (f"`issue-{n}.diff`" if (PATCH.parent / f"issue-{n}.diff").exists() else
                "no per-issue diff")
         state = "open upstream, fix not merged" if r["issue"].startswith("#") else "not filed"

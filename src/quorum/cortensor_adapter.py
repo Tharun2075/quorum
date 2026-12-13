@@ -656,7 +656,7 @@ class CortensorConsensusClient:
             "Content-Type": "application/json",
             "Authorization": f"Bearer {target.get('api_key', self.config.local_api_key)}",
         }
-        req_id = f"local-fb-{call_index}-m{miner_slot}-{uuid.uuid4().hex[:8]}"
+        req_id = f"local-standin-{call_index}-m{miner_slot}-{uuid.uuid4().hex[:8]}"
         payload = {
             "model": target["model"],
             "messages": [
@@ -836,7 +836,7 @@ class CortensorConsensusClient:
         )
         return fb.model_copy(update={
             "miner_id": f"STANDIN-m{miner_slot}",
-            "model": f"FALLBACK:{fb.model}",
+            "model": f"stand-in:{fb.model}",
             "standin_reason": f"portal {model} -> local stand-in: {reason}"[:300],
         })
 

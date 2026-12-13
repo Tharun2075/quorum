@@ -1,15 +1,16 @@
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 13c167e5..65c40056 100644
+index 13c167e5..fbc0e21c 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -7,6 +7,10 @@ This file tracks package-facing release notes for `openminion`.
+@@ -7,6 +7,11 @@ This file tracks package-facing release notes for `openminion`.
  
  ## Unreleased
  
-+- Fixed memory bundle portability: a direct `conflict_mode="supersede"` import
-+  with a preserved id that already exists now supersedes the displaced record
-+  instead of leaving both active, and an unscoped export with
-+  `include_candidates=True` now includes every candidate. (Refs #1138)
++- Fixed direct memory bundle import with `conflict_mode="supersede"`: when a
++  changed record's preserved id already exists, the existing record is now
++  superseded by the imported one instead of both staying active. Identical
++  re-imports, `error`/`skip`/`dry_run` and normalized-key conflicts are
++  unchanged (Refs #1138, part A).
  - Documented how `runtime.mcp_publish` selects tools: an omitted or empty
    `include_tools` behaves like `["*"]` and publishes every eligible runtime
    tool, `exclude_tools` wins over `include_tools`, and nothing is published
@@ -27,10 +28,10 @@ index 39d465f7..2fb3f1d3 100644
  src/openminion/modules/memory/runtime/session_lifecycle.py	SessionLifecycleMixin._format_session_summaries	247	current over-threshold method baseline; ratchet downward via LCPA/HRDS precision lanes
  src/openminion/modules/memory/runtime/staging.py	stage_extracted_candidates	147	current over-threshold method baseline; ratchet downward via LCPA/HRDS precision lanes
 diff --git a/src/openminion/modules/memory/portability/merger.py b/src/openminion/modules/memory/portability/merger.py
-index d1c029d6..75f9a1ff 100644
+index d1c029d6..79120d4a 100644
 --- a/src/openminion/modules/memory/portability/merger.py
 +++ b/src/openminion/modules/memory/portability/merger.py
-@@ -323,6 +323,55 @@ class MemoryMerger:
+@@ -323,6 +323,57 @@ class MemoryMerger:
              rewrites=dict(options.scope_rewrites),
          )
  
@@ -69,6 +70,8 @@ index d1c029d6..75f9a1ff 100644
 +        if dry_run:
 +            return record.id
 +        self._service._store.put(record)  # noqa: SLF001
++        # Reached only for conflict_mode="supersede" with changed content:
++        # error/skip return earlier and identical records are skipped.
 +        if not conflict_target or conflict_target == record.id:
 +            return record.id
 +        if conflict_reason == "exact_id_conflict":
@@ -86,7 +89,7 @@ index d1c029d6..75f9a1ff 100644
      def _import_direct_mode(
          self,
          *,
-@@ -365,14 +414,13 @@ class MemoryMerger:
+@@ -365,14 +416,13 @@ class MemoryMerger:
                      skipped_records += 1
                      continue
  
@@ -108,7 +111,7 @@ index d1c029d6..75f9a1ff 100644
  
              if conflict_reason is not None and options.conflict_mode == "error":
                  conflicts.append(
-@@ -389,19 +437,12 @@ class MemoryMerger:
+@@ -389,19 +439,12 @@ class MemoryMerger:
                  skipped_records += 1
                  continue
  
@@ -134,24 +137,11 @@ index d1c029d6..75f9a1ff 100644
              imported_records += 1
  
          if conflicts:
-diff --git a/src/openminion/modules/memory/portability/service.py b/src/openminion/modules/memory/portability/service.py
-index 6b63a6eb..3df01ba7 100644
---- a/src/openminion/modules/memory/portability/service.py
-+++ b/src/openminion/modules/memory/portability/service.py
-@@ -117,6 +117,8 @@ class MemoryBundleServiceOps:
-     ) -> list[Any]:
-         if not include_candidates:
-             return []
-+        if not normalized_scopes:
-+            return list(self._service.candidate_list(CandidateListOptions(limit=None)))
-         candidates: list[Any] = []
-         for scope in normalized_scopes:
-             candidates.extend(
 diff --git a/tests/memory/test_memory_export_import.py b/tests/memory/test_memory_export_import.py
-index cd462285..fc965ab4 100644
+index cd462285..b24ec298 100644
 --- a/tests/memory/test_memory_export_import.py
 +++ b/tests/memory/test_memory_export_import.py
-@@ -255,3 +255,67 @@ def test_candidate_mode_import_stages_records_and_skips_durable_sections() -> No
+@@ -255,3 +255,63 @@ def test_candidate_mode_import_stages_records_and_skips_durable_sections() -> No
      assert len(candidates) == 2
      records = service.list(ListQueryOptions(scopes=["agent:source"], limit=None))
      assert records == []
@@ -198,24 +188,20 @@ index cd462285..fc965ab4 100644
 +    assert [record.content for record in active] == ["old"]
 +
 +
-+def test_unscoped_export_includes_all_candidates() -> None:
++def test_direct_import_exact_id_conflict_error_skip_and_dry_run_unchanged() -> None:
++    service, result = _import_over_existing("error", _record("mem_1", "new"))
++    assert result.applied is False
++    assert [c["reason"] for c in result.conflicts] == ["exact_id_conflict"]
++    service, result = _import_over_existing("skip", _record("mem_1", "new"))
++    assert service._store.get("mem_1").content == "old"  # noqa: SLF001
 +    service = _service()
-+    service.stage_candidate(
-+        scope="project:p1", record_type="fact", title="a", content="A"
++    service._store.put(_record("mem_1", "old"))  # noqa: SLF001
++    service.import_bundle_snapshot(
++        MemoryBundleSnapshot(manifest={}, records=[_record("mem_1", "new")]),
++        MemoryBundleImportOptions(
++            trust_mode="direct", conflict_mode="supersede", dry_run=True
++        ),
 +    )
-+    service.stage_candidate(scope="agent:x", record_type="fact", title="b", content="B")
-+
-+    full = service.export_bundle_snapshot(
-+        MemoryBundleExportOptions(scopes=[], include_candidates=True)
-+    )
-+    scoped = service.export_bundle_snapshot(
-+        MemoryBundleExportOptions(scopes=["project:p1"], include_candidates=True)
-+    )
-+
-+    assert len(full.candidates) == 2
-+    assert len(scoped.candidates) == 1
-+    destination = _service()
-+    imported = destination.import_bundle_snapshot(
-+        full, MemoryBundleImportOptions(trust_mode="direct")
-+    )
-+    assert imported.imported_candidates == 2
++    assert service._store.get("mem_1").superseded_by_id is None  # noqa: SLF001
++    active = service.list(ListQueryOptions(scopes=["project:p1"]))
++    assert [record.content for record in active] == ["old"]

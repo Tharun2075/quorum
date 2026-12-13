@@ -1,18 +1,18 @@
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 13c167e5..0519955e 100644
+index 13c167e5..3a0350f5 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -7,6 +7,33 @@ This file tracks package-facing release notes for `openminion`.
+@@ -7,6 +7,38 @@ This file tracks package-facing release notes for `openminion`.
  
  ## Unreleased
  
 +- `@tool` on an instance method now binds `self`: `Agent(tools=[obj.method])`
 +  calls the method on `obj` instead of failing with a missing `self`
 +  argument on every call. Plain-function tools are unchanged (Refs #1131).
-+- `openminion.modules.memory.portability.import_bundle()` now says it is a
-+  planning helper: its summary carries `"imported": False`, the docstring points
-+  to `MemoryService.import_bundle_snapshot`, and an unknown bundle version raises
-+  `InvalidArgumentError`. (Refs #1132)
++- Documented `openminion.modules.memory.portability.import_bundle()` as a
++  planning helper that never writes to a memory store, and pointed its
++  docstring to `MemoryService.import_bundle_snapshot` for applying a bundle.
++  Its output and accepted versions are unchanged (Refs #1132).
 +- The Cortensor session probe (`openminion doctor`) now reports
 +  `provider.cortensor.session_id` as not configured when only the built-in
 +  default `session_id` 1 is in effect. The default itself is unchanged; a
@@ -29,10 +29,15 @@ index 13c167e5..0519955e 100644
 +  that returns a `ToolExecutionResult` instead of a mapping is now rejected with
 +  `TOOL_HANDLER_RETURN_UNSUPPORTED` instead of being wrapped as a success.
 +  (Refs #1137)
-+- Fixed memory bundle portability: a direct `conflict_mode="supersede"` import
-+  with a preserved id that already exists now supersedes the displaced record
-+  instead of leaving both active, and an unscoped export with
-+  `include_candidates=True` now includes every candidate. (Refs #1138)
++- Fixed direct memory bundle import with `conflict_mode="supersede"`: when a
++  changed record's preserved id already exists, the existing record is now
++  superseded by the imported one instead of both staying active. Identical
++  re-imports, `error`/`skip`/`dry_run` and normalized-key conflicts are
++  unchanged (Refs #1138, part A).
++- Fixed unscoped memory bundle export with `include_candidates=True`: it now
++  lists candidates through the existing `candidate_list` API with no scope
++  filter instead of returning none. Scoped exports and
++  `include_candidates=False` are unchanged (Refs #1138, part B).
  - Documented how `runtime.mcp_publish` selects tools: an omitted or empty
    `include_tools` behaves like `["*"]` and publishes every eligible runtime
    tool, `exclude_tools` wins over `include_tools`, and nothing is published
@@ -104,38 +109,30 @@ index e31b2afc..239deb05 100644
  
  
 diff --git a/src/openminion/modules/memory/portability/bundle.py b/src/openminion/modules/memory/portability/bundle.py
-index d04c697a..bce25cc4 100644
+index d04c697a..b696fe4b 100644
 --- a/src/openminion/modules/memory/portability/bundle.py
 +++ b/src/openminion/modules/memory/portability/bundle.py
-@@ -56,12 +56,23 @@ def import_bundle(
+@@ -56,6 +56,15 @@ def import_bundle(
      *,
      trust_mode: str = "direct",
  ) -> dict[str, Any]:
-+    """Validate a bundle and describe what an import would do.
++    """Plan an import of ``bundle``; this helper never applies it.
 +
-+    This helper does not write to any memory store; ``imported`` is always
-+    False. Use ``MemoryService.import_bundle_snapshot`` to apply items.
++    ``import_bundle`` validates ``trust_mode`` and returns a planning summary
++    (trust mode, bundle version, item count). It does not write to any memory
++    store, so items are not stored by calling it. To apply a bundle, use the
++    existing snapshot import path, ``MemoryService.import_bundle_snapshot``.
++    The summary's shape and the accepted bundle versions are unchanged here;
++    version-reader behaviour is tracked separately (see #1038).
 +    """
      normalised = trust_mode.lower().strip()
      if normalised not in {"direct", "candidate"}:
          raise InvalidArgumentError(
-             f"trust_mode must be 'direct' or 'candidate', got {trust_mode!r}"
-         )
-+    if bundle.version != MEMORY_BUNDLE_VERSION:
-+        raise InvalidArgumentError(
-+            f"unsupported memory bundle version {bundle.version!r}; "
-+            f"expected {MEMORY_BUNDLE_VERSION!r}"
-+        )
-     return {
-+        "imported": False,
-         "trust_mode": normalised,
-         "bundle_version": bundle.version,
-         "item_count": len(bundle.items),
 diff --git a/src/openminion/modules/memory/portability/merger.py b/src/openminion/modules/memory/portability/merger.py
-index d1c029d6..75f9a1ff 100644
+index d1c029d6..79120d4a 100644
 --- a/src/openminion/modules/memory/portability/merger.py
 +++ b/src/openminion/modules/memory/portability/merger.py
-@@ -323,6 +323,55 @@ class MemoryMerger:
+@@ -323,6 +323,57 @@ class MemoryMerger:
              rewrites=dict(options.scope_rewrites),
          )
  
@@ -174,6 +171,8 @@ index d1c029d6..75f9a1ff 100644
 +        if dry_run:
 +            return record.id
 +        self._service._store.put(record)  # noqa: SLF001
++        # Reached only for conflict_mode="supersede" with changed content:
++        # error/skip return earlier and identical records are skipped.
 +        if not conflict_target or conflict_target == record.id:
 +            return record.id
 +        if conflict_reason == "exact_id_conflict":
@@ -191,7 +190,7 @@ index d1c029d6..75f9a1ff 100644
      def _import_direct_mode(
          self,
          *,
-@@ -365,14 +414,13 @@ class MemoryMerger:
+@@ -365,14 +416,13 @@ class MemoryMerger:
                      skipped_records += 1
                      continue
  
@@ -213,7 +212,7 @@ index d1c029d6..75f9a1ff 100644
  
              if conflict_reason is not None and options.conflict_mode == "error":
                  conflicts.append(
-@@ -389,19 +437,12 @@ class MemoryMerger:
+@@ -389,19 +439,12 @@ class MemoryMerger:
                  skipped_records += 1
                  continue
  
@@ -240,14 +239,16 @@ index d1c029d6..75f9a1ff 100644
  
          if conflicts:
 diff --git a/src/openminion/modules/memory/portability/service.py b/src/openminion/modules/memory/portability/service.py
-index 6b63a6eb..3df01ba7 100644
+index 6b63a6eb..da67056e 100644
 --- a/src/openminion/modules/memory/portability/service.py
 +++ b/src/openminion/modules/memory/portability/service.py
-@@ -117,6 +117,8 @@ class MemoryBundleServiceOps:
+@@ -117,6 +117,10 @@ class MemoryBundleServiceOps:
      ) -> list[Any]:
          if not include_candidates:
              return []
 +        if not normalized_scopes:
++            # No scope filter: the same candidate_list call with
++            # proposed_scope=None, which every store already supports.
 +            return list(self._service.candidate_list(CandidateListOptions(limit=None)))
          candidates: list[Any] = []
          for scope in normalized_scopes:
@@ -443,10 +444,10 @@ index aa9c8a4e..9a6786ef 100644
  
      return _wrap(func) if func is not None else _wrap
 diff --git a/tests/memory/test_memory_export_import.py b/tests/memory/test_memory_export_import.py
-index cd462285..fc965ab4 100644
+index cd462285..a8174878 100644
 --- a/tests/memory/test_memory_export_import.py
 +++ b/tests/memory/test_memory_export_import.py
-@@ -255,3 +255,67 @@ def test_candidate_mode_import_stages_records_and_skips_durable_sections() -> No
+@@ -255,3 +255,86 @@ def test_candidate_mode_import_stages_records_and_skips_durable_sections() -> No
      assert len(candidates) == 2
      records = service.list(ListQueryOptions(scopes=["agent:source"], limit=None))
      assert records == []
@@ -493,6 +494,25 @@ index cd462285..fc965ab4 100644
 +    assert [record.content for record in active] == ["old"]
 +
 +
++def test_direct_import_exact_id_conflict_error_skip_and_dry_run_unchanged() -> None:
++    service, result = _import_over_existing("error", _record("mem_1", "new"))
++    assert result.applied is False
++    assert [c["reason"] for c in result.conflicts] == ["exact_id_conflict"]
++    service, result = _import_over_existing("skip", _record("mem_1", "new"))
++    assert service._store.get("mem_1").content == "old"  # noqa: SLF001
++    service = _service()
++    service._store.put(_record("mem_1", "old"))  # noqa: SLF001
++    service.import_bundle_snapshot(
++        MemoryBundleSnapshot(manifest={}, records=[_record("mem_1", "new")]),
++        MemoryBundleImportOptions(
++            trust_mode="direct", conflict_mode="supersede", dry_run=True
++        ),
++    )
++    assert service._store.get("mem_1").superseded_by_id is None  # noqa: SLF001
++    active = service.list(ListQueryOptions(scopes=["project:p1"]))
++    assert [record.content for record in active] == ["old"]
++
++
 +def test_unscoped_export_includes_all_candidates() -> None:
 +    service = _service()
 +    service.stage_candidate(
@@ -515,33 +535,19 @@ index cd462285..fc965ab4 100644
 +    )
 +    assert imported.imported_candidates == 2
 diff --git a/tests/memory/test_public_portability.py b/tests/memory/test_public_portability.py
-index 2bb8c3a2..ee442891 100644
+index 2bb8c3a2..cc46e331 100644
 --- a/tests/memory/test_public_portability.py
 +++ b/tests/memory/test_public_portability.py
-@@ -41,6 +41,7 @@ def test_import_bundle_returns_planning_summary() -> None:
-     bundle = export_bundle(_sample_items(), metadata={"agent": "primary"})
-     summary = import_bundle(bundle, trust_mode="direct")
-     assert summary == {
-+        "imported": False,
-         "trust_mode": "direct",
-         "bundle_version": bundle.version,
-         "item_count": 2,
-@@ -71,3 +72,15 @@ def test_memory_bundle_from_json_tolerates_missing_optional_fields() -> None:
+@@ -71,3 +71,9 @@ def test_memory_bundle_from_json_tolerates_missing_optional_fields() -> None:
      bundle = MemoryBundle.from_json('{"items": [{"id": "x"}]}')
      assert bundle.items == [{"id": "x"}]
      assert bundle.metadata == {}
 +
 +
-+def test_import_bundle_reports_nothing_imported() -> None:
-+    summary = import_bundle(export_bundle(_sample_items()))
-+    assert summary["imported"] is False
-+    assert summary["item_count"] == 2
-+
-+
-+def test_import_bundle_rejects_unknown_bundle_version() -> None:
-+    bundle = MemoryBundle(items=_sample_items(), version="999-unknown")
-+    with pytest.raises(InvalidArgumentError, match="bundle version"):
-+        import_bundle(bundle)
++def test_import_bundle_docstring_points_to_the_applying_path() -> None:
++    doc = import_bundle.__doc__ or ""
++    assert "never applies" in doc
++    assert "MemoryService.import_bundle_snapshot" in doc
 diff --git a/tests/modules/tool/test_registry_toolspec_runtime.py b/tests/modules/tool/test_registry_toolspec_runtime.py
 index 955baf32..d3bd395f 100644
 --- a/tests/modules/tool/test_registry_toolspec_runtime.py

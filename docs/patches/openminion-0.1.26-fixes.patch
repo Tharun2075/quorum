@@ -13,14 +13,25 @@
      @property
      def llm(self) -> RuntimeLLMHandle:
          return self.llm_runtime
+--- a/src/openminion/base/config/parser/providers.py
++++ b/src/openminion/base/config/parser/providers.py
+@@ -190,6 +190,9 @@ def _build_providers_config(
+             for field_name, (kind, default) in field_specs.items()
+         }
+         configs[name] = provider_cls(**kwargs)
++    configs["cortensor"].session_id_explicit = (
++        provider_payloads.get("cortensor", {}).get("session_id") is not None
++    )
+     return ProvidersConfig(**configs)
+ 
+ 
 --- a/src/openminion/base/config/providers.py
 +++ b/src/openminion/base/config/providers.py
-@@ -106,7 +106,7 @@
-     api_key_env: str = "CORTENSOR_API_KEY"
+@@ -107,6 +107,7 @@ class CortensorProviderConfig:
      tool_call_strategy: str = "hybrid"
      api_mode: str = "auto"
--    session_id: int = 1
-+    session_id: int = 0
+     session_id: int = 1
++    session_id_explicit: bool = field(default=False, compare=False, repr=False)
      session_ids: list[int] = field(default_factory=list)
      session_pool: str = "auto"
      dedicated_session_ids: list[int] = field(default_factory=list)
@@ -37,6 +48,33 @@
          return f"{normalized}/chat/completions"
  
      def _resolve_completion_url(self, base_url: str) -> str:
+--- a/src/openminion/services/health/probes.py
++++ b/src/openminion/services/health/probes.py
+@@ -175,10 +175,9 @@ def probe_provider_session(config: Any, provider_name: str) -> ProbeResult | Non
+             id="provider.cortensor.session_id",
+             status="fail",
+             message=(
+-                "Cortensor completion mode requires at least one valid session id "
+-                "(`providers.cortensor.session_id`, `providers.cortensor.session_ids`, "
+-                "`providers.cortensor.dedicated_session_ids`, or "
+-                "`providers.cortensor.ephemeral_session_ids`)."
++                "Cortensor completion session id is not configured (built-in default "
++                "1 is not operator config); set `providers.cortensor.session_id`, "
++                "`session_ids`, `dedicated_session_ids` or `ephemeral_session_ids`."
+             ),
+             remediation=(
+                 "Set one or more Cortensor session lists "
+@@ -318,8 +317,9 @@ def _resolve_key_source(config_key: str, env_name: str, default_env: str) -> str
+ def _resolve_cortensor_session_candidates(config: Any) -> list[int]:
+     seen: set[int] = set()
+     results: list[int] = []
++    explicit = getattr(config.providers.cortensor, "session_id_explicit", False)
+     for raw_value in [
+-        config.providers.cortensor.session_id,
++        *[s for s in [config.providers.cortensor.session_id] if explicit or s != 1],
+         *list(config.providers.cortensor.session_ids),
+         *list(config.providers.cortensor.dedicated_session_ids),
+         *list(config.providers.cortensor.ephemeral_session_ids),
 --- a/src/openminion/services/runtime/ingress/types.py
 +++ b/src/openminion/services/runtime/ingress/types.py
 @@ -92,7 +92,8 @@
