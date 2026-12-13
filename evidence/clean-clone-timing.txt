@@ -5,10 +5,10 @@ exit_code: 0
 --- output ---
 
 [notice] A new release of pip is available: 26.2.1 -> 26.3.1
-[notice] To update, run: /private/tmp/quorum-clean-check/.venv/bin/python -m pip install --upgrade pip
+[notice] To update, run: /tmp/quorum-clean-check/.venv/bin/python -m pip install --upgrade pip
 
 [notice] A new release of pip is available: 26.2.1 -> 26.3.1
-[notice] To update, run: /private/tmp/quorum-clean-check/.venv/bin/python -m pip install --upgrade pip
+[notice] To update, run: /tmp/quorum-clean-check/.venv/bin/python -m pip install --upgrade pip
 ......................                                                   [100%]
 22 passed in 14.38s
                       Quorum Replay — Call #7 (issue-1089)                      

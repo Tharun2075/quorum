@@ -19,3 +19,4 @@ evidence/.openminion_runtime/
 *.sqlite-wal
 *.sqlite-shm
 video/*.mp4
+!.openminion/agents.portal.json

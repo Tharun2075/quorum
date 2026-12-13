@@ -9,7 +9,7 @@
     "video/cards/end-card.html",
     "README.md"
   ],
-  "allowed_palette_count": 23,
+  "allowed_palette_count": 24,
   "required_fonts": [
     "Space Grotesk",
     "Inter",

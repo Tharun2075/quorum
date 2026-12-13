@@ -3,13 +3,13 @@
     {
       "finding_id": "config.exists",
       "id": "config.exists",
-      "message": "Config file found at <repo>/.openminion/agents.json",
+      "message": "Config file found at <repo>/.openminion/agents.portal.json",
       "related_probe_ids": [
         "config.exists"
       ],
       "severity": "OK",
       "status": "ok",
-      "summary": "Config file found at <repo>/.openminion/agents.json",
+      "summary": "Config file found at <repo>/.openminion/agents.portal.json",
       "target_component": {
         "component_id": "primary",
         "component_kind": "runtime_manager",
@@ -61,41 +61,24 @@
     },
     {
       "details": {
-        "applied_versions": [
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14,
-          15,
-          16
-        ],
+        "applied_versions": [],
         "current_version": 16,
-        "path": "<repo>/.openminion/.openminion/runtime/quorum.db"
+        "path": "<repo>/.openminion/runtime/quorum.db"
       },
       "finding_id": "storage.ready",
       "id": "storage.ready",
-      "message": "Storage schema is ready at <repo>/.openminion/.openminion/runtime/quorum.db",
+      "message": "Storage schema is ready at <repo>/.openminion/runtime/quorum.db",
       "related_probe_ids": [
         "storage.ready"
       ],
       "severity": "OK",
       "status": "ok",
-      "summary": "Storage schema is ready at <repo>/.openminion/.openminion/runtime/quorum.db",
+      "summary": "Storage schema is ready at <repo>/.openminion/runtime/quorum.db",
       "target_component": {
         "component_id": "sqlite-main",
         "component_kind": "storage_backend",
         "labels": {
-          "path": "<repo>/.openminion/.openminion/runtime/quorum.db"
+          "path": "<repo>/.openminion/runtime/quorum.db"
         },
         "owner_module": "openminion-storage",
         "scope": "system"
@@ -124,13 +107,13 @@
     {
       "finding_id": "provider.openai.key",
       "id": "provider.openai.key",
-      "message": "OpenAI API key is configured via env:QUORUM_LOCAL_API_KEY",
+      "message": "OpenAI API key is configured via env:CORTENSOR_PORTAL_API_KEY",
       "related_probe_ids": [
         "provider.openai.key"
       ],
       "severity": "OK",
       "status": "ok",
-      "summary": "OpenAI API key is configured via env:QUORUM_LOCAL_API_KEY",
+      "summary": "OpenAI API key is configured via env:CORTENSOR_PORTAL_API_KEY",
       "target_component": {
         "component_id": "openai",
         "component_kind": "provider_binding",
@@ -6885,13 +6868,13 @@
       "details": {
         "agent": "quorum",
         "channel": "console",
-        "execution_id": "6c82521ae279413183d0efc00fd0ab69",
-        "invocation_id": "2811e838df4340c68611638d8ac1d6a8",
-        "latency_ms": 45689,
+        "execution_id": "998bffa9394347eba29dd2a91a419674",
+        "invocation_id": "0b012929c61448428706d8f7808db2d9",
+        "latency_ms": 126819,
         "model": "brain-orchestrator",
         "provider": "openai",
-        "request_id": "8f190ec49fed4e58a2d23387ee0cce74",
-        "response_chars": 253,
+        "request_id": "fca76ce8558042f18929c84dacc0a97a",
+        "response_chars": 318,
         "scope": "runtime",
         "target": "doctor"
       },
@@ -7015,15 +6998,15 @@
     },
     {
       "details": {
-        "mode_octal": "0o644",
-        "path": "<repo>/.openminion/agents.json"
+        "mode_octal": "0o600",
+        "path": "<repo>/.openminion/agents.portal.json"
       },
       "finding_id": "security.filesystem.config_permissions",
       "id": "security.filesystem.config_permissions",
-      "message": "Path permissions are not world-writable: <repo>/.openminion/agents.json",
+      "message": "Path permissions are not world-writable: <repo>/.openminion/agents.portal.json",
       "severity": "INFO",
       "status": "ok",
-      "summary": "Path permissions are not world-writable: <repo>/.openminion/agents.json",
+      "summary": "Path permissions are not world-writable: <repo>/.openminion/agents.portal.json",
       "target_component": {
         "component_id": "security-policy",
         "component_kind": "runtime_manager",
@@ -7034,14 +7017,14 @@
     {
       "details": {
         "mode_octal": "0o700",
-        "path": "<repo>/.openminion/.openminion/runtime"
+        "path": "<repo>/.openminion/runtime"
       },
       "finding_id": "security.filesystem.storage_permissions",
       "id": "security.filesystem.storage_permissions",
-      "message": "Path permissions are not world-writable: <repo>/.openminion/.openminion/runtime",
+      "message": "Path permissions are not world-writable: <repo>/.openminion/runtime",
       "severity": "INFO",
       "status": "ok",
-      "summary": "Path permissions are not world-writable: <repo>/.openminion/.openminion/runtime",
+      "summary": "Path permissions are not world-writable: <repo>/.openminion/runtime",
       "target_component": {
         "component_id": "security-policy",
         "component_kind": "runtime_manager",

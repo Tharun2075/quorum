@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 VoteSource = Literal[
     "cortensor_delegate",
     "cortensor_validate",
+    "cortensor_portal",
     "local_fallback",
     "injected_fault",
 ]
@@ -28,6 +29,8 @@ class MinerVote(BaseModel):
     source: VoteSource = "cortensor_delegate"
     is_fallback: bool = False
     error: str | None = None
+    # Why a Portal slot was answered by the local fallback miner (vote still counts).
+    fallback_reason: str | None = None
 
 
 class ConsensusResult(BaseModel):

@@ -1,0 +1,46 @@
+Quorum digest on Cortensor Portal (https://api.cortensor.app/v1)
+command: quorum digest --repo openminion/openminion --miners 3 --min-claims 10 --inject-split-call 7 --approval-mode deny --offline-issues --backend portal --out-dir evidence
+start_utc: 2026-12-13T02:55:54Z
+end_utc:   2026-12-13T03:19:13Z
+
+call slot model     outcome   http latency_ms request_id
+   1    1 oss-20b   ok         200    64748.6 gw-173f098f-e019-4bcb-b531-fe0f0965e7d3
+   1    3 gemma4    ok         200    76286.4 gw-443dbbb3-a271-4069-9c61-bdd973d3f2b7
+   1    2 qwen      timeout      -    90474.1 -
+   1    1 oss-20b   ok         200    32745.4 gw-a8895326-d721-40f0-80cd-c91f669d3963
+   1    3 gemma4    timeout      -    90435.1 -
+   1    2 qwen      timeout      -    90437.4 -
+   2    1 oss-20b   ok         200    30785.3 gw-a41dac22-6393-4c9e-ac45-b49fc1960122
+   2    3 gemma4    ok         200    38945.8 gw-15bcc465-3cfd-4b35-9ad8-7080a588e48c
+   2    1 oss-20b   ok         200    35670.0 gw-a84e58f6-c0ba-491a-a9d6-2fcfbdcb44b6
+   2    3 gemma4    ok         200    40330.5 gw-455ce142-0b7b-43d6-afa8-e1d8c0b2d6b8
+   3    1 oss-20b   ok         200    32124.1 gw-9825effc-6899-4a60-a304-7c994be6be36
+   3    3 gemma4    ok         200    50290.3 gw-51a9c724-bd8b-46e5-bf3f-0e724b8e184a
+   3    1 oss-20b   ok         200    34066.8 gw-d43fb39b-d514-4387-b64b-5171d2254591
+   3    3 gemma4    ok         200    50907.2 gw-ed8bab58-fe75-4600-adba-c816e663383f
+   4    1 oss-20b   ok         200    30894.2 gw-ea37104d-2e57-4caf-a8ab-b379257c662e
+   4    3 gemma4    ok         200    39206.6 gw-4af0762b-8873-43eb-bd37-715c3dacc93a
+   4    1 oss-20b   ok         200    41896.7 gw-ca39209c-5b52-45ef-935c-dc10da3dc209
+   4    3 gemma4    ok         200    52942.2 gw-4883a246-f5bf-4fcf-8fa1-2a4cc3356dd4
+   5    1 oss-20b   ok         200    38396.8 gw-b9407269-7209-4ee8-895b-848f8a571df2
+   5    3 gemma4    ok         200    48920.5 gw-c8804f0e-597f-4b66-8862-e1a2861de928
+   5    1 oss-20b   ok         200    23696.5 gw-1146293d-1cb9-4eb6-849d-b35894195436
+   5    3 gemma4    ok         200    58369.5 gw-77afba6a-d588-4465-bf89-ddeed76f3338
+   6    1 oss-20b   ok         200    28367.4 gw-81967b99-33f3-47c7-8119-c4b30ce592be
+   6    3 gemma4    timeout      -    90434.3 -
+   7    1 oss-20b   ok         200    24520.5 gw-da02aefa-f3a9-4708-a2f2-10f035660832
+   7    3 gemma4    ok         200    40025.4 gw-201051a2-81fe-4798-9414-0a124fdfae74
+   7    1 oss-20b   ok         200    34522.9 gw-20364af2-a03c-427d-bb76-40fa330c25ca
+   7    3 gemma4    ok         200    36878.5 gw-71eab07b-791c-41f5-8b29-ece6293ab732
+   8    1 oss-20b   timeout      -    90407.1 -
+   8    3 gemma4    timeout      -    90407.6 -
+   9    3 gemma4    ok         200    67325.0 gw-eb3268c2-4df9-4f87-b494-127c1bba27a2
+   9    1 oss-20b   timeout      -    90404.5 -
+   9    3 gemma4    ok         200    39757.8 gw-67fa07b8-8afe-4e23-918a-960666163947
+  10    3 gemma4    ok         200    39413.2 gw-31cc927c-ae7c-460f-9771-d3cec5834457
+  10    3 gemma4    ok         200    39352.4 gw-641a1bce-d056-445e-b78d-75ad3d497601
+
+attempts: 35  outcomes: {'ok': 28, 'timeout': 7}
+portal_tokens: prompt=6321 completion=6949 total=13270
+claim_status: {'FALLBACK': 3, 'UNVERIFIED': 7}
+vote_sources: {'cortensor_portal': 13, 'local_fallback': 15, 'injected_fault': 2}

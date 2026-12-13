@@ -1,0 +1,16 @@
+# Per-Call Miner Disagreement Table
+
+- Total calls: `10` | Split/retried calls: `8` (`80.0%`) | Mean agreement: `0.667` | Fallbacks: `3` | Timeouts: `0`
+
+| Call | Claim | Cluster | Score | Retried | Status | Approval | Request IDs | Notes |
+|---:|---|---|---:|---|---|---|---|---|
+| 1 | `cluster-providers_and_llm` | `providers_and_llm` | 0.92 | yes | **FALLBACK** | `not_needed` | `gw-a8895326-d721-40f0-80cd-c91f669d3963, chatcmpl-8e9253be-5b41-466b-b258-415c1af9922a, chatcmpl-7c51d839-7a54-44ef-bc1f-3cd361681fc8` | portal qwen -> local fallback: portal model qwen timed out after 90s |
+| 2 | `cluster-cli_and_doctor` | `cli_and_doctor` | 0.56 | yes | **UNVERIFIED** | `deny` | `gw-a84e58f6-c0ba-491a-a9d6-2fcfbdcb44b6, chatcmpl-89c737ba-f42c-4b56-bb84-054aaf287154, gw-455ce142-0b7b-43d6-afa8-e1d8c0b2d6b8` | miner vote split (score=0.56 < threshold=0.67; dissenting=portal-m3) |
+| 3 | `cluster-config_and_storage` | `config_and_storage` | 0.55 | yes | **UNVERIFIED** | `deny` | `gw-d43fb39b-d514-4387-b64b-5171d2254591, chatcmpl-69c87701-02c8-4ba5-892c-fbe9aa169832, gw-ed8bab58-fe75-4600-adba-c816e663383f` | miner vote split (score=0.55 < threshold=0.67; dissenting=portal-m3) |
+| 4 | `cluster-tools_and_security` | `tools_and_security` | 0.62 | yes | **UNVERIFIED** | `deny` | `gw-ca39209c-5b52-45ef-935c-dc10da3dc209, chatcmpl-c71e57b5-c75e-4d9f-98c5-9ce371f229c1, gw-4883a246-f5bf-4fcf-8fa1-2a4cc3356dd4` | miner vote split (score=0.62 < threshold=0.67; dissenting=portal-m3) |
+| 5 | `cluster-memory_and_runtime` | `memory_and_runtime` | 0.63 | yes | **UNVERIFIED** | `deny` | `gw-1146293d-1cb9-4eb6-849d-b35894195436, chatcmpl-b3bfb5eb-828e-4471-967e-ad37c2904922, gw-77afba6a-d588-4465-bf89-ddeed76f3338` | miner vote split (score=0.63 < threshold=0.67; dissenting=portal-m3) |
+| 6 | `cluster-ci_and_release` | `ci_and_release` | 0.94 | no | **FALLBACK** | `not_needed` | `gw-81967b99-33f3-47c7-8119-c4b30ce592be, chatcmpl-f2521ed5-334f-41e1-9189-4a7fe5897ab8, chatcmpl-279e4a47-268b-4d2f-941b-f334ad457960` | portal qwen -> local fallback: portal model qwen skipped: 2 timeouts in a row earlier this |
+| 7 | `cluster-docs_and_dx` | `docs_and_dx` | 0.29 | yes | **UNVERIFIED** | `deny` | `gw-20364af2-a03c-427d-bb76-40fa330c25ca, chatcmpl-c8a5a920-4c00-460f-9209-9c66c9cca8d9-split, gw-71eab07b-791c-41f5-8b29-ece6293ab732-split` | miner vote split (score=0.29 < threshold=0.67; dissenting=portal-m1, portal-m3-injected) |
+| 8 | `issue-1087` | `providers_and_llm` | 0.95 | no | **FALLBACK** | `not_needed` | `chatcmpl-49a6540b-2116-4b27-8104-6f50362e9452, chatcmpl-f892e795-b2ce-4eba-9e2f-f645a961fa3e, chatcmpl-8afb1f07-0e8f-4a20-9578-50f14989396a` | portal oss-20b -> local fallback: portal model oss-20b timed out after 90s |
+| 9 | `issue-1081` | `providers_and_llm` | 0.59 | yes | **UNVERIFIED** | `deny` | `chatcmpl-69d385a2-9823-40d7-ae70-4270bf6c8f62, chatcmpl-d1ef7116-321d-4fc1-8536-39b18ad13c0e, gw-67fa07b8-8afe-4e23-918a-960666163947` | miner vote split (score=0.59 < threshold=0.67; dissenting=portal-m3) |
+| 10 | `issue-1074` | `providers_and_llm` | 0.62 | yes | **UNVERIFIED** | `deny` | `chatcmpl-872139cc-c4c9-4791-94c7-cd0c2d565322, chatcmpl-7f8bbf4e-ac82-49a8-921b-b2f77efbfc97, gw-641a1bce-d056-445e-b78d-75ad3d497601` | miner vote split (score=0.62 < threshold=0.67; dissenting=portal-m3) |

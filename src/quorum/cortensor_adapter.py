@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import time
 import uuid
 from dataclasses import dataclass, field
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -15,7 +17,13 @@ from urllib.parse import urlparse
 import httpx
 from openminion import ProviderError, TurnTimeoutError
 
-from quorum.consensus import normalize_text, score_miner_votes
+from quorum.consensus import (
+    DECISION_INSTRUCTION,
+    DECISION_LABELS,
+    normalize_text,
+    parse_decision,
+    score_miner_votes,
+)
 from quorum.models import ConsensusResult, MinerVote
 
 
@@ -85,6 +93,15 @@ def parse_local_miners_spec(raw: str, *, default_api_key: str = "local-mlx") -> 
     return miners
 
 
+PORTAL_DEFAULT_MODELS = ("oss-20b", "qwen", "gemma4")
+# A Portal model that times out this many calls in a row is skipped (slot goes straight to FALLBACK).
+PORTAL_BREAKER_TIMEOUTS = 2
+PORTAL_MAX_TOKENS = 1200
+DECISION_SYSTEM_PROMPT = (
+    "You are an exact technical issue triager. Do not speculate. " + DECISION_INSTRUCTION
+)
+
+
 @dataclass
 class AdapterConfig:
     """Runtime configuration for Quorum's Cortensor + fallback adapter."""
@@ -103,6 +120,13 @@ class AdapterConfig:
     inject_split_call: int | None = None
     force_timeout_call: int | None = None
     prefer_cortensor: bool = True
+    # backend: "router" (/delegate+/validate), "portal" (api.cortensor.app chat completions) or "local".
+    backend: str = "router"
+    portal_base_url: str = "https://api.cortensor.app/v1"
+    portal_api_key: str = ""
+    portal_models: list[str] = field(default_factory=lambda: list(PORTAL_DEFAULT_MODELS))
+    portal_timeout_s: float = 90.0
+    portal_log_path: str | None = None
 
     @classmethod
     def from_env(
@@ -117,6 +141,7 @@ class AdapterConfig:
         local_base_url: str | None = None,
         local_model: str | None = None,
         local_miners_spec: str | None = None,
+        backend: str | None = None,
     ) -> "AdapterConfig":
         raw_sid = os.environ.get("CORTENSOR_SESSION_ID", "").strip()
         try:
@@ -133,6 +158,15 @@ class AdapterConfig:
             else os.environ.get("QUORUM_LOCAL_MINERS", "").strip()
         )
         parsed_miners = parse_local_miners_spec(miners_raw, default_api_key=api_key) if miners_raw else []
+        chosen_backend = (backend or os.environ.get("QUORUM_BACKEND", "").strip() or "router").lower()
+        if chosen_backend not in {"router", "portal", "local"}:
+            raise ValueError(f"Unknown backend {chosen_backend!r}; use router, portal or local")
+        raw_models = os.environ.get("CORTENSOR_PORTAL_MODELS", "").strip()
+        portal_models = [m.strip() for m in raw_models.split(",") if m.strip()] or list(PORTAL_DEFAULT_MODELS)
+        try:
+            portal_timeout = float(os.environ.get("CORTENSOR_PORTAL_TIMEOUT_S", "").strip() or 90.0)
+        except ValueError:
+            portal_timeout = 90.0
         return cls(
             router_url=(
                 router_url
@@ -159,6 +193,14 @@ class AdapterConfig:
             timeout_s=max(0.2, timeout_s),
             inject_split_call=inject_split_call,
             force_timeout_call=force_timeout_call,
+            prefer_cortensor=chosen_backend != "local",
+            backend=chosen_backend,
+            portal_base_url=(
+                os.environ.get("CORTENSOR_PORTAL_URL", "").strip() or "https://api.cortensor.app/v1"
+            ).rstrip("/"),
+            portal_api_key=os.environ.get("CORTENSOR_PORTAL_API_KEY", "").strip(),
+            portal_models=portal_models,
+            portal_timeout_s=max(0.2, portal_timeout),
         )
 
 
@@ -168,7 +210,8 @@ def _utc_now() -> str:
 
 def _safe_url(url: str) -> str:
     parsed = urlparse(url)
-    return f"{parsed.scheme}://{parsed.netloc}{parsed.path}"
+    host = parsed.netloc.rsplit("@", 1)[-1]  # never keep user:password@
+    return f"{parsed.scheme}://{host}{parsed.path}"
 
 
 class CortensorConsensusClient:
@@ -177,6 +220,8 @@ class CortensorConsensusClient:
     def __init__(self, config: AdapterConfig) -> None:
         self.config = config
         self._resolved_local_miners: list[dict[str, str]] | None = None
+        self._portal_timeouts: dict[str, int] = {}
+        self._portal_lock = threading.Lock()
 
     @staticmethod
     def _pick_model_from_v1_models(body: dict[str, Any], preferred_url: str) -> str | None:
@@ -378,7 +423,38 @@ class CortensorConsensusClient:
                         "ok": False,
                         "error": str(exc)[:140],
                     })
+        results["portal_api"] = self.probe_portal()
         return results
+
+    def probe_portal(self) -> dict[str, Any]:
+        """GET /v1/models on the Cortensor Portal API with the user's key (key never echoed)."""
+        base = _safe_url(self.config.portal_base_url)
+        if not self.config.portal_api_key:
+            return {"base_url": base, "ok": False, "status": "no_key",
+                    "hint": "set CORTENSOR_PORTAL_API_KEY to your free Portal key"}
+        try:
+            with httpx.Client(timeout=15.0) as client:
+                resp = client.get(
+                    f"{self.config.portal_base_url}/models",
+                    headers={"Authorization": f"Bearer {self.config.portal_api_key}"},
+                )
+            ids = []
+            if resp.status_code == 200:
+                data = resp.json().get("data") or []
+                ids = [str(m.get("id")) for m in data if isinstance(m, dict)]
+            wanted = list(self.config.portal_models)
+            return {
+                "base_url": base,
+                "ok": resp.status_code == 200,
+                "status": resp.status_code,
+                "request_id": resp.headers.get("x-request-id", ""),
+                "models_listed": ids,
+                "configured_models": wanted,
+                "configured_models_listed": [m for m in wanted if m in ids],
+            }
+        except Exception as exc:
+            return {"base_url": base, "ok": False, "status": "error",
+                    "error": self._scrub(str(exc))[:140]}
 
     def _call_cortensor_delegate_once(
         self,
@@ -444,11 +520,10 @@ class CortensorConsensusClient:
         latency_ms = round((time.perf_counter() - t0) * 1000, 1)
         if resp.status_code >= 500 or resp.status_code in {401, 403, 404}:
             raise ProviderError(
-                f"Cortensor router HTTP {resp.status_code} at {_safe_url(str(resp.url))}: "
-                f"{resp.text[:140]}"
+                f"Cortensor router HTTP {resp.status_code} at {_safe_url(str(resp.url))}"
             )
         if resp.status_code >= 400:
-            raise ProviderError(f"Cortensor delegate rejected ({resp.status_code}): {resp.text[:140]}")
+            raise ProviderError(f"Cortensor delegate rejected (HTTP {resp.status_code})")
 
         data = resp.json()
         actual_req_id = str(data.get("task_id") or data.get("request_id") or req_id)
@@ -545,14 +620,11 @@ class CortensorConsensusClient:
             "messages": [
                 {
                     "role": "system",
-                    "content": (
-                        "You are an exact technical issue summarizer. Answer in 1 crisp, "
-                        "factual sentence citing exact issue numbers. Do not speculate."
-                    ),
+                    "content": DECISION_SYSTEM_PROMPT,
                 },
                 {"role": "user", "content": prompt},
             ],
-            "max_tokens": 320,
+            "max_tokens": 400,
             "temperature": temperature,
             "chat_template_kwargs": {"enable_thinking": False},
         }
@@ -571,7 +643,7 @@ class CortensorConsensusClient:
 
         latency_ms = round((time.perf_counter() - t0) * 1000, 1)
         if resp.status_code >= 400:
-            raise ProviderError(f"Local fallback HTTP {resp.status_code}: {resp.text[:160]}")
+            raise ProviderError(f"Local fallback HTTP {resp.status_code} at {_safe_url(url)}")
 
         body = resp.json()
         choices = body.get("choices") or []
@@ -594,6 +666,138 @@ class CortensorConsensusClient:
             is_fallback=True,
         )
 
+    def _scrub(self, text: str) -> str:
+        key = self.config.portal_api_key
+        return text.replace(key, "<redacted>") if key else text
+
+    def _log_portal_attempt(self, entry: dict[str, Any]) -> None:
+        if not self.config.portal_log_path:
+            return
+        path = Path(self.config.portal_log_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        line = self._scrub(json.dumps(entry, ensure_ascii=True))
+        with self._portal_lock, path.open("a", encoding="utf-8") as fh:
+            fh.write(line + "\n")
+
+    def _call_portal_once(
+        self,
+        *,
+        prompt: str,
+        call_index: int,
+        miner_slot: int,
+        model: str,
+    ) -> MinerVote:
+        """One OpenAI-style chat call to the Cortensor Portal for one miner slot (raises on any failure)."""
+        if not self.config.portal_api_key:
+            raise ProviderError("CORTENSOR_PORTAL_API_KEY not set")
+        with self._portal_lock:
+            open_breaker = self._portal_timeouts.get(model, 0) >= PORTAL_BREAKER_TIMEOUTS
+        if open_breaker:
+            raise TurnTimeoutError(
+                f"portal model {model} skipped: {PORTAL_BREAKER_TIMEOUTS} timeouts in a row earlier this run"
+            )
+        url = f"{self.config.portal_base_url}/chat/completions"
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {self.config.portal_api_key}",
+        }
+        payload = {
+            "model": model,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": DECISION_SYSTEM_PROMPT,
+                },
+                {"role": "user", "content": prompt},
+            ],
+            # Thinking models (gemma4) spend tokens on reasoning first; 320 left the answer empty.
+            "max_tokens": PORTAL_MAX_TOKENS,
+            "temperature": 0.05 if miner_slot == 1 else 0.15,
+        }
+        t0 = time.perf_counter()
+        entry: dict[str, Any] = {
+            "ts": _utc_now(),
+            "call_index": call_index,
+            "slot": miner_slot,
+            "model": model,
+        }
+        try:
+            with httpx.Client(timeout=self.config.portal_timeout_s) as client:
+                resp = client.post(url, json=payload, headers=headers)
+        except httpx.TimeoutException as exc:
+            with self._portal_lock:
+                self._portal_timeouts[model] = self._portal_timeouts.get(model, 0) + 1
+            entry.update(outcome="timeout", latency_ms=round((time.perf_counter() - t0) * 1000, 1))
+            self._log_portal_attempt(entry)
+            raise TurnTimeoutError(
+                f"portal model {model} timed out after {self.config.portal_timeout_s:.0f}s"
+            ) from exc
+        except httpx.HTTPError as exc:
+            entry.update(outcome="error", error=type(exc).__name__)
+            self._log_portal_attempt(entry)
+            raise ProviderError(self._scrub(f"portal unreachable at {_safe_url(url)}: {exc}")) from exc
+
+        latency_ms = round((time.perf_counter() - t0) * 1000, 1)
+        gw_id = resp.headers.get("x-request-id", "")
+        entry.update(latency_ms=latency_ms, http=resp.status_code, request_id=gw_id)
+        if resp.status_code >= 400:
+            entry.update(outcome="http_error", error=self._scrub(resp.text[:200]))
+            self._log_portal_attempt(entry)
+            kind = "429 quota" if resp.status_code == 429 else f"HTTP {resp.status_code}"
+            raise ProviderError(self._scrub(f"portal model {model} {kind} ({gw_id}): {resp.text[:160]}"))
+        with self._portal_lock:
+            self._portal_timeouts[model] = 0
+        body = resp.json()
+        content = self._extract_delegate_text(body) if body.get("choices") else ""
+        usage = body.get("usage") or {}
+        finish = ""
+        if isinstance(body.get("choices"), list) and body["choices"] and isinstance(body["choices"][0], dict):
+            finish = str(body["choices"][0].get("finish_reason") or "")
+        if not content:
+            entry.update(outcome="empty", usage=usage, finish_reason=finish)
+            self._log_portal_attempt(entry)
+            raise ProviderError(f"portal model {model} returned empty content (finish={finish}, {gw_id})")
+        if parse_decision(content) is None:
+            # A slot that did not commit to a decision is a failed slot, never a dissenting vote.
+            entry.update(outcome="unparsed", usage=usage, finish_reason=finish)
+            self._log_portal_attempt(entry)
+            raise ProviderError(f"portal model {model} gave no parsable decision (finish={finish}, {gw_id})")
+        entry.update(outcome="ok", usage=usage)
+        self._log_portal_attempt(entry)
+        return MinerVote(
+            miner_id=f"portal-m{miner_slot}",
+            model=f"cortensor-portal/{model}",
+            output=content,
+            normalized_output=normalize_text(content),
+            request_id=gw_id or str(body.get("id") or f"portal-{call_index}-m{miner_slot}"),
+            latency_ms=latency_ms,
+            source="cortensor_portal",
+            is_fallback=False,
+        )
+
+    def _portal_slot_vote(self, *, prompt: str, call_index: int, miner_slot: int, timeout_s: float) -> MinerVote:
+        """Portal vote for one slot; a timeout, 429 or error falls back to the local miner, labelled FALLBACK."""
+        models = self.config.portal_models or list(PORTAL_DEFAULT_MODELS)
+        model = models[(miner_slot - 1) % len(models)]
+        try:
+            return self._call_portal_once(
+                prompt=prompt, call_index=call_index, miner_slot=miner_slot, model=model
+            )
+        except (TurnTimeoutError, ProviderError) as exc:
+            reason = self._scrub(str(exc))
+        fb = self._call_local_fallback_once(
+            prompt=prompt,
+            call_index=call_index,
+            miner_slot=miner_slot,
+            timeout_s=timeout_s,
+            temperature=0.05 if miner_slot == 1 else 0.15,
+        )
+        return fb.model_copy(update={
+            "miner_id": f"FALLBACK-m{miner_slot}",
+            "model": f"FALLBACK:{fb.model}",
+            "fallback_reason": f"portal {model} -> local fallback: {reason}"[:300],
+        })
+
     @staticmethod
     def _extract_delegate_text(data: dict[str, Any]) -> str:
         if isinstance(data.get("content"), str) and data["content"].strip():
@@ -607,7 +811,8 @@ class CortensorConsensusClient:
                 return str(msg["content"]).strip()
             if str(choices[0].get("text") or "").strip():
                 return str(choices[0]["text"]).strip()
-        return json.dumps(data, ensure_ascii=True)[:400]
+        # Never turn the response envelope into a vote: an empty answer is an empty answer.
+        return ""
 
     def run_consensus_call(
         self,
@@ -687,6 +892,11 @@ class CortensorConsensusClient:
                     },
                 )
 
+        portal = self.config.backend == "portal"
+        if portal and any(v.is_fallback for v in votes) and not used_fallback:
+            used_fallback = True
+            fallback_reason = next((v.fallback_reason for v in votes if v.fallback_reason), "portal slot fell back to local")
+
         # Inject split-vote fault on the target call if requested (T2 test/demo).
         injected_split = False
         if self.config.inject_split_call == call_index and len(votes) >= 2:
@@ -706,7 +916,7 @@ class CortensorConsensusClient:
                     prompt=prompt,
                     call_index=call_index,
                     timeout_s=effective_timeout,
-                    use_cortensor=not used_fallback and self.config.prefer_cortensor,
+                    use_cortensor=(portal or not used_fallback) and self.config.prefer_cortensor,
                 )
             except ProviderError as exc:
                 used_fallback = True
@@ -720,12 +930,15 @@ class CortensorConsensusClient:
             if injected_split and len(retry_votes) >= 2:
                 retry_votes = self._apply_split_fault(retry_votes, issue_numbers)
             final_votes = retry_votes
+            if portal and any(v.is_fallback for v in retry_votes) and not used_fallback:
+                used_fallback = True
+                fallback_reason = next((v.fallback_reason for v in retry_votes if v.fallback_reason), "portal slot fell back to local")
             final_eval = score_miner_votes(retry_votes, threshold=self.config.threshold)
 
         validate_verdict = None
         validate_conf = None
         validate_req_id = None
-        if not used_fallback and not final_eval.is_split and final_votes:
+        if not portal and not used_fallback and not final_eval.is_split and final_votes:
             validate_verdict, validate_conf, validate_req_id = self._call_cortensor_validate(
                 prompt=prompt,
                 candidate_output=final_eval.agreed_text,
@@ -807,6 +1020,9 @@ class CortensorConsensusClient:
             replay_inputs={
                 "threshold": self.config.threshold,
                 "miners": self.config.miners,
+                "backend": self.config.backend,
+                "portal_votes": sum(1 for v in final_votes if v.source == "cortensor_portal"),
+                "fallback_votes": sum(1 for v in final_votes if v.is_fallback),
                 "injected_split": injected_split,
                 "used_fallback": used_fallback,
             },
@@ -821,6 +1037,20 @@ class CortensorConsensusClient:
         use_cortensor: bool,
     ) -> list[MinerVote]:
         votes: list[MinerVote] = []
+        if use_cortensor and self.config.backend == "portal":
+            # One Portal chat call per slot, each slot on a distinct model, in parallel.
+            with ThreadPoolExecutor(max_workers=self.config.miners) as pool:
+                futures = [
+                    pool.submit(
+                        self._portal_slot_vote,
+                        prompt=prompt,
+                        call_index=call_index,
+                        miner_slot=slot,
+                        timeout_s=timeout_s,
+                    )
+                    for slot in range(1, self.config.miners + 1)
+                ]
+                return [f.result() for f in futures]
         if use_cortensor:
             # One delegate asking the router for all replicas; top up per slot if it returns fewer.
             votes = self._call_cortensor_delegate_once(
@@ -852,14 +1082,27 @@ class CortensorConsensusClient:
     def _apply_split_fault(votes: list[MinerVote], issue_numbers: list[int]) -> list[MinerVote]:
         """Inject a deterministic dissenting miner output so split->retry->approval fires."""
         issue_tag = f"#{issue_numbers[0]}" if issue_numbers else "#0"
-        dissent_A = (
-            f"Issue {issue_tag} solely concerns workspace trust defaults and read-only path "
-            f"confinement during bare CLI startup outside a git worktree."
-        )
-        dissent_B = (
-            f"Issue {issue_tag} is an unrelated Windows UTF-8 BOM JSON decoder crash in "
-            f"legacy provider migration parsing."
-        )
+        # The dissenters commit to a different subsystem label, so this is a real decision split.
+        honest = next((d for v in votes if (d := parse_decision(v.output)) is not None), None)
+        wrong = [lb for lb in ("tools_and_security", "ci_and_release", "docs_and_dx") if not honest or lb != honest.label]
+        wrong += [lb for lb in DECISION_LABELS if lb not in wrong and (not honest or lb != honest.label)]
+        issues = [issue_numbers[0]] if issue_numbers else []
+        dissent_A = json.dumps({
+            "label": wrong[0],
+            "issues": issues,
+            "summary": (
+                f"Issue {issue_tag} solely concerns workspace trust defaults and read-only path "
+                f"confinement during bare CLI startup outside a git worktree."
+            ),
+        })
+        dissent_B = json.dumps({
+            "label": wrong[1],
+            "issues": issues,
+            "summary": (
+                f"Issue {issue_tag} is an unrelated Windows UTF-8 BOM JSON decoder crash in "
+                f"legacy provider migration parsing."
+            ),
+        })
         updated = list(votes)
         # Ensure at least two miners diverge sharply from miner 1 so score < threshold
         updated[-1] = MinerVote(
@@ -871,6 +1114,7 @@ class CortensorConsensusClient:
             latency_ms=votes[-1].latency_ms,
             source="injected_fault",
             is_fallback=votes[-1].is_fallback,
+            fallback_reason=votes[-1].fallback_reason,
         )
         if len(updated) >= 3:
             updated[-2] = MinerVote(
@@ -882,6 +1126,7 @@ class CortensorConsensusClient:
                 latency_ms=votes[-2].latency_ms,
                 source="injected_fault",
                 is_fallback=votes[-2].is_fallback,
+                fallback_reason=votes[-2].fallback_reason,
             )
         return updated
 

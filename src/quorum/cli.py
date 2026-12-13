@@ -46,6 +46,9 @@ def digest(
     digest_approval: str = typer.Option(
         "allow_once", help="PolicyCtl decision for the digest/workbench writes: allow_once | deny."
     ),
+    backend: Optional[str] = typer.Option(
+        None, help="Miner backend: router | portal | local (default: QUORUM_BACKEND or router)."
+    ),
 ) -> None:
     """Run a consensus-gated issue digest using OpenMinion + Cortensor (/delegate + /validate)."""
     cfg = AdapterConfig.from_env(
@@ -57,7 +60,10 @@ def digest(
         local_base_url=local_url,
         local_model=local_model,
         local_miners_spec=local_miners,
+        backend=backend,
     )
+    if cfg.backend == "portal":
+        cfg.portal_log_path = str(out_dir / "portal_calls.jsonl")
     mode = approval_mode if approval_mode in {"interactive", "allow_once", "deny"} else "deny"
     result = run_digest(
         repo=repo,

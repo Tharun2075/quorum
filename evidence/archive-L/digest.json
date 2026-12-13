@@ -1,0 +1,470 @@
+{
+  "repo": "openminion/openminion",
+  "session_id": "quorum-2cb78dccb2",
+  "generated_at": "2026-12-13T03:19:10.488935+00:00",
+  "notice": "AI-generated issue digest; not professional, security, or legal advice. Verify critical claims against upstream source records.",
+  "used_fallback": true,
+  "fallback_reason": "portal qwen -> local fallback: portal model qwen timed out after 90s",
+  "total_claims": 10,
+  "verified_count": 0,
+  "unverified_count": 7,
+  "fallback_count": 3,
+  "timeout_count": 0,
+  "split_rate": 0.8,
+  "claims": [
+    {
+      "claim_id": "cluster-providers_and_llm",
+      "call_index": 1,
+      "cluster_name": "providers_and_llm",
+      "issue_numbers": [
+        1087,
+        1081,
+        1074,
+        1068,
+        1050
+      ],
+      "statement": "[FALLBACK] The providers_and_llm subsystem is affected by issues #1087, #1081, #1074, #1068, and #1050.",
+      "status": "FALLBACK",
+      "agreement_score": 0.9177,
+      "miner_vote_summary": "3 miners (1 Portal, 2 FALLBACK), score=0.92, retried=True",
+      "request_ids": [
+        "gw-a8895326-d721-40f0-80cd-c91f669d3963",
+        "chatcmpl-8e9253be-5b41-466b-b258-415c1af9922a",
+        "chatcmpl-7c51d839-7a54-44ef-bc1f-3cd361681fc8"
+      ],
+      "approval_decision": "not_needed",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": [
+        {
+          "miner_id": "portal-m1",
+          "model": "cortensor-portal/oss-20b",
+          "request_id": "gw-a8895326-d721-40f0-80cd-c91f669d3963",
+          "source": "cortensor_portal",
+          "output": "The providers_and_llm subsystem is affected by issues #1087, #1081, #1074, #1068, and #1050."
+        },
+        {
+          "miner_id": "FALLBACK-m2",
+          "model": "FALLBACK:mlx-community/gemma-4-e4b-it-8bit",
+          "request_id": "chatcmpl-8e9253be-5b41-466b-b258-415c1af9922a",
+          "source": "local_fallback",
+          "output": "The LLM subsystem is affected by issues including recursive JSON parsing breaking `ClosureJudgment.final_answer` (#1087, #1050), provider temperature not being sent (#1081), prompt truncation failures during retries (#1074), and provider call crashes with \"Invalid port: ':1]'\" when using bracketed IPv6 in `NO_PROXY` (#1068)."
+        },
+        {
+          "miner_id": "FALLBACK-m3",
+          "model": "FALLBACK:mlx-community/Qwen3-8B-4bit",
+          "request_id": "chatcmpl-7c51d839-7a54-44ef-bc1f-3cd361681fc8",
+          "source": "local_fallback",
+          "output": "The 'providers_and_llm' issue cluster affects the LLM subsystem with the following issues: #1050, #1081, #1087, #1068, and #1074."
+        }
+      ]
+    },
+    {
+      "claim_id": "cluster-cli_and_doctor",
+      "call_index": 2,
+      "cluster_name": "cli_and_doctor",
+      "issue_numbers": [
+        1103,
+        1098,
+        1097,
+        1089,
+        1088
+      ],
+      "statement": "[UNVERIFIED] The **cli_and_doctor** subsystem is impacted by issues **#1103, #1098, #1097, #1089, and #1088**.",
+      "status": "UNVERIFIED",
+      "agreement_score": 0.5642,
+      "miner_vote_summary": "3 miners (2 Portal, 1 FALLBACK), score=0.56, retried=True",
+      "request_ids": [
+        "gw-a84e58f6-c0ba-491a-a9d6-2fcfbdcb44b6",
+        "chatcmpl-89c737ba-f42c-4b56-bb84-054aaf287154",
+        "gw-455ce142-0b7b-43d6-afa8-e1d8c0b2d6b8"
+      ],
+      "approval_decision": "deny",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": [
+        {
+          "miner_id": "portal-m1",
+          "model": "cortensor-portal/oss-20b",
+          "request_id": "gw-a84e58f6-c0ba-491a-a9d6-2fcfbdcb44b6",
+          "source": "cortensor_portal",
+          "output": "The **cli_and_doctor** subsystem is impacted by issues **#1103, #1098, #1097, #1089, and #1088**."
+        },
+        {
+          "miner_id": "FALLBACK-m2",
+          "model": "FALLBACK:mlx-community/gemma-4-e4b-it-8bit",
+          "request_id": "chatcmpl-89c737ba-f42c-4b56-bb84-054aaf287154",
+          "source": "local_fallback",
+          "output": "The `cli` subsystem has issues including an agent list exit code 1 on fresh config (#1103), incorrect storage verification behavior without `--sqlite` (#1098), false positive quick check reporting (#1097), and non-JSON output from `openminion doctor --json` when config is missing or `--check-turn` runs (#1088)."
+        },
+        {
+          "miner_id": "portal-m3",
+          "model": "cortensor-portal/gemma4",
+          "request_id": "gw-455ce142-0b7b-43d6-afa8-e1d8c0b2d6b8",
+          "source": "cortensor_portal",
+          "output": "{\"choices\": [{\"finish_reason\": \"length\", \"index\": 0, \"message\": {\"content\": \"\", \"reasoning\": \"Thinking Process:\\n1.  **Analyze the Request:** The goal is to summarize the OpenMinion SDK issue cluster 'cli_and_doctor' into *one crisp, factual sentence*. The summary must cite *exact issue numbers* and name the *affected subsystem*. Speculation is forbidden.\\n2.  **Analyze the Issues:**\\n    *   #110"
+        }
+      ]
+    },
+    {
+      "claim_id": "cluster-config_and_storage",
+      "call_index": 3,
+      "cluster_name": "config_and_storage",
+      "issue_numbers": [
+        1075,
+        1066,
+        1055
+      ],
+      "statement": "[UNVERIFIED] The config subsystem is affected by issues #1075, #1066, and #1055.",
+      "status": "UNVERIFIED",
+      "agreement_score": 0.5478,
+      "miner_vote_summary": "3 miners (2 Portal, 1 FALLBACK), score=0.55, retried=True",
+      "request_ids": [
+        "gw-d43fb39b-d514-4387-b64b-5171d2254591",
+        "chatcmpl-69c87701-02c8-4ba5-892c-fbe9aa169832",
+        "gw-ed8bab58-fe75-4600-adba-c816e663383f"
+      ],
+      "approval_decision": "deny",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": [
+        {
+          "miner_id": "portal-m1",
+          "model": "cortensor-portal/oss-20b",
+          "request_id": "gw-d43fb39b-d514-4387-b64b-5171d2254591",
+          "source": "cortensor_portal",
+          "output": "The config subsystem is affected by issues #1075, #1066, and #1055."
+        },
+        {
+          "miner_id": "FALLBACK-m2",
+          "model": "FALLBACK:mlx-community/gemma-4-e4b-it-8bit",
+          "request_id": "chatcmpl-69c87701-02c8-4ba5-892c-fbe9aa169832",
+          "source": "local_fallback",
+          "output": "The config subsystem is affected by silent dropping of unsupported agent model keys (#1075), legacy 'provider' errors in `OpenMinionConfig.from_dict()` (#1066), and JSONDecodeError crashes due to UTF-8 BOM in config files on Windows (#1055)."
+        },
+        {
+          "miner_id": "portal-m3",
+          "model": "cortensor-portal/gemma4",
+          "request_id": "gw-ed8bab58-fe75-4600-adba-c816e663383f",
+          "source": "cortensor_portal",
+          "output": "{\"choices\": [{\"finish_reason\": \"length\", \"index\": 0, \"message\": {\"content\": \"\", \"reasoning\": \"Thinking Process:\\n1.  **Analyze the Request:** The goal is to summarize the OpenMinion SDK issue cluster 'config_and_storage' in one crisp, factual sentence.\\n2.  **Constraints:**\\n    *   Must be 1 sentence.\\n    *   Must be crisp and factual.\\n    *   Must cite exact issue numbers.\\n    *   Must name t"
+        }
+      ]
+    },
+    {
+      "claim_id": "cluster-tools_and_security",
+      "call_index": 4,
+      "cluster_name": "tools_and_security",
+      "issue_numbers": [
+        1116,
+        1105,
+        1104,
+        1086
+      ],
+      "statement": "[UNVERIFIED] The tools_and_security subsystem is affected by issues #1116, #1105, #1104, and #1086.",
+      "status": "UNVERIFIED",
+      "agreement_score": 0.6184,
+      "miner_vote_summary": "3 miners (2 Portal, 1 FALLBACK), score=0.62, retried=True",
+      "request_ids": [
+        "gw-ca39209c-5b52-45ef-935c-dc10da3dc209",
+        "chatcmpl-c71e57b5-c75e-4d9f-98c5-9ce371f229c1",
+        "gw-4883a246-f5bf-4fcf-8fa1-2a4cc3356dd4"
+      ],
+      "approval_decision": "deny",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": [
+        {
+          "miner_id": "portal-m1",
+          "model": "cortensor-portal/oss-20b",
+          "request_id": "gw-ca39209c-5b52-45ef-935c-dc10da3dc209",
+          "source": "cortensor_portal",
+          "output": "The tools_and_security subsystem is affected by issues #1116, #1105, #1104, and #1086."
+        },
+        {
+          "miner_id": "FALLBACK-m2",
+          "model": "FALLBACK:mlx-community/gemma-4-e4b-it-8bit",
+          "request_id": "chatcmpl-c71e57b5-c75e-4d9f-98c5-9ce371f229c1",
+          "source": "local_fallback",
+          "output": "The tools and security subsystem has issues with stringified-JSON coercion for optional/union container and aliased arguments (#1116), silent risk reclassification due to casing typos in `@tool` arguments (#1105), silent dropping of typos in `forced_tools` (#1104), and failure of the dangerous-command detector to catch common shell variants when a shell is allowlisted (#1086)."
+        },
+        {
+          "miner_id": "portal-m3",
+          "model": "cortensor-portal/gemma4",
+          "request_id": "gw-4883a246-f5bf-4fcf-8fa1-2a4cc3356dd4",
+          "source": "cortensor_portal",
+          "output": "{\"choices\": [{\"finish_reason\": \"length\", \"index\": 0, \"message\": {\"content\": \"\", \"reasoning\": \"Thinking Process:\\n1.  **Analyze the Request:** The goal is to summarize an issue cluster ('tools_and_security') into *one crisp, factual sentence*. The summary must name the affected subsystem and cite *exact issue numbers*. Speculation is forbidden.\\n2.  **Analyze the Issues:**\\n    *   #1116: bug(tool)"
+        }
+      ]
+    },
+    {
+      "claim_id": "cluster-memory_and_runtime",
+      "call_index": 5,
+      "cluster_name": "memory_and_runtime",
+      "issue_numbers": [
+        1084,
+        1080,
+        1054,
+        1046
+      ],
+      "statement": "[UNVERIFIED] The memory_and_runtime subsystem is affected by issues #1084, #1080, #1054, and #1046.",
+      "status": "UNVERIFIED",
+      "agreement_score": 0.6292,
+      "miner_vote_summary": "3 miners (2 Portal, 1 FALLBACK), score=0.63, retried=True",
+      "request_ids": [
+        "gw-1146293d-1cb9-4eb6-849d-b35894195436",
+        "chatcmpl-b3bfb5eb-828e-4471-967e-ad37c2904922",
+        "gw-77afba6a-d588-4465-bf89-ddeed76f3338"
+      ],
+      "approval_decision": "deny",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": [
+        {
+          "miner_id": "portal-m1",
+          "model": "cortensor-portal/oss-20b",
+          "request_id": "gw-1146293d-1cb9-4eb6-849d-b35894195436",
+          "source": "cortensor_portal",
+          "output": "The memory_and_runtime subsystem is affected by issues #1084, #1080, #1054, and #1046."
+        },
+        {
+          "miner_id": "FALLBACK-m2",
+          "model": "FALLBACK:mlx-community/gemma-4-e4b-it-8bit",
+          "request_id": "chatcmpl-b3bfb5eb-828e-4471-967e-ad37c2904922",
+          "source": "local_fallback",
+          "output": "The 'memory_and_runtime' issue cluster affects the brain, memory, daemon, and a2a(http) subsystems with issues #1084, #1080, #1054, and #1046."
+        },
+        {
+          "miner_id": "portal-m3",
+          "model": "cortensor-portal/gemma4",
+          "request_id": "gw-77afba6a-d588-4465-bf89-ddeed76f3338",
+          "source": "cortensor_portal",
+          "output": "{\"choices\": [{\"finish_reason\": \"length\", \"index\": 0, \"message\": {\"content\": \"\", \"reasoning\": \"Thinking Process:\\n1.  **Analyze the Request:** The goal is to summarize an issue cluster ('memory_and_runtime') into *one crisp, factual sentence*. The sentence must cite *exact issue numbers* and name the *affected subsystem*. Speculation is forbidden.\\n2.  **Analyze the Issues:**\\n    *   #1084: brain "
+        }
+      ]
+    },
+    {
+      "claim_id": "cluster-ci_and_release",
+      "call_index": 6,
+      "cluster_name": "ci_and_release",
+      "issue_numbers": [
+        1077,
+        1052,
+        1051
+      ],
+      "statement": "[FALLBACK] The 'ci_and_release' issue cluster affects the CI/Release subsystem with issues #1051, #1052, and #1077.",
+      "status": "FALLBACK",
+      "agreement_score": 0.9401,
+      "miner_vote_summary": "3 miners (1 Portal, 2 FALLBACK), score=0.94, retried=False",
+      "request_ids": [
+        "gw-81967b99-33f3-47c7-8119-c4b30ce592be",
+        "chatcmpl-f2521ed5-334f-41e1-9189-4a7fe5897ab8",
+        "chatcmpl-279e4a47-268b-4d2f-941b-f334ad457960"
+      ],
+      "approval_decision": "not_needed",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": [
+        {
+          "miner_id": "portal-m1",
+          "model": "cortensor-portal/oss-20b",
+          "request_id": "gw-81967b99-33f3-47c7-8119-c4b30ce592be",
+          "source": "cortensor_portal",
+          "output": "The CI and Release subsystem is affected by issues #1077, #1052, and #1051."
+        },
+        {
+          "miner_id": "FALLBACK-m2",
+          "model": "FALLBACK:mlx-community/gemma-4-e4b-it-8bit",
+          "request_id": "chatcmpl-f2521ed5-334f-41e1-9189-4a7fe5897ab8",
+          "source": "local_fallback",
+          "output": "The 'ci_and_release' cluster affects testing and packaging subsystems with issues #1077, #1052, and #1051."
+        },
+        {
+          "miner_id": "FALLBACK-m3",
+          "model": "FALLBACK:mlx-community/Qwen3-8B-4bit",
+          "request_id": "chatcmpl-279e4a47-268b-4d2f-941b-f334ad457960",
+          "source": "local_fallback",
+          "output": "The 'ci_and_release' issue cluster affects the CI/Release subsystem with issues #1051, #1052, and #1077."
+        }
+      ]
+    },
+    {
+      "claim_id": "cluster-docs_and_dx",
+      "call_index": 7,
+      "cluster_name": "docs_and_dx",
+      "issue_numbers": [
+        1113,
+        1111,
+        1109,
+        1107,
+        1095
+      ],
+      "statement": "[UNVERIFIED] Issue #1113 is an unrelated Windows UTF-8 BOM JSON decoder crash in legacy provider migration parsing.",
+      "status": "UNVERIFIED",
+      "agreement_score": 0.2913,
+      "miner_vote_summary": "3 miners (1 Portal, 1 FALLBACK), score=0.29, retried=True",
+      "request_ids": [
+        "gw-20364af2-a03c-427d-bb76-40fa330c25ca",
+        "chatcmpl-c8a5a920-4c00-460f-9209-9c66c9cca8d9-split",
+        "gw-71eab07b-791c-41f5-8b29-ece6293ab732-split"
+      ],
+      "approval_decision": "deny",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": [
+        {
+          "miner_id": "portal-m1",
+          "model": "cortensor-portal/oss-20b",
+          "request_id": "gw-20364af2-a03c-427d-bb76-40fa330c25ca",
+          "source": "cortensor_portal",
+          "output": "The docs_and_dx cluster affects the documentation subsystem, covering issues #1113, #1111, #1109, #1107, and #1095."
+        },
+        {
+          "miner_id": "FALLBACK-m2-injected",
+          "model": "FALLBACK:mlx-community/gemma-4-e4b-it-8bit",
+          "request_id": "chatcmpl-c8a5a920-4c00-460f-9209-9c66c9cca8d9-split",
+          "source": "injected_fault",
+          "output": "Issue #1113 is an unrelated Windows UTF-8 BOM JSON decoder crash in legacy provider migration parsing."
+        },
+        {
+          "miner_id": "portal-m3-injected",
+          "model": "cortensor-portal/gemma4",
+          "request_id": "gw-71eab07b-791c-41f5-8b29-ece6293ab732-split",
+          "source": "injected_fault",
+          "output": "Issue #1113 solely concerns workspace trust defaults and read-only path confinement during bare CLI startup outside a git worktree."
+        }
+      ]
+    },
+    {
+      "claim_id": "issue-1087",
+      "call_index": 8,
+      "cluster_name": "providers_and_llm",
+      "issue_numbers": [
+        1087
+      ],
+      "statement": "[FALLBACK] OpenMinion issue #1087 reports that `_decode_bridge_json_like` recursively parses JSON string arguments into a dictionary, which breaks `ClosureJudgment.final_answer`.",
+      "status": "FALLBACK",
+      "agreement_score": 0.9495,
+      "miner_vote_summary": "3 miners (0 Portal, 3 FALLBACK), score=0.95, retried=False",
+      "request_ids": [
+        "chatcmpl-49a6540b-2116-4b27-8104-6f50362e9452",
+        "chatcmpl-f892e795-b2ce-4eba-9e2f-f645a961fa3e",
+        "chatcmpl-8afb1f07-0e8f-4a20-9578-50f14989396a"
+      ],
+      "approval_decision": "not_needed",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": [
+        {
+          "miner_id": "FALLBACK-m1",
+          "model": "FALLBACK:mlx-qwen2.5-vl-7b-instruct-8bit",
+          "request_id": "chatcmpl-49a6540b-2116-4b27-8104-6f50362e9452",
+          "source": "local_fallback",
+          "output": "Issue #1087 in OpenMinion reports a bug where `_decode_bridge_json_like` recursively parses JSON string arguments into a dictionary, which breaks the `ClosureJudgment.final_answer` operation, affecting the model's ability to process certain JSON inputs correctly."
+        },
+        {
+          "miner_id": "FALLBACK-m2",
+          "model": "FALLBACK:mlx-community/gemma-4-e4b-it-8bit",
+          "request_id": "chatcmpl-f892e795-b2ce-4eba-9e2f-f645a961fa3e",
+          "source": "local_fallback",
+          "output": "OpenMinion issue #1087 reports that `_decode_bridge_json_like` recursively parses JSON string arguments into a dictionary, which breaks `ClosureJudgment.final_answer`."
+        },
+        {
+          "miner_id": "FALLBACK-m3",
+          "model": "FALLBACK:mlx-community/Qwen3-8B-4bit",
+          "request_id": "chatcmpl-8afb1f07-0e8f-4a20-9578-50f14989396a",
+          "source": "local_fallback",
+          "output": "OpenMinion issue #1087 reports that the `_decode_bridge_json_like` function recursively parses JSON string arguments into a dictionary, causing the `ClosureJudgment.final_answer` to fail, with the immediate operational impact being incorrect or broken final answers in the specified environment."
+        }
+      ]
+    },
+    {
+      "claim_id": "issue-1081",
+      "call_index": 9,
+      "cluster_name": "providers_and_llm",
+      "issue_numbers": [
+        1081
+      ],
+      "statement": "[UNVERIFIED] Issue #1081 reports that the configured provider temperature is never sent to the Ollama provider due to the `generation_defaults` missing from the runtime config, leading to the model running at its default temperature.",
+      "status": "UNVERIFIED",
+      "agreement_score": 0.5931,
+      "miner_vote_summary": "3 miners (1 Portal, 2 FALLBACK), score=0.59, retried=True",
+      "request_ids": [
+        "chatcmpl-69d385a2-9823-40d7-ae70-4270bf6c8f62",
+        "chatcmpl-d1ef7116-321d-4fc1-8536-39b18ad13c0e",
+        "gw-67fa07b8-8afe-4e23-918a-960666163947"
+      ],
+      "approval_decision": "deny",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": [
+        {
+          "miner_id": "FALLBACK-m1",
+          "model": "FALLBACK:mlx-qwen2.5-vl-7b-instruct-8bit",
+          "request_id": "chatcmpl-69d385a2-9823-40d7-ae70-4270bf6c8f62",
+          "source": "local_fallback",
+          "output": "Issue #1081 reports that the configured provider temperature is never sent to the Ollama provider due to the `generation_defaults` missing from the runtime config, leading to the model running at its default temperature."
+        },
+        {
+          "miner_id": "FALLBACK-m2",
+          "model": "FALLBACK:mlx-community/gemma-4-e4b-it-8bit",
+          "request_id": "chatcmpl-d1ef7116-321d-4fc1-8536-39b18ad13c0e",
+          "source": "local_fallback",
+          "output": "OpenMinion issue #1081 reports that the configured `providers.<name>.temperature` in `agents.json` has no effect on agent turns with the Ollama provider because requests are sent with `\"options\": {}`, causing the model to run at its default temperature."
+        },
+        {
+          "miner_id": "portal-m3",
+          "model": "cortensor-portal/gemma4",
+          "request_id": "gw-67fa07b8-8afe-4e23-918a-960666163947",
+          "source": "cortensor_portal",
+          "output": "{\"choices\": [{\"finish_reason\": \"length\", \"index\": 0, \"message\": {\"content\": \"\", \"reasoning\": \"Thinking Process:\\n\\n1.  **Analyze the Request:** The user wants an \\\"exact technical issue summarizer\\\" answer in \\\"1 crisp, factual sentence\\\" citing \\\"exact issue numbers.\\\" The answer must not speculate.\\n2.  **Analyze the Source Material:**\\n    *   Issue Number: #1081\\n    *   Title: llm: the config"
+        }
+      ]
+    },
+    {
+      "claim_id": "issue-1074",
+      "call_index": 10,
+      "cluster_name": "providers_and_llm",
+      "issue_numbers": [
+        1074
+      ],
+      "statement": "[UNVERIFIED] OpenMinion issue #1074 reports that a one-line SDK turn ships a ~45 KB (~11k-token) prompt, causing repeated failures with a truncated HTTP 413 when sent against an 8k TPM tier.",
+      "status": "UNVERIFIED",
+      "agreement_score": 0.6204,
+      "miner_vote_summary": "3 miners (1 Portal, 2 FALLBACK), score=0.62, retried=True",
+      "request_ids": [
+        "chatcmpl-872139cc-c4c9-4791-94c7-cd0c2d565322",
+        "chatcmpl-7f8bbf4e-ac82-49a8-921b-b2f77efbfc97",
+        "gw-641a1bce-d056-445e-b78d-75ad3d497601"
+      ],
+      "approval_decision": "deny",
+      "validate_verdict": null,
+      "validate_request_id": null,
+      "attached_miner_outputs": [
+        {
+          "miner_id": "FALLBACK-m1",
+          "model": "FALLBACK:mlx-qwen2.5-vl-7b-instruct-8bit",
+          "request_id": "chatcmpl-872139cc-c4c9-4791-94c7-cd0c2d565322",
+          "source": "local_fallback",
+          "output": "Issue #1074 reports that a one-line SDK turn ships a 45 KB prompt, exceeding the 8,000 tokens per minute limit, causing repeated retries and ultimately failing with a truncated HTTP 413 error."
+        },
+        {
+          "miner_id": "FALLBACK-m2",
+          "model": "FALLBACK:mlx-community/gemma-4-e4b-it-8bit",
+          "request_id": "chatcmpl-7f8bbf4e-ac82-49a8-921b-b2f77efbfc97",
+          "source": "local_fallback",
+          "output": "OpenMinion issue #1074 reports that a one-line SDK turn ships a ~45 KB (~11k-token) prompt, causing repeated failures with a truncated HTTP 413 when sent against an 8k TPM tier."
+        },
+        {
+          "miner_id": "portal-m3",
+          "model": "cortensor-portal/gemma4",
+          "request_id": "gw-641a1bce-d056-445e-b78d-75ad3d497601",
+          "source": "cortensor_portal",
+          "output": "{\"choices\": [{\"finish_reason\": \"length\", \"index\": 0, \"message\": {\"content\": \"\", \"reasoning\": \"Thinking Process:\\n\\n1.  **Analyze the Request:** The user wants an exact technical issue summary for OpenMinion issue #1074, limited to one crisp, factual sentence, citing the issue number, and avoiding speculation.\\n2.  **Analyze the Source Material (Issue #1074):**\\n    *   *Title:* [0.1.25] A one-line"
+        }
+      ]
+    }
+  ],
+  "markdown_path": "evidence/digest.md",
+  "workbench_path": "evidence/workbench.html"
+}

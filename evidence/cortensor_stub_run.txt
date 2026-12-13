@@ -1,0 +1,27 @@
+# command: python scripts/prove_cortensor_route.py
+# run at: 2026-12-13T02:41:11Z
+Cortensor route proof against a local STUB of the router contract (not the live network)
+PASS  agree: status VERIFIED  (VERIFIED)
+PASS  agree: 3 votes from /api/v3/delegate  (stub-miner-01,stub-miner-02,stub-miner-03)
+PASS  agree: /validate verdict VALID conf 0.94  (VALID 0.94)
+PASS  agree: wire = 3x v3/delegate + 1x v3/validate  (4)
+PASS  agree: every v3 delegate carries a cor-del-* request_id  (3 delegates)
+PASS  agree: every request matched the stub schema  (4 requests, 0 rejected)
+PASS  split: status UNVERIFIED  (UNVERIFIED)
+PASS  split: one retry round (3 + 3 delegates)  (retried=True)
+PASS  split: no /validate on a split vote
+PASS  split: votes are real miner answers, not injected
+PASS  split: every request matched the stub schema  (6 requests, 0 rejected)
+PASS  validate RETRY: agreed vote still held UNVERIFIED  (UNVERIFIED)
+PASS  v1 compat: v3 404 -> /api/v1/delegate + /api/v1/validate, VERIFIED  (VERIFIED VALID)
+PASS  v1 compat: every v1 request matched the stub schema  (4 v1 requests)
+PASS  pipeline: 10-claim digest ran on the stub, no local fallback  (claims=10)
+PASS  pipeline: call 7 split -> retried -> UNVERIFIED  (UNVERIFIED)
+PASS  pipeline: all other calls VERIFIED  (9 calls)
+PASS  pipeline: every request matched the stub schema  (42 requests, 0 rejected)
+PASS  schema: well-formed v3 delegate -> 200  (200)
+PASS  schema: missing objective -> 400 + message  (400 missing field 'body.objective')
+PASS  schema: unknown field prompt -> 400 + message  (400 unknown field 'body.prompt')
+PASS  schema: replicas as string -> 400 + message  (400 field 'body.consensus.replicas' must be int)
+RESULT: 22/22 checks passed -> PASS
+# exit=0

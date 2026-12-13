@@ -33,7 +33,16 @@ def render_workbench_html(
     }
     safe_json = json.dumps(payload, ensure_ascii=True).replace("</", "<\\/")
     fallback_banner = ""
-    if report.used_fallback:
+    portal_route = any(m.source == "cortensor_portal" for r in records for m in r.miners)
+    if report.used_fallback and portal_route:
+        reason = html.escape(report.fallback_reason or "Portal slot unavailable")
+        fallback_banner = (
+            '<div class="fallback-banner" role="alert">'
+            f"<strong>CORTENSOR PORTAL ROUTE:</strong> miners ran on Portal models; some slots fell back to local open models ({reason}). "
+            "Every fallback vote is stamped <code>FALLBACK</code> and its claim is never shown as VERIFIED."
+            "</div>"
+        )
+    elif report.used_fallback:
         reason = html.escape(report.fallback_reason or "Cortensor router unreachable")
         fallback_banner = (
             '<div class="fallback-banner" role="alert">'

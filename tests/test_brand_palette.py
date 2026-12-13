@@ -12,6 +12,12 @@ ALLOWED_HEX_UPPER = {
     "#13110E", "#1E1C19", "#F2EFE8", "#A39E94", "#3A3630", "#8FB3E6", "#22314A",
     "#F2B544", "#6FCF97", "#E0B45A", "#F28B82",
 }
+# Every token in BRAND.lock (e.g. dark status-fallback) is on-palette too.
+_LOCK = json.loads((Path(__file__).resolve().parents[1] / "BRAND.lock").read_text(encoding="utf-8"))
+ALLOWED_HEX_UPPER |= {
+    v.upper() for theme in ("light", "dark") for v in _LOCK.get(theme, {}).values()
+    if isinstance(v, str) and v.startswith("#")
+}
 REQUIRED_FONTS = ("Space Grotesk", "Inter", "JetBrains Mono")
 
 

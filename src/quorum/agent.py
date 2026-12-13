@@ -307,6 +307,13 @@ def _build_maintainer_triage_rows(
     return rows
 
 
+def _vote_summary(r: ConsensusResult) -> str:
+    portal = sum(1 for m in r.miners if m.source == "cortensor_portal")
+    fb = sum(1 for m in r.miners if m.miner_id.startswith("FALLBACK-"))
+    route = f" ({portal} Portal, {fb} FALLBACK)" if portal or fb else ""
+    return f"{len(r.miners)} miners{route}, score={r.agreement_score:.2f}, retried={r.retried}"
+
+
 def _build_digest_report(
     *,
     repo: str,
@@ -348,7 +355,7 @@ def _build_digest_report(
                 statement=stmt,
                 status=r.status,
                 agreement_score=r.agreement_score,
-                miner_vote_summary=f"{len(r.miners)} miners, score={r.agreement_score:.2f}, retried={r.retried}",
+                miner_vote_summary=_vote_summary(r),
                 request_ids=r.request_ids,
                 approval_decision=r.approval_decision,
                 validate_verdict=r.validate_verdict,
@@ -402,7 +409,17 @@ def _build_digest_report(
         f"- **Counts:** `{total}` claims | `{verified}` VERIFIED | `{unverified}` UNVERIFIED | `{fallback}` FALLBACK | `{timeout}` TIMEOUT",
         f"- **Miner Roster ({len(set(miner_roster.values()))} distinct models):** {roster_text}",
     ]
-    if used_fb:
+    portal_total = sum(1 for r in records for m in r.miners if m.source == "cortensor_portal")
+    portal_fb = sum(1 for r in records for m in r.miners if m.miner_id.startswith("FALLBACK-"))
+    if portal_total or portal_fb:
+        md_lines.append(
+            f"- **Cortensor Portal route:** `{portal_total}` final votes answered by Portal models "
+            f"(api.cortensor.app, gw-… request ids below); `{portal_fb}` slot votes fell back to local "
+            "open models and are stamped `FALLBACK`."
+        )
+        if used_fb:
+            md_lines.append(f"- **FALLBACK NOTICE:** Portal slot(s) fell back ({fb_reason}); claims with any FALLBACK vote are marked `FALLBACK`, never `VERIFIED`.")
+    elif used_fb:
         md_lines.append(f"- **FALLBACK NOTICE:** Cortensor router unreachable ({fb_reason}); local open models used across miner slots and every fallback line stamped `FALLBACK`.")
     if prior_memory_note:
         md_lines.append(f"- **Recalled from OpenMinion MemoryBundle:** {prior_memory_note}")
@@ -539,6 +556,227 @@ def _gated_write(
     approval_records.append(record)
     sdk_events.append({"event": "digest.write_allowed" if allow else "digest.write_denied", **record})
     return written
+
+
+GATED_DIGEST_FILENAME = "gated_verified_digest.md"
+
+
+def _only_verified(records: list[ConsensusResult]) -> bool:
+    """Fail closed: write only when every claim is VERIFIED (TIMEOUT, FALLBACK, errors and unknown count as unverified)."""
+    return bool(records) and all(r.status == "VERIFIED" for r in records)
+
+
+def _make_write_approval_callback(
+    *,
+    runtime: APIRuntime,
+    records: list[ConsensusResult],
+    pctx: dict[str, Any],
+    decisions: list[dict[str, Any]],
+    expected_args: dict[str, Any],
+) -> Callable[[str, dict[str, Any], str], bool]:
+    """OpenMinion approval_callback(tool_name, args, approval_id) -> bool, decided by PolicyCtl and consensus status.
+
+    Approves at most once, and only the exact write the agent prepared (same filename and content).
+    """
+
+    def _approve(tool_name: str, args: dict[str, Any], approval_id: str) -> bool:
+        inv = {"tool": tool_name, "method": tool_name, "args": dict(args)}
+        policy = runtime.action_policy.check(inv, pctx)
+        approved = (
+            tool_name == "write_issue_digest"
+            and dict(args) == expected_args
+            and policy.decision in {"REQUIRE_CONFIRM", "ALLOW"}
+            and not any(d["approved"] for d in decisions)
+            and _only_verified(records)
+        )
+        decisions.append({
+            "tool_name": tool_name,
+            "approval_id": approval_id,
+            "policy_decision": policy.decision,
+            "approved": approved,
+        })
+        return approved
+
+    return _approve
+
+
+def _run_claim_summary_step(
+    *,
+    runtime: APIRuntime,
+    records: list[ConsensusResult],
+    out_dir: Path,
+    sid: str,
+    read_ctx: ToolExecutionContext,
+    run_sdk_turn: bool,
+    timeout_s: float,
+    sdk_events: list[dict[str, Any]],
+    sdk_turn_summary: dict[str, Any],
+    approval_records: list[dict[str, Any]],
+) -> None:
+    """Summarise the claims through Agent(output_type=IssueClusterSummary) with an approval_callback gate.
+
+    With a model (run_sdk_turn) the SDK runtime calls the callback when the agent invokes the
+    WRITE_SAFE+dangerous write_issue_digest tool; the SDK validates the structured output and a
+    malformed summary is rejected (any gated file is removed). Without a model the same callback
+    decides the PolicyCtl confirmation directly.
+    """
+    gated_target = out_dir / GATED_DIGEST_FILENAME
+    if gated_target.exists():
+        gated_target.unlink()
+    gated_content = "\n".join(f"- [{r.status}] {r.claim_id}: {r.agreed_text}" for r in records) + "\n"
+    write_args = {"filename": GATED_DIGEST_FILENAME, "content": gated_content}
+    inv = {"tool": "write_issue_digest", "method": "write_issue_digest", "args": write_args}
+    pctx = {"agent_id": "quorum", "session_id": sid}
+    policy_decision = runtime.action_policy.check(inv, pctx)
+    sdk_turn_summary["approval_gate_exercised"] = True
+    decisions: list[dict[str, Any]] = []
+    approve = _make_write_approval_callback(
+        runtime=runtime, records=records, pctx=pctx, decisions=decisions, expected_args=write_args
+    )
+    approval_id = (
+        policy_decision.approval_id
+        or getattr(policy_decision.confirm_request, "invocation_id", None)
+        or f"apr-write-{sid}"
+    )
+
+    if run_sdk_turn:
+        summary_agent = Agent(
+            agent_id="quorum",
+            runtime=runtime,
+            name="claim_summary",
+            session_id=sid,
+            instructions=(
+                "Call write_issue_digest exactly once with the filename and content you are given. "
+                "Then return ONLY a single raw JSON object matching IssueClusterSummary with keys: "
+                "cluster_name (string), issue_numbers (list of ints), headline (string), "
+                "key_theme (string), recommended_action (string)."
+            ),
+            output_type=IssueClusterSummary,
+            tools=["write_issue_digest"],
+            forced_tools=["write_issue_digest"],
+        )
+        message = json.dumps({"write_issue_digest": write_args, "claims": [
+            {"claim_id": r.claim_id, "cluster": r.cluster_name, "status": r.status,
+             "issue_numbers": r.issue_numbers, "text": r.agreed_text}
+            for r in records
+        ]}, ensure_ascii=True)
+        sdk_events.append({"event": "claim_summary.turn", "agent": summary_agent.name, "session_id": sid})
+        try:
+            result = summary_agent.run(
+                message, session_id=sid, timeout_seconds=int(timeout_s), approval_callback=approve
+            )
+        except AgentOutputValidationError as exc:
+            result = None
+            reject_reason = f"output_validation: {str(exc)[:160]}"
+        except (ProviderError, TurnTimeoutError, RuntimeError, OSError) as exc:
+            result = None
+            reject_reason = f"{type(exc).__name__}: {str(exc)[:160]}"
+        else:
+            reject_reason = (
+                "" if isinstance(getattr(result, "output", None), IssueClusterSummary)
+                else "output is not an IssueClusterSummary"
+            )
+        approved = bool(decisions) and all(d["approved"] for d in decisions)
+        if reject_reason:
+            if gated_target.exists():
+                gated_target.unlink()
+            sdk_turn_summary["gated_write_permitted"] = False
+            sdk_events.append({
+                "event": "claim_summary.rejected",
+                "agent": summary_agent.name,
+                "reason": reject_reason,
+                "file_written": gated_target.exists(),
+            })
+            approval_records.append({
+                "tool_name": "write_issue_digest",
+                "initial_policy_decision": policy_decision.decision,
+                "decision": "rejected",
+                "callback_decisions": decisions,
+                "file_written": gated_target.exists(),
+            })
+            return
+        sdk_turn_summary["claim_summary"] = result.output.model_dump()
+        sdk_turn_summary["tools_executed_count"] += 1 if decisions else 0
+        sdk_turn_summary["gated_write_permitted"] = approved and gated_target.exists()
+        sdk_events.append({
+            "event": "claim_summary.validated",
+            "agent": summary_agent.name,
+            "run_id": getattr(result, "run_id", None),
+            "output_type": "IssueClusterSummary",
+        })
+        approval_records.append({
+            "tool_name": "write_issue_digest",
+            "initial_policy_decision": policy_decision.decision,
+            "decision": "allow_once" if approved else "deny",
+            "callback_decisions": decisions,
+            "file_written": gated_target.exists(),
+        })
+        sdk_events.append({
+            "event": "tool.approval_allowed_and_written" if approved else "tool.approval_denied_blocked",
+            "tool_name": "write_issue_digest",
+            "approval_id": decisions[0]["approval_id"] if decisions else approval_id,
+            "written_path" if approved else "blocked_error": (
+                str(gated_target) if approved else "Tool execution denied by operator."
+            ),
+            "file_written": gated_target.exists(),
+        })
+        return
+
+    if policy_decision.decision != "REQUIRE_CONFIRM":
+        return
+    if approve("write_issue_digest", write_args, approval_id):
+        grant_id = runtime.action_policy.create_grant_from_confirmation(
+            invocation=inv, ctx=pctx, action="allow_once"
+        )
+        after_decision = runtime.action_policy.check(inv, pctx)
+        allow_ctx = ToolExecutionContext(
+            channel="console",
+            target="quorum",
+            session_id=sid,
+            tool_registry=runtime.tools,
+            confirm=True,
+        )
+        write_batch = runtime.tools.execute_calls(
+            [ProviderToolCall(id=f"call-write-{sid}", name="write_issue_digest", arguments=write_args)],
+            context=allow_ctx,
+        )
+        sdk_turn_summary["tools_executed_count"] += 1
+        sdk_turn_summary["gated_write_permitted"] = bool(write_batch.results and write_batch.results[0].ok)
+        approval_records.append({
+            "tool_name": "write_issue_digest",
+            "initial_policy_decision": policy_decision.decision,
+            "final_policy_decision": after_decision.decision,
+            "grant_id": grant_id,
+            "decision": "allow_once",
+            "file_written": gated_target.exists(),
+        })
+        sdk_events.append({
+            "event": "tool.approval_allowed_and_written",
+            "tool_name": "write_issue_digest",
+            "grant_id": grant_id,
+            "written_path": str(gated_target),
+        })
+        return
+    blocked_batch = runtime.tools.execute_calls(
+        [ProviderToolCall(id=f"call-write-blocked-{sid}", name="write_issue_digest", arguments=write_args)],
+        context=read_ctx,
+    )
+    blocked_err = blocked_batch.results[0].error if blocked_batch.results else "Denied"
+    approval_records.append({
+        "tool_name": "write_issue_digest",
+        "initial_policy_decision": policy_decision.decision,
+        "approval_id": approval_id,
+        "decision": "deny",
+        "blocked_error": blocked_err,
+        "file_written": gated_target.exists(),
+    })
+    sdk_events.append({
+        "event": "tool.approval_denied_blocked",
+        "tool_name": "write_issue_digest",
+        "approval_id": approval_id,
+        "blocked_error": blocked_err,
+        "file_written": gated_target.exists(),
+    })
 
 
 def _run_cluster_handoffs(
@@ -890,82 +1128,20 @@ def run_digest(
                 _append_claim_record(run_jsonl, res)
                 records.append(res)
 
-            # Enforce OpenMinion PolicyCtl approval gate on `write_issue_digest` (WRITE_SAFE + dangerous=True)
-            gated_filename = "gated_verified_digest.md"
-            gated_target = out_dir / gated_filename
-            if gated_target.exists():
-                gated_target.unlink()
-            has_unverified = any(r.status == "UNVERIFIED" for r in records)
-            gated_content = "\n".join(
-                f"- [{r.status}] {r.claim_id}: {r.agreed_text}" for r in records
-            ) + "\n"
-            write_args = {"filename": gated_filename, "content": gated_content}
-            inv = {"tool": "write_issue_digest", "method": "write_issue_digest", "args": write_args}
-            pctx = {"agent_id": "quorum", "session_id": sid}
-            policy_decision = runtime.action_policy.check(inv, pctx)
-            sdk_turn_summary["approval_gate_exercised"] = True
-
-            # Only allow gated verified write if no unresolved/denied split remains (or operator chose allow_once)
-            permit_write = (not has_unverified) or (approval_mode == "allow_once")
-            if policy_decision.decision == "REQUIRE_CONFIRM":
-                approval_id = (
-                    policy_decision.approval_id
-                    or getattr(policy_decision.confirm_request, "invocation_id", None)
-                    or f"apr-write-{sid}"
-                )
-                if permit_write:
-                    grant_id = runtime.action_policy.create_grant_from_confirmation(
-                        invocation=inv, ctx=pctx, action="allow_once"
-                    )
-                    after_decision = runtime.action_policy.check(inv, pctx)
-                    allow_ctx = ToolExecutionContext(
-                        channel="console",
-                        target="quorum",
-                        session_id=sid,
-                        tool_registry=runtime.tools,
-                        confirm=True,
-                    )
-                    write_batch = runtime.tools.execute_calls(
-                        [ProviderToolCall(id=f"call-write-{sid}", name="write_issue_digest", arguments=write_args)],
-                        context=allow_ctx,
-                    )
-                    sdk_turn_summary["tools_executed_count"] += 1
-                    sdk_turn_summary["gated_write_permitted"] = bool(write_batch.results and write_batch.results[0].ok)
-                    approval_records.append({
-                        "tool_name": "write_issue_digest",
-                        "initial_policy_decision": policy_decision.decision,
-                        "final_policy_decision": after_decision.decision,
-                        "grant_id": grant_id,
-                        "decision": "allow_once",
-                        "file_written": gated_target.exists(),
-                    })
-                    sdk_events.append({
-                        "event": "tool.approval_allowed_and_written",
-                        "tool_name": "write_issue_digest",
-                        "grant_id": grant_id,
-                        "written_path": str(gated_target),
-                    })
-                else:
-                    blocked_batch = runtime.tools.execute_calls(
-                        [ProviderToolCall(id=f"call-write-blocked-{sid}", name="write_issue_digest", arguments=write_args)],
-                        context=read_ctx,
-                    )
-                    blocked_err = blocked_batch.results[0].error if blocked_batch.results else "Denied"
-                    approval_records.append({
-                        "tool_name": "write_issue_digest",
-                        "initial_policy_decision": policy_decision.decision,
-                        "approval_id": approval_id,
-                        "decision": "deny",
-                        "blocked_error": blocked_err,
-                        "file_written": gated_target.exists(),
-                    })
-                    sdk_events.append({
-                        "event": "tool.approval_denied_blocked",
-                        "tool_name": "write_issue_digest",
-                        "approval_id": approval_id,
-                        "blocked_error": blocked_err,
-                        "file_written": gated_target.exists(),
-                    })
+            # Claim-summary step: an OpenMinion Agent(output_type=IssueClusterSummary) whose
+            # gated write_issue_digest call is approved by PolicyCtl + consensus status.
+            _run_claim_summary_step(
+                runtime=runtime,
+                records=records,
+                out_dir=out_dir,
+                sid=sid,
+                read_ctx=read_ctx,
+                run_sdk_turn=run_sdk_turn,
+                timeout_s=max(60.0, adapter_config.timeout_s),
+                sdk_events=sdk_events,
+                sdk_turn_summary=sdk_turn_summary,
+                approval_records=approval_records,
+            )
 
             # Digest, JSON and workbench land on disk only through the gated write tool.
             dis_md, dis_json = _write_disagreement_artifacts(records=records, out_dir=out_dir)
