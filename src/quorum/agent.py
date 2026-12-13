@@ -31,7 +31,7 @@ from openminion.services.health.probes import probe_runtime_bootstrap
 from openminion.modules.tool.base import ToolExecutionContext
 from openminion.modules.tool.contracts.provider_types import ProviderToolCall
 
-from quorum.consensus import is_specific_action
+from quorum.consensus import evidence_names, grounded_in, is_specific_action
 from quorum.cortensor_adapter import (
     AdapterConfig,
     CortensorConsensusClient,
@@ -256,41 +256,84 @@ def _write_disagreement_artifacts(
     return md_path, json_path
 
 
-# Words in an issue title or body that set a priority by the DECISION_INSTRUCTION scale: P1 = crash,
-# data loss or security hole; P2 = wrong behaviour (a silent drop or ignored setting) with a workaround.
-# Matched words are quoted in the triage row, so every priority shows its evidence.
+# Priority rule (written here, quoted in every triage row). Each cluster gets an evidence score:
+#   severity of the worst issue: crash / data loss / security words +3, an error class or traceback +2,
+#     wrong-behaviour words (silently, dropped, ignored, mismatch) +1;
+#   a second issue with severity words +1 (several reports of harm);
+#   a reproduction in any issue (steps to reproduce, code block, traceback, `python -c`) +1;
+#   five or more reports in the cluster +1;
+#   a docs / polish cluster -2;
+#   the miners' voted priority: P1 +1, P2 0, P3 -1.
+# Score >= 5 -> P1, 2..4 -> P2, below 2 -> P3.
 _SEVERITY_EVIDENCE = (
-    ("P1", re.compile(
-        r"\b(crash(?:es|ed)?|traceback|data loss|security-relevant|security hole|bypass(?:es)?|overwrites?"
-        r"|corrupt\w*|leaks?|\w*(?:Operational|Provider|JSONDecode|Attribute)Error)\b", re.IGNORECASE)),
-    ("P2", re.compile(r"\b(silently|silent|dropped|drops|ignored|ignores|wrong|mismatch\w*)\b", re.IGNORECASE)),
+    (3, re.compile(
+        r"\b(crash(?:es|ed)?|data loss|security-relevant|security hole|bypass(?:es)?|overwrites?"
+        r"|corrupt\w*|leaks?)\b", re.IGNORECASE)),
+    (2, re.compile(r"\b(traceback|\w*(?:Operational|Provider|JSONDecode|Attribute|Type|Key|Value)Error)\b")),
+    (1, re.compile(r"\b(silently|silent|dropped|drops|ignored|ignores|wrong|mismatch\w*)\b", re.IGNORECASE)),
 )
+_REPRO_EVIDENCE = re.compile(r"steps to reproduce|to reproduce|\brepro\b|```|\bTraceback\b|python -c|>>>", re.IGNORECASE)
+_DOCS_CLUSTERS = ("docs_and_dx",)
+_VOTE_POINTS = {"P1": 1, "P2": 0, "P3": -1}
 
 
-def _priority_evidence(items: list[GitHubIssue]) -> list[tuple[str, int, str]]:
-    """(level, issue number, matched word) per issue, the most severe level first."""
-    found: list[tuple[str, int, str]] = []
+def _priority_evidence(items: list[GitHubIssue]) -> list[tuple[int, int, str]]:
+    """(weight, issue number, matched word) per issue with severity words, the most severe first."""
+    found: list[tuple[int, int, str]] = []
     for iss in items:
         text = f"{iss.title} {iss.body[:600]}"
-        for level, pattern in _SEVERITY_EVIDENCE:
+        for weight, pattern in _SEVERITY_EVIDENCE:
             m = pattern.search(text)
             if m:
-                found.append((level, iss.number, m.group(1)))
+                found.append((weight, iss.number, m.group(1)))
                 break
-    return sorted(found, key=lambda f: f[0])
+    return sorted(found, key=lambda f: -f[0])
+
+
+def _priority_from_evidence(cname: str, items: list[GitHubIssue], voted: str = "") -> tuple[str, int, list[str]]:
+    """(P1/P2/P3, score, reasons) by the rule above; every point is listed as a reason."""
+    score, reasons = 0, []
+    sev = _priority_evidence(items)
+    if sev:
+        w, n, word = sev[0]
+        score += w
+        reasons.append(f"#{n} says '{word}' +{w}")
+        if len(sev) > 1:
+            score += 1
+            reasons.append(f"#{sev[1][1]} also says '{sev[1][2]}' +1")
+    repro = next((i.number for i in items if _REPRO_EVIDENCE.search(i.body or "")), None)
+    if repro is not None:
+        score += 1
+        reasons.append(f"repro in #{repro} +1")
+    if len(items) >= 5:
+        score += 1
+        reasons.append(f"{len(items)} reports +1")
+    if cname in _DOCS_CLUSTERS:
+        score -= 2
+        reasons.append("docs cluster -2")
+    if voted in _VOTE_POINTS:
+        score += _VOTE_POINTS[voted]
+        reasons.append(f"voted {voted} {_VOTE_POINTS[voted]:+d}")
+    level = "P1" if score >= 5 else "P2" if score >= 2 else "P3"
+    return level, score, reasons
+
+
+ActionRetry = Callable[[str, list[GitHubIssue], list[str]], tuple[str, str]]
 
 
 def _build_maintainer_triage_rows(
     clusters: dict[str, list[GitHubIssue]] | None,
     records: list[ConsensusResult],
     cluster_summaries: dict[str, dict[str, Any]] | None = None,
+    action_retry: ActionRetry | None = None,
 ) -> list[dict[str, str]]:
     """Build per-cluster triage rows from the cluster_worker summary of each cluster and the consensus verdicts.
 
-    Priority is the miners' voted priority (P1/P2/P3 with the vote count); only a cluster with no
-    voted priority gets the keyword guess, labelled as such. The action column never falls back to a
-    fixed template: it is the voted next_action, else the subagent's recommended_action, else the
-    miners' agreed text, else an honest "pending" note.
+    Priority is the evidence score of ``_priority_from_evidence`` (the miners' vote is one input) and
+    the row lists every point. The action must name a file, function, command or issue number taken
+    from the cluster's own issue text: the voted next_action, else the subagent's recommended_action,
+    else the miners' agreed text, else one retry through ``action_retry`` (a real model call told
+    which names the issues use), else an honest note. A model answer is never rewritten.
     """
     subsystem_paths = {
         "providers_and_llm": "openminion/modules/llm/providers/",
@@ -317,33 +360,37 @@ def _build_maintainer_triage_rows(
             (r for r in crecs if r.priority),
             key=lambda r: (r is not crecs[0], r.status not in ("VERIFIED", "FALLBACK")),
         )
-        evidence = _priority_evidence(items)
-        level = evidence[0][0] if evidence else ""
-        cite = ", ".join([f"#{n} says '{w}'" for lv, n, w in evidence if lv == level][:2])
-        if voted:
-            vp = voted[0].priority
-            prio = f"{vp} (voted {voted[0].priority_votes or '?'})"
-            if level and level < vp:
-                # The issue text outranks the vote: a crash is P1 whatever the miners said.
-                prio = f"{level} (raised from voted {vp}: {cite})"
-            elif level == vp:
-                prio = f"{vp} (voted {voted[0].priority_votes or '?'}; {cite})"
-        elif level:
-            prio = f"{level} (issue text: {cite}; not voted)"
-        else:
-            prio = "P3 (no crash, data-loss or wrong-behaviour words in the issue text; not voted)"
-        voted_action = next((r.next_action for r in voted if is_specific_action(r.next_action)), "")
+        vp = voted[0].priority if voted else ""
+        level, score, reasons = _priority_from_evidence(cname, items, vp)
+        vote_note = f"; voted {vp} {voted[0].priority_votes or '?'}" if voted else "; not voted"
+        prio = f"{level} (evidence score {score}: {', '.join(reasons) or 'no severity words'}{vote_note})"
 
+        evidence_text = " ".join(f"{i.title} {i.body}" for i in items)
+        numbers = {i.number for i in items}
         summary = (cluster_summaries or {}).get(cname) or {}
-        if voted_action:
-            action = f"(miner vote) {voted_action}"
-        elif is_specific_action(str(summary.get("recommended_action") or "")):
-            action = str(summary["recommended_action"])
-        elif crecs and is_specific_action(crecs[0].agreed_text or ""):
-            action = f"(miner consensus) {crecs[0].agreed_text}"
+        candidates = [(r.next_action, "miner vote") for r in voted]
+        candidates.append((str(summary.get("recommended_action") or ""), "cluster_worker"))
+        if crecs:
+            candidates.append((crecs[0].agreed_text or "", "miner consensus"))
+        action, source = "", ""
+        for text, src in candidates:
+            anchor = grounded_in(text, evidence_text, numbers) if is_specific_action(text) or "#" in text else ""
+            if anchor:
+                action, source = text, f"{src}; names `{anchor}` from the issues"
+                break
+        if not action and action_retry is not None:
+            names = evidence_names([f"{i.title} {i.body}" for i in items])[:12]
+            retry_text, retry_model = action_retry(cname, items, names)
+            anchor = grounded_in(retry_text, evidence_text, numbers)
+            if anchor:
+                action, source = retry_text, f"retry by {retry_model}; names `{anchor}` from the issues"
+        if action:
+            action = f"({source}) {action}"
         else:
-            # No miner named a file, function or command: say so and point at the code, never a stock fix.
-            action = f"No specific action from the miners (none named a file, function or command); start at `{subsys}`."
+            # Nothing named in the issue text: say so and point at the code, never a stock fix.
+            tried = " (retried once)" if action_retry is not None else ""
+            action = (f"No grounded action: no miner answer named a file, function, command or issue of this "
+                      f"cluster{tried}; start at `{subsys}`.")
 
         # The disposition follows the cluster's own claim; split per-issue claims are listed beside it
         # so one disputed issue never turns a verified cluster into HOLD.
@@ -405,6 +452,7 @@ def _build_digest_report(
     prior_session: str | None = None,
     cluster_summaries: dict[str, dict[str, Any]] | None = None,
     clusters: dict[str, list[GitHubIssue]] | None = None,
+    action_retry: ActionRetry | None = None,
 ) -> tuple[IssueDigestReport, dict[str, str]]:
     """Build the digest report and return it with the file contents; the caller writes them through the gate."""
     claims: list[DigestClaim] = []
@@ -520,7 +568,8 @@ def _build_digest_report(
                 f"- **Key Theme:** {summ.get('key_theme')}",
                 f"- **Recommended Action:** {summ.get('recommended_action')}",
             ])
-    triage_rows = _build_maintainer_triage_rows(clusters, records, cluster_summaries=cluster_summaries)
+    triage_rows = _build_maintainer_triage_rows(clusters, records, cluster_summaries=cluster_summaries,
+                                                 action_retry=action_retry)
     if triage_rows:
         md_lines.extend([
             "",
@@ -1275,6 +1324,20 @@ def run_digest(
                 approval_records=approval_records,
             )
 
+            # One retry per cluster whose miner answers named nothing from its issues; every
+            # retry (prompt, raw answer, model, request id) is written to action_retries.json.
+            action_retries: list[dict[str, Any]] = []
+
+            def _retry_action(cname: str, items: list[GitHubIssue], names: list[str]) -> tuple[str, str]:
+                entry = client.retry_grounded_action(
+                    cluster_name=cname,
+                    issues=[(i.number, i.title, i.body) for i in items],
+                    names=names,
+                    timeout_s=max(60.0, adapter_config.timeout_s),
+                )
+                action_retries.append(entry)
+                return entry.get("next_action", ""), entry.get("model", "")
+
             # Digest, JSON and workbench land on disk only through the gated write tool.
             dis_md, dis_json = _write_disagreement_artifacts(records=records, out_dir=out_dir)
             report, contents = _build_digest_report(
@@ -1287,7 +1350,10 @@ def run_digest(
                 prior_session=prior_session,
                 cluster_summaries=cluster_summaries,
                 clusters=clusters,
+                action_retry=lambda cname, items, names: _retry_action(cname, items, names),
             )
+            if action_retries:
+                contents["action_retries.json"] = json.dumps(action_retries, indent=2)
             digest_written: dict[str, bool] = {}
             for fname, body in contents.items():
                 digest_written[fname] = _gated_write(

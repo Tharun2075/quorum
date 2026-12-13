@@ -1,0 +1,284 @@
+diff --git a/src/openminion/api/runtime.py b/src/openminion/api/runtime.py
+index 86ffd72..12e16e0 100644
+--- a/src/openminion/api/runtime.py
++++ b/src/openminion/api/runtime.py
+@@ -44,6 +44,12 @@ class APIRuntime(RuntimeBootstrapMixin, RuntimeProfilesMixin, RuntimeToolExposur
+             tool_exposure_event_sink=self._emit_tool_exposure_event,
+         )
+ 
++    def __enter__(self) -> "APIRuntime":
++        return self
++
++    def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
++        self.close()
++
+     @property
+     def llm(self) -> RuntimeLLMHandle:
+         return self.llm_runtime
+diff --git a/src/openminion/base/config/parser/providers.py b/src/openminion/base/config/parser/providers.py
+index e31b2af..a7ac4cc 100644
+--- a/src/openminion/base/config/parser/providers.py
++++ b/src/openminion/base/config/parser/providers.py
+@@ -132,7 +132,7 @@ _PROVIDER_SPECS: dict[str, tuple[type[Any], dict[str, tuple[str, Any]]]] = {
+             "api_key_env": (_KIND_STR, "CORTENSOR_API_KEY"),
+             "tool_call_strategy": (_KIND_STR, "hybrid"),
+             "api_mode": (_KIND_STR, "auto"),
+-            "session_id": (_KIND_INT, 1),
++            "session_id": (_KIND_INT, 0),
+             "session_ids": (_KIND_INT_LIST, []),
+             "session_pool": (_KIND_STR, "auto"),
+             "dedicated_session_ids": (_KIND_INT_LIST, []),
+diff --git a/src/openminion/base/config/providers.py b/src/openminion/base/config/providers.py
+index cc7de69..385c9b9 100644
+--- a/src/openminion/base/config/providers.py
++++ b/src/openminion/base/config/providers.py
+@@ -106,7 +106,7 @@ class CortensorProviderConfig:
+     api_key_env: str = "CORTENSOR_API_KEY"
+     tool_call_strategy: str = "hybrid"
+     api_mode: str = "auto"
+-    session_id: int = 1
++    session_id: int = 0
+     session_ids: list[int] = field(default_factory=list)
+     session_pool: str = "auto"
+     dedicated_session_ids: list[int] = field(default_factory=list)
+diff --git a/src/openminion/modules/llm/providers/cortensor/adapter.py b/src/openminion/modules/llm/providers/cortensor/adapter.py
+index 35638f9..df15670 100644
+--- a/src/openminion/modules/llm/providers/cortensor/adapter.py
++++ b/src/openminion/modules/llm/providers/cortensor/adapter.py
+@@ -836,6 +836,10 @@ class CortensorProvider:
+             normalized = normalized[: -len("/completions")]
+         if normalized.lower().endswith("/chat/completions"):
+             return normalized
++        if normalized.lower().endswith("/api/v2"):
++            normalized = normalized[: -len("/api/v2")] + "/v1"
++        elif normalized.lower().endswith("/api/v1"):
++            normalized = normalized[: -len("/api/v1")] + "/v1"
+         return f"{normalized}/chat/completions"
+ 
+     def _resolve_completion_url(self, base_url: str) -> str:
+diff --git a/src/openminion/modules/memory/portability/bundle.py b/src/openminion/modules/memory/portability/bundle.py
+index d04c697..bce25cc 100644
+--- a/src/openminion/modules/memory/portability/bundle.py
++++ b/src/openminion/modules/memory/portability/bundle.py
+@@ -56,12 +56,23 @@ def import_bundle(
+     *,
+     trust_mode: str = "direct",
+ ) -> dict[str, Any]:
++    """Validate a bundle and describe what an import would do.
++
++    This helper does not write to any memory store; ``imported`` is always
++    False. Use ``MemoryService.import_bundle_snapshot`` to apply items.
++    """
+     normalised = trust_mode.lower().strip()
+     if normalised not in {"direct", "candidate"}:
+         raise InvalidArgumentError(
+             f"trust_mode must be 'direct' or 'candidate', got {trust_mode!r}"
+         )
++    if bundle.version != MEMORY_BUNDLE_VERSION:
++        raise InvalidArgumentError(
++            f"unsupported memory bundle version {bundle.version!r}; "
++            f"expected {MEMORY_BUNDLE_VERSION!r}"
++        )
+     return {
++        "imported": False,
+         "trust_mode": normalised,
+         "bundle_version": bundle.version,
+         "item_count": len(bundle.items),
+diff --git a/src/openminion/modules/memory/portability/merger.py b/src/openminion/modules/memory/portability/merger.py
+index d1c029d..aa02706 100644
+--- a/src/openminion/modules/memory/portability/merger.py
++++ b/src/openminion/modules/memory/portability/merger.py
+@@ -373,6 +373,16 @@ class MemoryMerger:
+             elif existing_key is not None and existing_key.id != record.id:
+                 conflict_reason = "normalized_key_conflict"
+                 conflict_target = existing_key.id
++            elif (
++                record.id != source_record.id
++                and options.id_mode == "preserve"
++                and self._service._store.get(source_record.id) is not None  # noqa: SLF001
++            ):
++                # _prepare_record_id_map moved the record to a fresh id because
++                # its preserved id was taken; the displaced record must still be
++                # superseded, or both versions stay active.
++                conflict_reason = "exact_id_conflict"
++                conflict_target = source_record.id
+ 
+             if conflict_reason is not None and options.conflict_mode == "error":
+                 conflicts.append(
+@@ -391,7 +401,18 @@ class MemoryMerger:
+ 
+             if not options.dry_run:
+                 self._service._store.put(record)  # noqa: SLF001
+-                if conflict_reason == "normalized_key_conflict" and conflict_target:
++                if (
++                    conflict_reason == "exact_id_conflict"
++                    and conflict_target
++                    and conflict_target != record.id
++                ):
++                    self._service.supersede_by_contradiction(
++                        conflict_target,
++                        record.id,
++                        reason="bundle_import",
++                    )
++                    record_id_map[source_record.id] = record.id
++                elif conflict_reason == "normalized_key_conflict" and conflict_target:
+                     updated = self._service.supersede_by_contradiction(
+                         conflict_target,
+                         record.id,
+diff --git a/src/openminion/modules/memory/portability/service.py b/src/openminion/modules/memory/portability/service.py
+index 6b63a6e..3df01ba 100644
+--- a/src/openminion/modules/memory/portability/service.py
++++ b/src/openminion/modules/memory/portability/service.py
+@@ -117,6 +117,8 @@ class MemoryBundleServiceOps:
+     ) -> list[Any]:
+         if not include_candidates:
+             return []
++        if not normalized_scopes:
++            return list(self._service.candidate_list(CandidateListOptions(limit=None)))
+         candidates: list[Any] = []
+         for scope in normalized_scopes:
+             candidates.extend(
+diff --git a/src/openminion/modules/tool/runtime/registry_toolspec.py b/src/openminion/modules/tool/runtime/registry_toolspec.py
+index 2108005..fd4153c 100644
+--- a/src/openminion/modules/tool/runtime/registry_toolspec.py
++++ b/src/openminion/modules/tool/runtime/registry_toolspec.py
+@@ -2,6 +2,7 @@ import copy
+ import inspect
+ import json
+ import os
++from dataclasses import replace
+ from pathlib import Path
+ from typing import Any
+ from collections.abc import Mapping
+@@ -190,6 +191,8 @@ def _json_safe_tool_value(value: Any) -> Any:
+ 
+ 
+ def _tool_result_from_payload(*, tool_name: str, payload: Any) -> ToolExecutionResult:
++    if isinstance(payload, ToolExecutionResult):
++        return payload if payload.tool_name else replace(payload, tool_name=tool_name)
+     payload_dict = (
+         dict(payload)
+         if isinstance(payload, Mapping)
+@@ -284,7 +287,17 @@ def execute_tool_spec_call(
+     )
+     if isinstance(validated_args, ToolExecutionResult):
+         return validated_args
+-    enforce_watch_target_binding(validated_args, context.metadata)
++    try:
++        enforce_watch_target_binding(validated_args, context.metadata)
++    except ToolRuntimeError as exc:
++        return ToolExecutionResult(
++            tool_name=tool_name,
++            ok=False,
++            content="",
++            verified=False,
++            error=exc.message,
++            data={"error_code": exc.code, "details": dict(exc.details or {})},
++        )
+     owned_artifactctl = None
+     artifactctl = context.artifactctl
+     if artifactctl is None:
+diff --git a/src/openminion/services/runtime/ingress/types.py b/src/openminion/services/runtime/ingress/types.py
+index 6ad8b14..b86146e 100644
+--- a/src/openminion/services/runtime/ingress/types.py
++++ b/src/openminion/services/runtime/ingress/types.py
+@@ -92,7 +92,8 @@ class RuntimeTurnHandle:
+         return self.handle.result(timeout_s=effective_timeout)
+ 
+     def stream(self, timeout_s: float | None = None) -> Iterator[TurnChunk]:
+-        return cast(Iterator[TurnChunk], self.handle.stream(timeout_s=timeout_s))
++        effective_timeout = self.timeout_s if timeout_s is None else timeout_s
++        return cast(Iterator[TurnChunk], self.handle.stream(timeout_s=effective_timeout))
+ 
+     def cancel(self) -> bool:
+         return bool(self.handle.cancel())
+diff --git a/src/openminion/tools/decorator.py b/src/openminion/tools/decorator.py
+index aa9c8a4..9a6786e 100644
+--- a/src/openminion/tools/decorator.py
++++ b/src/openminion/tools/decorator.py
+@@ -1,3 +1,4 @@
++import functools
+ import inspect
+ import types
+ from typing import Any, Optional, cast, get_type_hints, overload
+@@ -272,6 +273,47 @@ def _decorate(
+     return func
+ 
+ 
++class _ToolMethod:
++    """Descriptor for ``@tool`` on an instance method.
++
++    Class access returns the plain decorated function; instance access
++    returns a tool bound to that instance (cached per instance), so
++    ``Agent(tools=[obj.method])`` calls the method with ``self``.
++    """
++
++    def __init__(self, func: Callable[..., Any], options: dict[str, Any]) -> None:
++        self._func = _decorate(func, **options)
++        self._options = options
++        functools.update_wrapper(self, func)
++
++    def __set_name__(self, owner: type, attr: str) -> None:
++        self._attr = attr
++
++    def __call__(self, *args: Any, **kwargs: Any) -> Any:
++        return self._func(*args, **kwargs)
++
++    def __get__(self, instance: Any, owner: type | None = None) -> Any:
++        if instance is None:
++            return self._func
++        cache = instance.__dict__.setdefault("_openminion_bound_tools", {})
++        bound = cache.get(self._attr)
++        if bound is None:
++            func = self._func
++            method = types.MethodType(func, instance)
++
++            def _bound(*args: Any, **kwargs: Any) -> Any:
++                return func(instance, *args, **kwargs)
++
++            _bound.__name__ = func.__name__
++            _bound.__qualname__ = func.__qualname__
++            _bound.__doc__ = func.__doc__
++            _bound.__module__ = func.__module__
++            _bound.__wrapped__ = func  # type: ignore[attr-defined]
++            _bound.__signature__ = inspect.signature(method)  # type: ignore[attr-defined]
++            bound = cache[self._attr] = _decorate(_bound, **self._options)
++        return bound
++
++
+ @overload
+ def tool(
+     func: Callable[..., Any],
+@@ -337,16 +379,22 @@ def tool(
+     idempotent=True)``.
+     """
+ 
++    options: dict[str, Any] = dict(
++        name=name,
++        description=description,
++        min_scope=min_scope,
++        dangerous=dangerous,
++        idempotent=idempotent,
++        tags=tags,
++        capabilities=capabilities,
++    )
++
+     def _wrap(actual: Callable[..., Any]) -> Callable[..., Any]:
+-        return _decorate(
+-            actual,
+-            name=name,
+-            description=description,
+-            min_scope=min_scope,
+-            dangerous=dangerous,
+-            idempotent=idempotent,
+-            tags=tags,
+-            capabilities=capabilities,
+-        )
++        params = list(inspect.signature(actual).parameters)
++        if params and params[0] == "self":
++            # Instance method: the tool must be bound to an instance, else the
++            # handler calls the plain function without ``self``.
++            return _ToolMethod(actual, options)
++        return _decorate(actual, **options)
+ 
+     return _wrap(func) if func is not None else _wrap

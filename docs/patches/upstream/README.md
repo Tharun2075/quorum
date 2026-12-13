@@ -1,5 +1,36 @@
 # Tested fixes for our filed openminion issues
 
+## One bundle: [quorum-fixes.patch](quorum-fixes.patch)
+
+Every source fix below in one patch, made against the pinned SDK (`openminion==0.1.26`, the version Quorum installs).
+It applies with a single `git apply` and is checked on every test run by `tests/test_w7_patch_bundle.py`:
+the test copies the installed 0.1.26 package to a temp dir, runs `git apply --check`, applies the bundle,
+then runs `tests/test_upstream_issues.py` against the patched copy. Those tests pin each bug as it is on 0.1.26,
+so with the bundle all of them must fail (they do: 6 of 6). `scripts/apply_patches.py` does the same for the four SDK findings.
+The bundle carries source changes only; the upstream test files are in the per-issue diffs below (they target `dev`, not the 0.1.26 wheel).
+Still no PRs: the maintainer asked for issues, not PRs.
+
+Apply to a 0.1.26 source tree (files under `src/openminion/`):
+
+```bash
+git apply --check docs/patches/upstream/quorum-fixes.patch && git apply docs/patches/upstream/quorum-fixes.patch
+```
+
+| Issue | File:line (0.1.26) | Test that shows the bug (passes on 0.1.26, fails with the bundle) | Apply |
+|---|---|---|---|
+| [#1131](https://github.com/openminion/openminion/issues/1131) | `src/openminion/tools/decorator.py:275`, `:340` | `pytest -q tests/test_upstream_issues.py -k 1131` | bundle |
+| [#1132](https://github.com/openminion/openminion/issues/1132) | `src/openminion/modules/memory/portability/bundle.py:59` | `pytest -q tests/test_upstream_issues.py -k 1132` | bundle |
+| [#1133](https://github.com/openminion/openminion/issues/1133) | `src/openminion/base/config/providers.py:109`, `base/config/parser/providers.py:135` | `pytest -q tests/test_sdk_findings.py -k default_session_id` | bundle |
+| [#1134](https://github.com/openminion/openminion/issues/1134) | `src/openminion/api/runtime.py:47` | `pytest -q tests/test_sdk_findings.py -k context_manager` | bundle |
+| [#1137](https://github.com/openminion/openminion/issues/1137) | `src/openminion/modules/tool/runtime/registry_toolspec.py:193`, `:287` | `pytest -q tests/test_upstream_issues.py -k 1137` | bundle |
+| [#1138](https://github.com/openminion/openminion/issues/1138) | `src/openminion/modules/memory/portability/merger.py:376`, `:394`, `service.py:120` | `pytest -q tests/test_upstream_issues.py -k 1138` | bundle |
+| Finding 2, not filed | `src/openminion/modules/llm/providers/cortensor/adapter.py:839` | `python scripts/apply_patches.py` (F2) | bundle |
+| Finding 3, not filed | `src/openminion/services/runtime/ingress/types.py:95` | `python scripts/apply_patches.py` (F3) | bundle |
+
+#1133 appears once: the 0.1.26 patch and the issue diff change the same default, so the bundle holds that line once.
+
+## Per-issue diffs against openminion `dev`
+
 Each diff is `git diff base-dev..<branch>` from a local clone of openminion `dev` @ `8744a8a06923`.
 They modify Apache-2.0 OpenMinion code (see [NOTICE](../../../NOTICE)).
 None of them is pushed or opened as a PR yet. A maintainer reproduced all 6 issues at dev 8744a8a on 2026-12-13; the fixes are proposals, not merged.

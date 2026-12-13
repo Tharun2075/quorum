@@ -1,8 +1,8 @@
-# Upstream `openminion/openminion` Draft Issue Reports & Fix Patches (`0.1.26`)
+# Upstream `openminion/openminion` Issues & Fix Patches (`0.1.26`)
 
-> Draft issue reports and fix patches for `github.com/openminion/openminion`, prepared for maintainers to review before filing.
+> Six issues filed on `github.com/openminion/openminion` (#1131-#1134, #1137, #1138), plus two findings not filed, with source fixes for all of them.
 > Verified against PyPI **`openminion==0.1.26`** and audited on **`2026-12-12`** against open issues & PRs and re-audited on **`2026-12-13`** against all open and closed issues & PRs and each finding names its nearest upstream issue.  
-> Downloadable unified patch bundle covering all 4 findings: [docs/patches/openminion-0.1.26-fixes.patch](patches/openminion-0.1.26-fixes.patch).
+> One ready-to-apply bundle with every fix (six filed issues + findings 2 and 3): [docs/patches/upstream/quorum-fixes.patch](patches/upstream/quorum-fixes.patch). `git apply --check` is clean on `openminion==0.1.26` and `tests/test_w7_patch_bundle.py` checks that on every test run; the table of issue, file:line, test and apply command is in [docs/patches/upstream/README.md](patches/upstream/README.md). The older four-finding bundle [docs/patches/openminion-0.1.26-fixes.patch](patches/openminion-0.1.26-fixes.patch) stays for `scripts/apply_patches.py`.
 
 ## Issues filed upstream (`openminion/openminion`, state read via `gh` on 2026-12-13)
 
@@ -30,7 +30,7 @@ Finding numbers here match [BUILDING_BLOCKS_TESTED.md](../BUILDING_BLOCKS_TESTED
 
 ---
 
-## Four Patched Findings (`openminion==0.1.26`)
+## Patched Findings (`openminion==0.1.26`)
 
 ### Finding 2: `CortensorProvider._resolve_openai_chat_url()` emits `/api/v2/chat/completions` on default base URL (same function as #967)
 - **SDK Version:** `openminion==0.1.26`
@@ -127,4 +127,4 @@ Finding numbers here match [BUILDING_BLOCKS_TESTED.md](../BUILDING_BLOCKS_TESTED
          return self.llm_runtime
 ```
 
-One command applies the whole patch to a temp copy of the installed SDK and checks all four: `python scripts/apply_patches.py` ([scripts/apply_patches.py](../scripts/apply_patches.py)). Companion regression tests for the unpatched bugs live in [tests/test_sdk_findings.py](../tests/test_sdk_findings.py).
+One command applies the whole patch to a temp copy of the installed SDK and checks the four original findings: `python scripts/apply_patches.py` ([scripts/apply_patches.py](../scripts/apply_patches.py)). Companion regression tests for the unpatched bugs live in [tests/test_sdk_findings.py](../tests/test_sdk_findings.py).

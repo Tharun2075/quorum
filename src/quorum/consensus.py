@@ -154,6 +154,48 @@ def is_specific_action(text: str) -> bool:
     return bool(_SPECIFIC_ACTION.search(text or ""))
 
 
+# Names too common to tie an action to one cluster: they appear in every issue of the repo.
+_UNGROUNDING_NAMES = frozenset({"openminion", "python", "pytest", "quorum", "docs", "tests", "src", "github", "pip", "git"})
+
+
+def _name_variants(token: str) -> set[str]:
+    """A named thing and its parts: `a/b/c.py` -> {a/b/c.py, c.py, c}; `load()` -> {load}."""
+    core = token.strip("`'\" ").rstrip("()").rstrip("/").lower()
+    out = {core}
+    if "/" in core:
+        out.add(core.rsplit("/", 1)[-1])
+    if "." in core:
+        out.update(part for part in core.split(".") if "_" in part or len(part) >= 6)
+    return {v for v in out if len(v) >= 4 and v not in _UNGROUNDING_NAMES}
+
+
+def evidence_names(texts: list[str]) -> list[str]:
+    """Files, functions, identifiers and commands named in the issue text, in order of first use."""
+    seen: dict[str, None] = {}
+    for text in texts:
+        for m in _SPECIFIC_ACTION.finditer(text or ""):
+            tok = m.group(0).strip("`").rstrip(".,;:")
+            if any(v for v in _name_variants(tok)):
+                seen.setdefault(tok, None)
+    return list(seen)
+
+
+def grounded_in(action: str, evidence_text: str, issue_numbers: set[int]) -> str:
+    """The name in ``action`` that also appears in the cluster's issue text (or a cited #N of the
+    cluster); "" when the action names nothing taken from the evidence."""
+    if not action:
+        return ""
+    for n in re.findall(r"#(\d+)", action):
+        if int(n) in issue_numbers:
+            return f"#{n}"
+    hay = (evidence_text or "").lower()
+    for m in _SPECIFIC_ACTION.finditer(action):
+        for v in sorted(_name_variants(m.group(0)), key=len, reverse=True):
+            if v in hay:
+                return v
+    return ""
+
+
 def parse_decision(text: str) -> Decision | None:
     """Parse a miner answer into a Decision; None when it is not a valid decision object."""
     match = re.search(r"\{.*\}", text or "", re.DOTALL)

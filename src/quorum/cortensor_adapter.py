@@ -597,6 +597,45 @@ class CortensorConsensusClient:
             pass
         return None, None, None
 
+    def retry_grounded_action(
+        self,
+        *,
+        cluster_name: str,
+        issues: list[tuple[int, str, str]],
+        names: list[str],
+        timeout_s: float,
+    ) -> dict[str, Any]:
+        """Ask one local miner once more for a next_action that names something from the issues.
+
+        Returns the prompt, the raw answer, the parsed next_action, model and request id; errors are
+        recorded, never raised, so a failed retry leaves the honest "no grounded action" note.
+        """
+        lines = "\n".join(f"- #{n} {title} (excerpt: {' '.join(body.split())[:300]})" for n, title, body in issues)
+        prompt = (
+            f"Cluster `{cluster_name}` of openminion/openminion issues:\n{lines}\n\n"
+            "Your earlier next_action named nothing from these issues. Answer again with the same JSON "
+            "decision object. The next_action must name one exact file, function, config key, command or "
+            "issue number that appears in the issues above"
+            + (f", for example one of: {', '.join(names)}" if names else "")
+            + ". Do not invent paths."
+        )
+        entry: dict[str, Any] = {"cluster": cluster_name, "prompt": prompt, "next_action": "", "model": ""}
+        try:
+            vote = self._call_local_standin_once(
+                prompt=prompt, call_index=0, miner_slot=1, timeout_s=timeout_s, temperature=0.0,
+            )
+        except (ProviderError, TurnTimeoutError) as exc:
+            entry["error"] = str(exc)
+            return entry
+        decision = parse_decision(vote.output)
+        entry.update(
+            raw_output=vote.output,
+            model=vote.model,
+            request_id=vote.request_id,
+            next_action=decision.next_action if decision else "",
+        )
+        return entry
+
     def _call_local_standin_once(
         self,
         *,

@@ -53,7 +53,7 @@ def test_priority_rests_on_quoted_issue_evidence_and_varies():
 def test_triage_action_never_uses_a_vague_summary():
     clusters = _clusters()
     rows = _build_maintainer_triage_rows(clusters, [], {"cli_and_doctor": {"recommended_action": "Fix the CLI bugs"},
-                                                         "config_and_storage": {"recommended_action": "Strip the BOM in load_config()"}})
+                                                         "config_and_storage": {"recommended_action": "Validate AgentProfileConfig in base/config/runtime/profile.py"}})
     by = {r["cluster"]: r["action"] for r in rows}
-    assert by["cli_and_doctor"].startswith("No specific action from the miners")
-    assert by["config_and_storage"] == "Strip the BOM in load_config()"
+    assert by["cli_and_doctor"].startswith("No grounded action")
+    assert by["config_and_storage"].endswith("Validate AgentProfileConfig in base/config/runtime/profile.py")

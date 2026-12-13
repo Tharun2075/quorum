@@ -518,10 +518,11 @@ def test_maintainer_triage_row_uses_issue_content_for_1080() -> None:
     }
     rows = _build_maintainer_triage_rows(clusters, [], cluster_summaries={"memory_and_runtime": summary})
     mem_row = next(r for r in rows if r["cluster"] == "memory_and_runtime")
-    assert mem_row["action"] == summary["recommended_action"]
+    assert mem_row["action"].endswith(summary["recommended_action"])
+    assert "names `#1080` from the issues" in mem_row["action"]
     assert "#1080" in mem_row["links"]
 
     bare = _build_maintainer_triage_rows(clusters, [])
     for row in bare:
         assert "targeted unit regression tests" not in row["action"]
-    assert "No specific action from the miners" in next(r for r in bare if r["cluster"] == "memory_and_runtime")["action"]
+    assert "No grounded action" in next(r for r in bare if r["cluster"] == "memory_and_runtime")["action"]
