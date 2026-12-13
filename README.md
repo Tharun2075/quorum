@@ -15,8 +15,8 @@ From the recorded local run `quorum-5d609e7797` on 2026-12-13 ([evidence/run.jso
 | 1. Ask 3 miners | `mlx-community/Qwen2.5-VL-7B-Instruct-8bit` and `mlx-community/gemma-4-e4b-it-8bit` label the claim `providers_and_llm`; `mlx-community/Qwen3-8B-4bit` labels the claim `memory_and_runtime` | `run.jsonl` call 10 `miners` |
 | 2. Split | `miner decision split (score=0.57 < threshold=0.67; majority label=providers_and_llm; dissenting=local-fallback-m3=memory_and_runtime)` | `disagreement_reason` |
 | 3. Retry once | asked all 3 miners again; still below threshold | `retried: true`, `retry_miners` |
-| 4. Deny | OpenMinion PolicyCtl says `REQUIRE_CONFIRM`; operator answer `deny`; `write_issue_digest` (`WRITE_SAFE`) blocked, no digest write | `approval_decision: deny`, `approval_id: apr-issue-1074-c8e31f` |
-| 5. UNVERIFIED | claim published as `UNVERIFIED` with all 3 miner outputs attached; no digest write happened | `status: UNVERIFIED`, [evidence/digest.md](evidence/digest.md) |
+| 4. Deny | OpenMinion PolicyCtl says `REQUIRE_CONFIRM`; operator answer `deny`; the gated `write_issue_digest` (`WRITE_SAFE`) write is blocked | `approval_decision: deny`, `approval_id: apr-issue-1074-c8e31f` |
+| 5. UNVERIFIED | claim published as `UNVERIFIED` with all 3 miner outputs attached; `digest.md` is still written, with this claim stamped `UNVERIFIED` | `status: UNVERIFIED`, [evidence/digest.md](evidence/digest.md) |
 
 Only a claim whose status is `VERIFIED` may open the gated digest write; `TIMEOUT`, `FALLBACK`, errors and unknown statuses count as unverified. The claim summary itself runs through an OpenMinion `Agent(output_type=IssueClusterSummary, approval_callback=...)`: the SDK validates the structured output, and malformed output is rejected. The miner Decision now also carries two **voted** fields: `priority` (a priority mismatch lowers agreement, x0.4) and `next_action` (weight 0.15), so a maintainer sees `P2 3/3` or `P3 2/3` next to every claim.
 
