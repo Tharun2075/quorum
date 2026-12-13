@@ -25,10 +25,17 @@ are unconfirmed against a live router.
     (openminion/modules/llm/providers/cortensor/adapter.py, completion payload).
     VER describes v1 only as prompt-oriented (task_request_input,
     task_result_output); those names differ from the stub's v1 fields.
-  * Response fields read by the adapter: request_id|task_id, miner_id, model,
-    content|result|choices[0], verdict|is_valid, confidence (model and
-    miner_id are optional for the adapter). The values are stub-made, and
+  * Router response fields (request_id|task_id, miner_id, model,
+    content|result, verdict|is_valid, confidence): not in public docs
+    (checked V3, VER) and never seen live, because the routers answered
+    502/404. They stay unconfirmed; the values are stub-made, and
     GET /api/v1/ping {"status": "ok"} is a stub-only liveness route.
+  * Portal response (POST /v1/chat/completions): replayed from a REAL
+    recorded Portal answer, evidence/fixtures/portal_recorded_response.json
+    (request gw-22939c58..., from evidence/portal_calls.jsonl and
+    evidence/portal-cce24d766e/run.jsonl). The stub returns that body and its
+    x-request-id header unchanged, so the shape comes from the Portal, not
+    from the adapter.
 
 Behaviour:
   * Every request body is checked against the schema below. A missing field,
@@ -49,7 +56,10 @@ import json
 import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Any
+
+PORTAL_RECORDED = Path(__file__).resolve().parents[1] / "evidence" / "fixtures" / "portal_recorded_response.json"
 
 # field -> (type or tuple of types, required). Nested dicts use a sub-schema.
 # Doc citations (V3 / VER are defined in the module docstring):
@@ -168,9 +178,11 @@ class StubHandler(BaseHTTPRequestHandler):
     def log_message(self, *_args: Any) -> None:  # keep test output quiet
         return
 
-    def _send(self, code: int, payload: dict[str, Any]) -> None:
+    def _send(self, code: int, payload: dict[str, Any], headers: dict[str, str] | None = None) -> None:
         raw = json.dumps(payload).encode()
         self.send_response(code)
+        for key, value in (headers or {}).items():
+            self.send_header(key, value)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(raw)))
         self.end_headers()
@@ -190,6 +202,10 @@ class StubHandler(BaseHTTPRequestHandler):
         entry: dict[str, Any] = {"path": path, "status": None, "error": None}
         with st.lock:
             st.log.append(entry)
+        if path == "/v1/chat/completions":
+            rec = json.loads(PORTAL_RECORDED.read_text(encoding="utf-8"))
+            entry["status"] = rec["http_status"]
+            return self._send(rec["http_status"], rec["body"], headers=rec["headers"])
         if path not in SCHEMAS:
             entry["status"] = 404
             return self._send(404, {"error": f"no route {path}"})

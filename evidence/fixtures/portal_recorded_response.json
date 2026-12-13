@@ -1,0 +1,35 @@
+{
+  "_provenance": {
+    "what": "One real Cortensor Portal chat-completions answer from the 2026-12-13 recorded run, rebuilt from the fields Quorum logged. The raw HTTP body was not saved; every value below is copied from the two recorded files.",
+    "http_status": "evidence/portal_calls.jsonl (call_index 2, slot 2: http 200)",
+    "x-request-id": "evidence/portal_calls.jsonl request_id",
+    "choices[0].message.content": "evidence/portal-cce24d766e/run.jsonl vote output for the same request_id",
+    "usage": "evidence/portal_calls.jsonl usage for the same request_id",
+    "envelope": "OpenAI chat-completions shape (choices[0].message.content, finish_reason, usage) that the Portal /v1/chat/completions endpoint returned; finish_reason was not logged on ok calls and is set to 'stop'"
+  },
+  "model": "gemma4",
+  "http_status": 200,
+  "headers": {
+    "x-request-id": "gw-22939c58-608d-4132-aa0d-5db97e7cda35"
+  },
+  "body": {
+    "object": "chat.completion",
+    "model": "gemma4",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "```json\n{\n  \"label\": \"cli_and_doctor\",\n  \"issues\": [\n    1103,\n    1098,\n    1097,\n    1089,\n    1088\n  ],\n  \"summary\": \"The OpenMinion CLI and doctor utility contain bugs and feature gaps related to storage verification, JSON output reliability, and agent listing, as detailed in issues #1103, #1098, #1097, #1089, and #1088.\"\n}\n```"
+        },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "completion_tokens": 623,
+      "prompt_tokens": 288,
+      "total_tokens": 911
+    }
+  },
+  "recorded_latency_ms": 84521.1
+}
