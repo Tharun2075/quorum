@@ -21,20 +21,20 @@ def _finding_symbols(path: Path) -> dict[int, str]:
 
 def test_finding_numbers_match_between_findings_file_and_upstream_doc() -> None:
     bb, up = _finding_symbols(BB), _finding_symbols(UP)
-    assert sorted(bb) == [1, 2, 3, 4, 5]
+    assert sorted(bb) == [2, 3, 4, 5]  # Finding 1 withdrawn: by design
     assert bb == up
 
 
 def test_every_finding_has_tracker_search_row_and_diff() -> None:
     text = BB.read_text()
     section = text.split("### Why each finding is new: full-tracker search")[1].split("\n---")[0]
-    for n in range(1, 6):
+    for n in range(2, 6):
         row = re.search(rf"^\| \*\*{n}\*\* .*$", section, re.M)
         assert row, f"no search row for finding {n}"
         assert re.search(r"\(\d+\)", row.group(0)), f"finding {n} row lacks hit counts"
         assert "#" in row.group(0), f"finding {n} row lacks nearest issue"
     up = UP.read_text()
-    for n in range(1, 6):
+    for n in range(2, 6):
         body = up.split(f"### Finding {n}:")[1].split("### Finding")[0]
         assert "```diff" in body and f"PASS F{n}" in body, f"finding {n} lacks diff or proof"
 

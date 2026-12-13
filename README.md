@@ -72,9 +72,9 @@ Quorum executes 7+ OpenMinion `0.1.26` building blocks directly in its runtime p
 
 ---
 
-## Five Novel Non-Duplicative `openminion==0.1.26` SDK Findings (Re-Audited `2026-12-13` Against All 1,130 Open & Closed Issues/PRs)
+## Four `openminion==0.1.26` SDK Findings (Re-Audited `2026-12-13` Against All 1,130 Open & Closed Issues/PRs)
 
-All **5 novel findings** (and dated Upstream Deduplication Table excluding `#1009–#1015` and `#1028`/`PR #1033` as cross-references) live in [BUILDING_BLOCKS_TESTED.md](BUILDING_BLOCKS_TESTED.md) and [WHAT_WE_LEARNED.md](WHAT_WE_LEARNED.md), with offline repro tests in [tests/test_sdk_findings.py](tests/test_sdk_findings.py) and a ready draft issue/patch bundle in [docs/UPSTREAM_ISSUE_AND_FIX.md](docs/UPSTREAM_ISSUE_AND_FIX.md) & [docs/patches/openminion-0.1.26-fixes.patch](docs/patches/openminion-0.1.26-fixes.patch).
+All **4 findings** (two new; Finding 2 is in the same function as `#967`; Finding 3 independently confirms `openminion#872`; and dated Upstream Deduplication Table excluding `#1009–#1015` and `#1028`/`PR #1033` as cross-references) live in [BUILDING_BLOCKS_TESTED.md](BUILDING_BLOCKS_TESTED.md) and [WHAT_WE_LEARNED.md](WHAT_WE_LEARNED.md), with offline repro tests in [tests/test_sdk_findings.py](tests/test_sdk_findings.py) and a ready draft issue/patch bundle in [docs/UPSTREAM_ISSUE_AND_FIX.md](docs/UPSTREAM_ISSUE_AND_FIX.md) & [docs/patches/openminion-0.1.26-fixes.patch](docs/patches/openminion-0.1.26-fixes.patch).
 
 ---
 
@@ -83,7 +83,7 @@ All **5 novel findings** (and dated Upstream Deduplication Table excluding `#100
 ```bash
 ./scripts/verify.sh
 ```
-That single command creates `.venv` (`Python >= 3.11`, pinned `openminion==0.1.26`), installs editable dev dependencies, runs **`pytest -q` (`37 passed`)**, and replays recorded Call #7 offline (`quorum replay evidence/run.jsonl --call 7`). Open [docs/index.html](docs/index.html) (or [evidence/workbench.html](evidence/workbench.html)) to inspect the interactive workbench.
+That single command creates `.venv` (`Python >= 3.11`, pinned `openminion==0.1.26`), installs editable dev dependencies, runs **`pytest -q` (`45 passed`)**, and replays recorded Call #7 offline (`quorum replay evidence/run.jsonl --call 7`). Open [docs/index.html](docs/index.html) (or [evidence/workbench.html](evidence/workbench.html)) to inspect the interactive workbench.
 
 ### Run Live With 3 Distinct Local Open Models (Ollama or MLX) or Cortensor Portal Key
 M1 (MLX, port `8082`) is Hugging Face `mlx-community/Qwen2.5-VL-7B-Instruct-8bit`, the id `.openminion/agents.json` uses. Download it once with `huggingface-cli download mlx-community/Qwen2.5-VL-7B-Instruct-8bit`, then either use that id or point `QUORUM_M1_MODEL` at a local copy (the launcher default `mlx-qwen2.5-vl-7b-instruct-8bit` is our local folder name). M2/M3 are `mlx-community/gemma-4-e4b-it-8bit` and `mlx-community/Qwen3-8B-4bit`; the Ollama path pulls `qwen2.5:7b`, `gemma3:4b`, `qwen3:8b`.

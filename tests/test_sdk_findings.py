@@ -13,15 +13,6 @@ from openminion.services.health.probes import probe_provider_session
 from openminion.services.runtime.ingress.types import RuntimeTurnHandle
 
 
-def test_finding_cortensor_base_url_forces_v1_to_v2_rewrite() -> None:
-    """CortensorProvider._normalize_cortensor_base_url() unconditionally rewrites /api/v1 -> /api/v2."""
-    provider = CortensorProvider()
-    v1_delegate = "https://router.example.org/api/v1/delegate"
-    normalized = provider._normalize_cortensor_base_url(v1_delegate)
-    # Finding: caller cannot keep /api/v1/ path when targeting v1 router endpoints
-    assert normalized == "https://router.example.org/api/v2/delegate"
-
-
 def test_finding_cortensor_max_tokens_floored_at_4096_cites_issue_1010() -> None:
     """Confirms CortensorProvider._resolve_max_tokens() 4096 floor on 0.1.26 (already tracked in openminion#1010 / PR #1014)."""
     provider = CortensorProvider()

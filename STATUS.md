@@ -4,7 +4,7 @@ Last verified: `2026-12-12T17:47Z`
 OpenMinion SDK: `openminion==0.1.26` on Python `3.11.13` · Submission target: **DoraHacks Hackathon #5 (`2418`)** (+ draft upstream `openminion/openminion` issues/PR)
 
 ## What Runs Today (Empirically Verified)
-- **Automated Test Suite (`T1–T9`, 5 Novel SDK Findings & Brand Check):** `.venv/bin/pytest -q` -> **37 passed** (`0` failures, `0` skipped), generating [evidence/brand_palette_check.json](evidence/brand_palette_check.json); regenerate it from `BRAND.lock` with `python scripts/check_project_branding.py` (also covers `video/cards/title-card-v6.html`).
+- **Automated Test Suite (`T1–T9`, 4 SDK Findings & Brand Check):** `.venv/bin/pytest -q` -> **45 passed** (`0` failures, `0` skipped), generating [evidence/brand_palette_check.json](evidence/brand_palette_check.json); regenerate it from `BRAND.lock` with `python scripts/check_project_branding.py` (also covers `video/cards/title-card-v6.html`).
 - **One-Command Verification (`./scripts/verify.sh`):** Cleanly runs venv setup, editable install, `pytest -q`, and offline `quorum replay evidence/run.jsonl --call 7`.
 - **OpenMinion Diagnostics (`doctor`):** `export QUORUM_LOCAL_API_KEY=local` (any non-empty value; local MLX/Ollama servers ignore it, but without it `doctor` exits `1` with "OpenAI provider is configured but API key is missing") then `openminion --dir "$PWD" --config .openminion/agents.json doctor --check-turn --json` -> exited `0` (`ok=True`, `fail=0`, `warn=3`, `27` checks, real local model `HTTP 200 OK` turn in [evidence/doctor_check_turn.json](evidence/doctor_check_turn.json)).
 - **OpenMinion Runtime Execution (`evidence/sdk_events.json`):**
@@ -33,7 +33,7 @@ OpenMinion SDK: `openminion==0.1.26` on Python `3.11.13` · Submission target: *
   - **Router `502` / Deadline:** Zero reports or maintenance notices for `router1-t0.cortensor.app` `HTTP 502` across `#announcements`, `#support`, or `#bug-report`; no deadline change announced (`2026-12-19 07:59 UTC` stands).
 - **Public DoraHacks Page & `openminion/openminion` GitHub (`2026-12-12T11:34Z`):**
   - `https://dorahacks.io/hackathon/2418/detail` is gated behind an AWS WAF human verification challenge (not bypassed).
-  - Latest upstream OpenMinion issue `#1119` (`2026-12-12T10:36Z`, `memory_use_refs` closure error) and `PR #1117` checked — zero overlap with Quorum's **5 novel non-duplicative findings**.
+  - Latest upstream OpenMinion issue `#1119` (`2026-12-12T10:36Z`, `memory_use_refs` closure error) and `PR #1117` checked — zero overlap with Quorum's **4 SDK findings**.
 
 ## ASK IN DISCORD
 1. Is `router1-t0.cortensor.app` (returning `HTTP 502` on `/api/v1/ping`, `/mcp`, `/delegate`, `/validate`) deprecated or replaced by another trial router URL for Hackathon #5?

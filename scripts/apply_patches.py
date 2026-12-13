@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prove docs/patches/openminion-0.1.26-fixes.patch fixes all five SDK findings.
+"""Prove docs/patches/openminion-0.1.26-fixes.patch fixes all four SDK findings.
 
 One command for a judge:
 
@@ -9,7 +9,7 @@ It copies the installed openminion 0.1.26 package into a fresh temp dir,
 applies the patch there (the installed package is never modified), then runs
 one check per finding in a subprocess that imports the patched copy and prints
 PASS/FAIL. Finding numbers match BUILDING_BLOCKS_TESTED.md.
-Exit 0 only if the patch applies cleanly and all five checks pass.
+Exit 0 only if the patch applies cleanly and all four checks pass.
 """
 
 from __future__ import annotations
@@ -47,9 +47,6 @@ def check(n, title, got, want):
     results.append(ok)
     print(f"{'PASS' if ok else 'FAIL'} F{n} {title}: got={got!r} want={want!r}")
 
-check(1, "explicit /api/v1 path kept",
-      p._normalize_cortensor_base_url("https://router.example.org/api/v1/delegate"),
-      "https://router.example.org/api/v1/delegate")
 check(2, "openai_chat URL is /v1/chat/completions",
       p._resolve_openai_chat_url("http://127.0.0.1:8080/api/v2/completions"),
       "http://127.0.0.1:8080/v1/chat/completions")
@@ -64,7 +61,7 @@ check(4, "session_id default 0 and probe not ok",
       (0, True))
 check(5, "APIRuntime is a context manager",
       (hasattr(APIRuntime, "__enter__"), hasattr(APIRuntime, "__exit__")), (True, True))
-sys.exit(0 if all(results) and len(results) == 5 else 1)
+sys.exit(0 if all(results) and len(results) == 4 else 1)
 '''
 
 
@@ -98,7 +95,7 @@ def main() -> int:
         print(f"patch applied to copy of {src} ({EXPECTED_VERSION})", flush=True)
         env = dict(os.environ, PYTHONPATH=str(tmp), PYTHONDONTWRITEBYTECODE="1")
         run = subprocess.run([sys.executable, "-c", CHECKS, str(tmp)], env=env, cwd=tmp)
-        print("ALL 5 FINDINGS FIXED" if run.returncode == 0 else "SOME FINDINGS NOT FIXED")
+        print("ALL 4 FINDINGS FIXED" if run.returncode == 0 else "SOME FINDINGS NOT FIXED")
         return run.returncode
     finally:
         shutil.rmtree(tmp)

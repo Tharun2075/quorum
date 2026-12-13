@@ -37,34 +37,6 @@
          return f"{normalized}/chat/completions"
  
      def _resolve_completion_url(self, base_url: str) -> str:
-@@ -849,25 +853,8 @@
-         if not normalized:
-             return self._DEFAULT_BASE_URL
- 
--        parsed = urlparse(normalized)
--        path = parsed.path or ""
--        lowered_path = path.lower()
--        replacement_path: str | None = None
--        marker = "/api/v1/"
--        marker_length = len(marker)
--
--        marker_index = lowered_path.find(marker)
--        if marker_index >= 0:
--            replacement_path = (
--                f"{path[:marker_index]}/api/v2/{path[marker_index + marker_length :]}"
--            )
--        elif lowered_path.endswith("/api/v1"):
--            replacement_path = f"{path[: -len('/api/v1')]}/api/v2"
--
--        if replacement_path is None:
--            return normalized
--
--        return urlunparse(parsed._replace(path=replacement_path))
-+        # Preserve explicit caller-configured /api/v1* paths.
-+        return normalized
- 
-     def _resolve_positive_int(self, raw_value: Any, *, default_value: int) -> int:
-         try:
 --- a/src/openminion/services/runtime/ingress/types.py
 +++ b/src/openminion/services/runtime/ingress/types.py
 @@ -92,7 +92,8 @@

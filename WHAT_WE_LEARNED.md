@@ -28,9 +28,9 @@ Running the 3 miners on **three genuinely distinct local models** (`mlx-qwen2.5-
 
 ---
 
-## 3. Five Novel Findings in `openminion==0.1.26` (Deduplicated Against `#1009–#1015` & `#1028`)
+## 3. Four SDK Findings in `openminion==0.1.26` (Deduplicated Against `#1009–#1015` & `#1028`)
 
-Audited on `2026-12-12` against open upstream issues `#1009–#1012` / PRs `#1013–#1015` and `#1028` / PR `#1033` (`_resolve_max_tokens()` in `#1010`/`#1014` and `probe_provider_session()` env overrides in `#1028`/`#1033` are classified as cross-references only). Our **5 distinct novel patched findings** live in [BUILDING_BLOCKS_TESTED.md](BUILDING_BLOCKS_TESTED.md), [tests/test_sdk_findings.py](tests/test_sdk_findings.py), [docs/UPSTREAM_ISSUE_AND_FIX.md](docs/UPSTREAM_ISSUE_AND_FIX.md), and [docs/patches/openminion-0.1.26-fixes.patch](docs/patches/openminion-0.1.26-fixes.patch).
+Audited on `2026-12-12` against open upstream issues `#1009–#1012` / PRs `#1013–#1015` and `#1028` / PR `#1033` (`_resolve_max_tokens()` in `#1010`/`#1014` and `probe_provider_session()` env overrides in `#1028`/`#1033` are classified as cross-references only). Our **4 patched findings** (Finding 2: same function as `#967`; Finding 3: independently confirms `openminion#872`) live in [BUILDING_BLOCKS_TESTED.md](BUILDING_BLOCKS_TESTED.md), [tests/test_sdk_findings.py](tests/test_sdk_findings.py), [docs/UPSTREAM_ISSUE_AND_FIX.md](docs/UPSTREAM_ISSUE_AND_FIX.md), and [docs/patches/openminion-0.1.26-fixes.patch](docs/patches/openminion-0.1.26-fixes.patch).
 
 ---
 
