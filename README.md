@@ -181,11 +181,11 @@ The film (recorded before the re-audit) says five bugs; the filed set is the six
 ```bash
 ./scripts/verify.sh
 ```
-That single command creates `.venv` (`Python >= 3.11`, pinned `openminion==0.1.26`), installs editable dev dependencies, runs **`pytest -q` (`123 passed`, 2026-12-13)**, and replays recorded Call #7 offline (`quorum replay evidence/run.jsonl --call 7`). Open [docs/index.html](docs/index.html) (or [evidence/workbench.html](evidence/workbench.html)) to inspect the interactive workbench.
+That single command creates `.venv` (`Python >= 3.11`, pinned `openminion==0.1.26`), installs editable dev dependencies, runs **`pytest -q` (`166 passed`, 2026-12-13)**, and replays recorded Call #7 offline (`quorum replay evidence/run.jsonl --call 7`). Open [docs/index.html](docs/index.html) (or [evidence/workbench.html](evidence/workbench.html)) to inspect the interactive workbench.
 
 Clean-clone timing: `./scripts/verify.sh` took 34.19 s wall time on a fresh clone with Python 3.11.17, exit 0 ([evidence/clean-clone-timing.txt](evidence/clean-clone-timing.txt)); that is the offline router/local path. `--backend portal` was not timed on a clean clone.
 
-The film says 'twenty-two tests': that is the 22-check Cortensor router stub contract ([evidence/cortensor_stub_run.txt](evidence/cortensor_stub_run.txt)); the full suite is now 123 tests.
+The film says 'twenty-two tests': that is the 22-check Cortensor router stub contract ([evidence/cortensor_stub_run.txt](evidence/cortensor_stub_run.txt)); the full suite is now 166 tests.
 
 ### Run Live With 3 Distinct Local Open Models (Ollama or MLX) or Cortensor Portal Key
 M1 (MLX, port `8082`) is Hugging Face `mlx-community/Qwen2.5-VL-7B-Instruct-8bit`, the id `.openminion/agents.json` uses. Download it once with `huggingface-cli download mlx-community/Qwen2.5-VL-7B-Instruct-8bit`, then either use that id or point `QUORUM_M1_MODEL` at a local copy (the launcher default is that same Hugging Face id). M2/M3 are `mlx-community/gemma-4-e4b-it-8bit` and `mlx-community/Qwen3-8B-4bit`; the Ollama path pulls `qwen2.5:7b`, `gemma3:4b`, `qwen3:8b`.
