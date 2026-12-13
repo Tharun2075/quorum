@@ -183,8 +183,11 @@ def body_cap() -> int:
 
 def _split_line(r) -> str:
     kind = "is the injected split" if (r.get("replay_inputs") or {}).get("injected_split") else "split naturally"
-    return (f"Call #{r['call_index']} (`{r['claim_id']}`) {kind} (score `{r['agreement_score']:.2f} < "
-            f"{r['threshold']:.2f}`), {'was retried' if r.get('retried') else 'was not retried'}, approval "
+    # A claim can clear the score and still be held: the cited issue-ID sets must match (a hard rule).
+    sc, th = r['agreement_score'], r['threshold']
+    why = (f"score `{sc:.2f} < {th:.2f}`" if sc < th else
+           f"score `{sc:.2f} >= {th:.2f}` but the miners cited different issue-ID sets")
+    return (f"Call #{r['call_index']} (`{r['claim_id']}`) {kind} ({why}), {'was retried' if r.get('retried') else 'was not retried'}, approval "
             f"`{r.get('approval_decision')}` -> **`{r['status']}`** (`quorum replay evidence/run.jsonl --call {r['call_index']}`)")
 
 
