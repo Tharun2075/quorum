@@ -34,7 +34,11 @@ if ! .venv/bin/python -c "import quorum, pytest" >/dev/null 2>&1; then
     .venv/bin/python -m pip install -q -e ".[dev]"
   fi
 fi
-.venv/bin/pytest -q
+PYTEST_LOG="$(mktemp)"
+.venv/bin/pytest -q 2>&1 | tee "$PYTEST_LOG"
+summary="$(grep -E '^[0-9]+ passed' "$PYTEST_LOG" | tail -1 | sed -E 's/ in [0-9.]+s.*$//')"
+rm -f "$PYTEST_LOG"
+printf 'pytest -q: %s\ndate: %s\n' "$summary" "$(date -u +%F)" > evidence/verify_run.txt
 .venv/bin/quorum replay evidence/run.jsonl --call 7 ${QUORUM_REPLAY_FLAGS:-}
 echo "Quorum offline verification complete."
 echo "Open docs/index.html to inspect the workbench."

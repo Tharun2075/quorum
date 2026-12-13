@@ -2,7 +2,7 @@
   <img src="docs/quorum-mark.svg" width="96" height="96" alt="Quorum three-circle consensus mark" />
 </p>
 
-# Quorum: consensus-gated agent, 3 models must agree or nothing is written
+# Quorum: consensus-gated agent, 3 models must agree or the claim ships UNVERIFIED
 
 **Film (2:28):** [youtu.be/yJ-eaM9W1Js](https://youtu.be/yJ-eaM9W1Js)
 
@@ -10,17 +10,23 @@
 
 From the recorded local run `quorum-5d609e7797` on 2026-12-13 ([evidence/run.jsonl](evidence/run.jsonl), [evidence/sdk_events.json](evidence/sdk_events.json), [evidence/digest.md](evidence/digest.md)): 3 local miners on 3 different model families, 10 claims, `6` VERIFIED, `4` UNVERIFIED, `0` FALLBACK, `0` TIMEOUT. Call 10 (`issue-1074`) split on its own (the miners disagreed; no injection was needed).
 
+<!-- gen:split -->
+
 | Step | What happened | Evidence |
 |---|---|---|
 | 1. Ask 3 miners | `mlx-community/Qwen2.5-VL-7B-Instruct-8bit` and `mlx-community/gemma-4-e4b-it-8bit` label the claim `providers_and_llm`; `mlx-community/Qwen3-8B-4bit` labels the claim `memory_and_runtime` | `run.jsonl` call 10 `miners` |
 | 2. Split | `miner decision split (score=0.57 < threshold=0.67; majority label=providers_and_llm; dissenting=local-fallback-m3=memory_and_runtime)` | `disagreement_reason` |
 | 3. Retry once | asked all 3 miners again; still below threshold | `retried: true`, `retry_miners` |
-| 4. Deny | OpenMinion PolicyCtl says `REQUIRE_CONFIRM`; operator answer `deny`; the gated `write_issue_digest` (`WRITE_SAFE`) write is blocked | `approval_decision: deny`, `approval_id: apr-issue-1074-c8e31f` |
+| 4. Deny | OpenMinion PolicyCtl says `REQUIRE_CONFIRM`; operator answer `deny`; only the gated `gated_verified_digest.md` write (`write_issue_digest`, `WRITE_SAFE`) is blocked; `digest.md` is still written with this claim stamped `UNVERIFIED` | `approval_decision: deny`, `approval_id: apr-issue-1074-c8e31f` |
 | 5. UNVERIFIED | claim published as `UNVERIFIED` with all 3 miner outputs attached; `digest.md` is still written, with this claim stamped `UNVERIFIED` | `status: UNVERIFIED`, [evidence/digest.md](evidence/digest.md) |
+
+<!-- /gen:split -->
 
 Only a claim whose status is `VERIFIED` may open the gated digest write; `TIMEOUT`, `FALLBACK`, errors and unknown statuses count as unverified. The claim summary itself runs through an OpenMinion `Agent(output_type=IssueClusterSummary, approval_callback=...)`: the SDK validates the structured output, and malformed output is rejected. The miner Decision now also carries two **voted** fields: `priority` (a priority mismatch lowers agreement, x0.4) and `next_action` (weight 0.15), so a maintainer sees `P2 3/3` or `P3 2/3` next to every claim.
 
 ### Per-call table for the local run (`quorum-5d609e7797`)
+
+<!-- gen:calls -->
 
 | Call | Claim | Status | Score | Priority (votes) | Retried | Approval |
 |---:|---|---|---:|---|---|---|
@@ -34,6 +40,8 @@ Only a claim whose status is `VERIFIED` may open the gated digest write; `TIMEOU
 | 8 | `issue-1087` | VERIFIED | 0.97 | P2 (3/3) | no | `not_needed` |
 | 9 | `issue-1081` | VERIFIED | 0.97 | P2 (3/3) | no | `not_needed` |
 | 10 | `issue-1074` | UNVERIFIED | 0.57 | P2 (3/3) | yes | `deny` |
+
+<!-- /gen:calls -->
 
 Scores are rounded from `evidence/run.jsonl`; the threshold is `0.67`. The Maintainer Triage Matrix in [evidence/digest.md](evidence/digest.md) follows each cluster's own claim: a VERIFIED cluster is `TRIAGED`, and a split issue inside it is listed as "held for review" instead of turning the whole cluster to HOLD.
 
@@ -65,7 +73,7 @@ The headline run above is local. This section keeps the **earlier hosted Portal 
 - **Router outage ([evidence/probe-history.jsonl](evidence/probe-history.jsonl)):** across nine scheduled probes on 2026-12-12 (10:55Z-11:34Z) the public router endpoints (`router1-t0` `/api/v1/*` and `/mcp`, `router1-t1a` ping) returned `HTTP 502` in 9/9 rows (`router1-t0` `/api/v3/delegate`: 404), so the earlier hosted Portal run used the Portal API plus local fallback.
 - **Portal votes:** in the earlier hosted Portal run, `7` final votes came from Cortensor Portal `gemma4` (each with its `gw-…` request id from `x-request-id`). Portal `oss-20b` timed out after 180 s, so its slots ran on local open models; two `gemma4` calls also timed out (Calls 1 and 4). Every fallback vote is stamped `FALLBACK` ([evidence/portal_calls.jsonl](evidence/portal_calls.jsonl)).
 - **Local fallback models (three distinct architectures, not repeated samples):** `mlx-qwen2.5-vl-7b-instruct-8bit`, `mlx-community/gemma-4-e4b-it-8bit`, `mlx-community/Qwen3-8B-4bit`.
-- **Result:** `10` claims, `0` VERIFIED, `8` FALLBACK (all three votes agreed, but a fallback vote means never `VERIFIED`), `2` UNVERIFIED (Call 7 injected split, Call 10 natural split; both retried once, denied at the approval gate, nothing written). Mean agreement `0.840`. Run files: [evidence/portal-cce24d766e/run.jsonl](evidence/portal-cce24d766e/run.jsonl) and [evidence/portal_calls.jsonl](evidence/portal_calls.jsonl) (the Portal slot log, which stays at the `evidence/` top level).
+- **Result:** `10` claims, `0` VERIFIED, `8` FALLBACK (all three votes agreed, but a fallback vote means never `VERIFIED`), `2` UNVERIFIED (Call 7 injected split, Call 10 natural split; both retried once, denied at the approval gate, so the gated digest was not written; both claims are stamped `UNVERIFIED` in `digest.md`). Mean agreement `0.840`. Run files: [evidence/portal-cce24d766e/run.jsonl](evidence/portal-cce24d766e/run.jsonl) and [evidence/portal_calls.jsonl](evidence/portal_calls.jsonl) (the Portal slot log, which stays at the `evidence/` top level).
 
 ---
 
@@ -106,25 +114,20 @@ Locked palette (`#FAF8F3` / `#13110E`, `#26416B`, `#D98E04`), `Space Grotesk` / 
 
 Quorum executes 7+ OpenMinion `0.1.26` building blocks directly in its runtime pipeline ([evidence/sdk_events.json](evidence/sdk_events.json)):
 
+<!-- gen:sdk -->
+
 | OpenMinion 0.1 Building Block | How It Drives the Digest Workflow | Exact Call-Site `file:line` & Evidence | Live event ([evidence/sdk_events.json](evidence/sdk_events.json), session `quorum-5d609e7797`) |
 |---|---|---|---|
-| `APIRuntime` & `runtime_posture` | Boots SQLite, `PolicyCtl`, and 106-tool inventory (`runtime_mode: "brain"`) | [`src/quorum/agent.py#L1012-L1021`](src/quorum/agent.py#L1012-L1021) · [evidence/sdk_events.json](evidence/sdk_events.json) | `apiruntime.booted` at 2026-12-13T09:25:54Z (no run id on this event) |
-| `subagent` & `Handoff` execution | Executes `worker_subagent.run()` inside isolated `SubagentRunContext` to produce typed `IssueClusterSummary` embedded in `digest.md` | [`src/quorum/agent.py#L1045-L1088`](src/quorum/agent.py#L1045-L1088) · [evidence/digest.md](evidence/digest.md) | `5` `handoff.dispatched` (parent + child run ids), `0` `handoff.fallback_direct` |
-| `ToolRegistry.execute_calls` (`READ_ONLY`) | Drives `fetch_openminion_issues` + all 10 `quorum_consensus_call` calls (`tools_executed_count: 11`) through OpenMinion's `ToolRegistry` | [`src/quorum/tools.py#L27-L67`](src/quorum/tools.py#L27-L67), [`src/quorum/agent.py#L1103-L1157`](src/quorum/agent.py#L1103-L1157) | `tool.executed` (11 events) |
-| `PolicyCtl` approval gate, refused (`WRITE_SAFE + dangerous`) | Checks `write_issue_digest`; the gated write is permitted only when every claim is VERIFIED. Here 4 VERIFIED and 2 UNVERIFIED, so it refuses | [`src/quorum/tools.py#L69-L76`](src/quorum/tools.py#L69-L76), [`src/quorum/agent.py#L540-L634`](src/quorum/agent.py#L540-L634) | [evidence/live-local-gated/](evidence/live-local-gated/): `gated_write_permitted: false`, no `gated_verified_digest.md`; per-claim deny record `decision: rejected`, `file_written: false` |
-| `PolicyCtl` approval gate, allowed | Same check with 4/4 VERIFIED claims: `REQUIRE_CONFIRM` becomes `ALLOW` and the file is written | same call sites | [evidence/live-local-gated-write/](evidence/live-local-gated-write/): event `tool.approval_allowed_and_written`, grant `bcf075cb…`, [gated_verified_digest.md](evidence/live-local-gated-write/gated_verified_digest.md), `gated_write_permitted: true` |
-| Durable Sessions & `quorum resume` | Restores `APIRuntime`, `plan.json`, `run.jsonl`, and `MemoryBundle`, then finishes claims `k+1..N` via `ToolRegistry.execute_calls` without duplication | [`src/quorum/agent.py#L1258-L1298`](src/quorum/agent.py#L1258-L1298) | **Live:** [evidence/live-local-resume/](evidence/live-local-resume/), session `quorum-b912d10d9d`, paused after 5 claims then `quorum resume --sdk-turn`: `session_resumed: true`, 10 claims, `0` duplicate `claim_id`s |
-| `MemoryBundle` (`load_bundle`, `export_bundle`, `save_bundle`, `import_bundle`) | Persists weekly digest counts across sessions and recalls prior run metadata | [`src/quorum/agent.py#L942-L946`](src/quorum/agent.py#L942-L946), [`src/quorum/agent.py#L1217-L1234`](src/quorum/agent.py#L1217-L1234) | test only; bundle written to [evidence/memory_bundle.json](evidence/memory_bundle.json) |
-| Diagnostics & Error Contracts (`ProviderError`, `TurnTimeoutError`, `doctor --check-turn --json`) | Bounds router outages (`FALLBACK`) and turn timeouts (`TIMEOUT`), backed by committed `openminion doctor` output (`27` checks) | [`src/quorum/cortensor_adapter.py#L459-L550`](src/quorum/cortensor_adapter.py#L459-L550) · [evidence/doctor_check_turn.json](evidence/doctor_check_turn.json) | test only (doctor output: [evidence/doctor_check_turn.json](evidence/doctor_check_turn.json)) |
+| `APIRuntime` & `runtime_posture` | Boots SQLite, `PolicyCtl`, and 106-tool inventory (`runtime_mode: "brain"`) | [`src/quorum/agent.py#L1012-L1021`](src/quorum/agent.py#L1012-L1021) · [evidence/sdk_events.json](evidence/sdk_events.json) | `apiruntime.booted` at 2026-12-13T10:11:02Z (no run id on this event) |
+| `subagent` & `Handoff` execution | Executes `worker_subagent.run()` inside isolated `SubagentRunContext` to produce typed `IssueClusterSummary` embedded in `digest.md` | [`src/quorum/agent.py#L1045-L1087`](src/quorum/agent.py#L1045-L1087) · [evidence/digest.md](evidence/digest.md) | `5` `handoff.dispatched` (parent + child run ids), `0` `handoff.fallback_direct` |
+| `ToolRegistry.execute_calls` (`READ_ONLY`) | Drives `fetch_openminion_issues` + all 10 `quorum_consensus_call` calls (`tools_executed_count: 11`) through OpenMinion's `ToolRegistry` | [`src/quorum/tools.py#L27-L67`](src/quorum/tools.py#L27-L67), [`src/quorum/agent.py#L1103-L1114`](src/quorum/agent.py#L1103-L1114) | `tool.executed` (11 events) |
+| `PolicyCtl` approval gate, refused (`WRITE_SAFE + dangerous`) | Checks `write_issue_digest`; only the gated `gated_verified_digest.md` write needs every claim VERIFIED. Here 4 VERIFIED and 2 UNVERIFIED, so it refuses that file; `digest.md` is still written, with the unverified claims stamped `UNVERIFIED` | [`src/quorum/tools.py#L69-L76`](src/quorum/tools.py#L69-L76), [`src/quorum/agent.py#L540-L634`](src/quorum/agent.py#L540-L634) | [evidence/live-local-gated/](evidence/live-local-gated/): `gated_write_permitted: false`, no `gated_verified_digest.md`; per-claim deny record `decision: rejected`, `file_written: false` |
+| `PolicyCtl` approval gate, allowed | Same check with 4/4 VERIFIED claims: `REQUIRE_CONFIRM` becomes `ALLOW` and the gated file is written | same call sites | [evidence/live-local-gated-write/](evidence/live-local-gated-write/): event `tool.approval_allowed_and_written`, grant `bcf075cb…`, [gated_verified_digest.md](evidence/live-local-gated-write/gated_verified_digest.md), `gated_write_permitted: true` |
+| Durable Sessions & `quorum resume` | Restores `APIRuntime`, `plan.json`, `run.jsonl`, and `MemoryBundle`, then finishes claims `k+1..N` via `ToolRegistry.execute_calls` without duplication | [`src/quorum/agent.py#L1258-L1297`](src/quorum/agent.py#L1258-L1297) | **Live:** [evidence/live-local-resume/](evidence/live-local-resume/), session `quorum-b912d10d9d`, paused after 5 claims then `quorum resume --sdk-turn`: `session_resumed: true`, 10 claims, `0` duplicate `claim_id`s |
+| `MemoryBundle` (`load_bundle`, `export_bundle`, `save_bundle`, `import_bundle`) | Persists weekly digest counts across sessions and recalls prior run metadata | [`src/quorum/agent.py#L943-L945`](src/quorum/agent.py#L943-L945), [`src/quorum/agent.py#L1217-L1233`](src/quorum/agent.py#L1217-L1233) | test only; bundle written to [evidence/memory_bundle.json](evidence/memory_bundle.json) |
+| Diagnostics & Error Contracts (`ProviderError`, `TurnTimeoutError`, `doctor --check-turn --json`) | Bounds router outages (`FALLBACK`) and turn timeouts (`TIMEOUT`), backed by committed `openminion doctor` output (`27` checks) | [`src/quorum/cortensor_adapter.py#L459-L551`](src/quorum/cortensor_adapter.py#L459-L551) · [evidence/doctor_check_turn.json](evidence/doctor_check_turn.json) | test only (doctor output: [evidence/doctor_check_turn.json](evidence/doctor_check_turn.json)) |
 
----|---|---|---|
-| `APIRuntime` & `runtime_posture` | Boots SQLite, `PolicyCtl`, and 106-tool inventory (`runtime_mode: "brain"`) | [`src/quorum/agent.py#L1012-L1021`](src/quorum/agent.py#L1012-L1021) · [evidence/sdk_events.json](evidence/sdk_events.json) | `apiruntime.booted` at 2026-12-13T03:58:52Z (no run id on this event) |
-| `subagent` & `Handoff` execution | Executes `worker_subagent.run()` inside isolated `SubagentRunContext` to produce typed `IssueClusterSummary` embedded in `digest.md` | [`src/quorum/agent.py#L1045-L1088`](src/quorum/agent.py#L1045-L1088) · [evidence/digest.md](evidence/digest.md) | `subagent.executed`, child run `a41ed11d…`, parent run `d7d6220b…`; note: all 7 handoffs logged `handoff.fallback_direct` |
-| `ToolRegistry.execute_calls` (`READ_ONLY`) | Drives `fetch_openminion_issues` + all 10 `quorum_consensus_call` calls (`tools_executed_count: 11`) through OpenMinion's `ToolRegistry` | [`src/quorum/tools.py#L27-L67`](src/quorum/tools.py#L27-L67), [`src/quorum/agent.py#L1103-L1157`](src/quorum/agent.py#L1103-L1157) | `tool.executed` (11 events), e.g. call_id `call-fetch-quorum-5d609e7797` |
-| `PolicyCtl` approval gate (`WRITE_SAFE + dangerous`) | Checks `write_issue_digest`, blocks disk write on `deny` (`Denied by policy`, `file_written: false`), grants & permits on `allow_once` | [`src/quorum/tools.py#L69-L76`](src/quorum/tools.py#L69-L76), [`src/quorum/agent.py#L540-L634`](src/quorum/agent.py#L540-L634) | `digest.write_allowed`, decision `allow_once`, grant `d0a4a959…`; deny record `decision: rejected`, `file_written: false` (in `approval_records`) |
-| Durable Sessions & `quorum resume` | Restores `APIRuntime`, `plan.json`, `run.jsonl`, and `MemoryBundle`, then finishes claims `k+1..N` via `ToolRegistry.execute_calls` without duplication | [`src/quorum/agent.py#L1258-L1298`](src/quorum/agent.py#L1258-L1298) | test only (`session.turn` logged resume `False`; summary `session_resumed: False`) |
-| `MemoryBundle` (`load_bundle`, `export_bundle`, `save_bundle`, `import_bundle`) | Persists weekly digest counts across sessions and recalls prior run metadata | [`src/quorum/agent.py#L942-L946`](src/quorum/agent.py#L942-L946), [`src/quorum/agent.py#L1217-L1234`](src/quorum/agent.py#L1217-L1234) | test only |
-| Diagnostics & Error Contracts (`ProviderError`, `TurnTimeoutError`, `doctor --check-turn --json`) | Bounds router outages (`FALLBACK`) and turn timeouts (`TIMEOUT`), backed by committed `openminion doctor` output (`27` checks) | [`src/quorum/cortensor_adapter.py#L459-L550`](src/quorum/cortensor_adapter.py#L459-L550) · [evidence/doctor_check_turn.json](evidence/doctor_check_turn.json) | test only (doctor output: [evidence/doctor_check_turn.json](evidence/doctor_check_turn.json)) |
+<!-- /gen:sdk -->
 
 ---
 
@@ -152,11 +155,11 @@ The film (recorded before the re-audit) says five bugs; the filed set is the six
 ```bash
 ./scripts/verify.sh
 ```
-That single command creates `.venv` (`Python >= 3.11`, pinned `openminion==0.1.26`), installs editable dev dependencies, runs **`pytest -q` (`102 passed`, 2026-12-13)**, and replays recorded Call #7 offline (`quorum replay evidence/run.jsonl --call 7`). Open [docs/index.html](docs/index.html) (or [evidence/workbench.html](evidence/workbench.html)) to inspect the interactive workbench.
+That single command creates `.venv` (`Python >= 3.11`, pinned `openminion==0.1.26`), installs editable dev dependencies, runs **`pytest -q` (`107 passed`, 2026-12-13)**, and replays recorded Call #7 offline (`quorum replay evidence/run.jsonl --call 7`). Open [docs/index.html](docs/index.html) (or [evidence/workbench.html](evidence/workbench.html)) to inspect the interactive workbench.
 
 Clean-clone timing: `./scripts/verify.sh` took 34.19 s wall time on a fresh clone with Python 3.11.17, exit 0 ([evidence/clean-clone-timing.txt](evidence/clean-clone-timing.txt)); that is the offline router/local path. `--backend portal` was not timed on a clean clone.
 
-The film says 'twenty-two tests': that is the 22-check Cortensor router stub contract ([evidence/cortensor_stub_run.txt](evidence/cortensor_stub_run.txt)); the full suite is now 98 tests.
+The film says 'twenty-two tests': that is the 22-check Cortensor router stub contract ([evidence/cortensor_stub_run.txt](evidence/cortensor_stub_run.txt)); the full suite is now 107 tests.
 
 ### Run Live With 3 Distinct Local Open Models (Ollama or MLX) or Cortensor Portal Key
 M1 (MLX, port `8082`) is Hugging Face `mlx-community/Qwen2.5-VL-7B-Instruct-8bit`, the id `.openminion/agents.json` uses. Download it once with `huggingface-cli download mlx-community/Qwen2.5-VL-7B-Instruct-8bit`, then either use that id or point `QUORUM_M1_MODEL` at a local copy (the launcher default is that same Hugging Face id). M2/M3 are `mlx-community/gemma-4-e4b-it-8bit` and `mlx-community/Qwen3-8B-4bit`; the Ollama path pulls `qwen2.5:7b`, `gemma3:4b`, `qwen3:8b`.
