@@ -200,8 +200,10 @@ def split_sentences(main) -> str:
         if (r.get("replay_inputs") or {}).get("injected_split"):
             out.append(f"Call {r['call_index']} (`{r['claim_id']}`) is the injected test split (`--inject-split-call {r['call_index']}`).")
         else:
-            out.append(f"Call {r['call_index']} (`{r['claim_id']}`) split on its own (score `{r['agreement_score']:.2f} < "
-                       f"{r['threshold']:.2f}`; the miners disagreed, no injection was needed).")
+            sc, th = r['agreement_score'], r['threshold']
+            why = (f"score `{sc:.2f} < {th:.2f}`; the miners disagreed" if sc < th else
+                   f"score `{sc:.2f} >= {th:.2f}` but the miners cited different issue-ID sets")
+            out.append(f"Call {r['call_index']} (`{r['claim_id']}`) split on its own ({why}, no injection was needed).")
     return " ".join(out) or "No claim split in this run."
 
 
