@@ -16,16 +16,29 @@ Apply to a 0.1.26 source tree (files under `src/openminion/`):
 git apply --check docs/patches/upstream/quorum-fixes.patch && git apply docs/patches/upstream/quorum-fixes.patch
 ```
 
-| Issue | File:line (0.1.26) | Test that shows the bug (passes on 0.1.26, fails with the bundle) | Apply |
-|---|---|---|---|
-| [#1131](https://github.com/openminion/openminion/issues/1131) | `src/openminion/tools/decorator.py:275`, `:340` | `pytest -q tests/test_upstream_issues.py -k 1131` | bundle |
-| [#1132](https://github.com/openminion/openminion/issues/1132) | `src/openminion/modules/memory/portability/bundle.py:59` | `pytest -q tests/test_upstream_issues.py -k 1132` | bundle |
-| [#1133](https://github.com/openminion/openminion/issues/1133) | `src/openminion/base/config/providers.py:109`, `base/config/parser/providers.py:135` | `pytest -q tests/test_sdk_findings.py -k default_session_id` | bundle |
-| [#1134](https://github.com/openminion/openminion/issues/1134) | `src/openminion/api/runtime.py:47` | `pytest -q tests/test_sdk_findings.py -k context_manager` | bundle |
-| [#1137](https://github.com/openminion/openminion/issues/1137) | `src/openminion/modules/tool/runtime/registry_toolspec.py:193`, `:287` | `pytest -q tests/test_upstream_issues.py -k 1137` | bundle |
-| [#1138](https://github.com/openminion/openminion/issues/1138) | `src/openminion/modules/memory/portability/merger.py:376`, `:394`, `service.py:120` | `pytest -q tests/test_upstream_issues.py -k 1138` | bundle |
-| Finding 2, not filed | `src/openminion/modules/llm/providers/cortensor/adapter.py:839` | `python scripts/apply_patches.py` (F2) | bundle |
-| Finding 3, not filed | `src/openminion/services/runtime/ingress/types.py:95` | `python scripts/apply_patches.py` (F3) | bundle |
+One row per anchor; `file:line`, fix status and test for every issue come only from this generated table:
+
+<!-- gen:anchors -->
+
+| Issue | Symbol | `file:line` in openminion 0.1.26 | Fix status | Test that pins the bug |
+|---|---|---|---|---|
+| [#1131](https://github.com/openminion/openminion/issues/1131) | `def tool(` | `src/openminion/tools/decorator.py:276` | fixed in `quorum-fixes.patch` hunk `-272,6`: binds `self` for methods; `issue-1131.diff`; open upstream, fix not merged | `tests/test_upstream_issues.py::test_issue_1131_tool_decorator_on_instance_method_never_binds_self` |
+| [#1131](https://github.com/openminion/openminion/issues/1131) | `def _wrap(` | `src/openminion/tools/decorator.py:340` | fixed in `quorum-fixes.patch` hunk `-337,16`: binds `self` for methods; `issue-1131.diff`; open upstream, fix not merged | `tests/test_upstream_issues.py::test_issue_1131_tool_decorator_on_instance_method_never_binds_self` |
+| [#1132](https://github.com/openminion/openminion/issues/1132) | `bundle.version` | `src/openminion/modules/memory/portability/bundle.py:66` | fixed in `quorum-fixes.patch` hunk `-56,12`: `imported: False`, rejects unknown version; `issue-1132.diff`; open upstream, fix not merged | `tests/test_upstream_issues.py::test_issue_1132_import_bundle_reports_items_but_stores_nothing` |
+| [#1133](https://github.com/openminion/openminion/issues/1133) | `session_id: int = 1` | `src/openminion/base/config/providers.py:109` | fixed in `quorum-fixes.patch` hunk `-106,7`: default `session_id` 1 -> 0; `issue-1133.diff`; open upstream, fix not merged | `tests/test_sdk_findings.py::test_finding_cortensor_default_session_id_1_false_passes_probe` |
+| [#1133](https://github.com/openminion/openminion/issues/1133) | `"session_id": (_KIND_INT, 1)` | `src/openminion/base/config/parser/providers.py:135` | fixed in `quorum-fixes.patch` hunk `-132,7`: default `session_id` 1 -> 0; `issue-1133.diff`; open upstream, fix not merged | `tests/test_sdk_findings.py::test_finding_cortensor_default_session_id_1_false_passes_probe` |
+| [#1134](https://github.com/openminion/openminion/issues/1134) | `def llm(` | `src/openminion/api/runtime.py:48` | fixed in `quorum-fixes.patch` hunk `-44,6`: adds `__enter__`/`__exit__` above this line; hunk in `openminion-0.1.26-fixes.patch`; open upstream, fix not merged | `tests/test_sdk_findings.py::test_finding_api_runtime_lacks_context_manager_protocol` |
+| [#1137](https://github.com/openminion/openminion/issues/1137) | `def _tool_result_from_payload(` | `src/openminion/modules/tool/runtime/registry_toolspec.py:192` | fixed in `quorum-fixes.patch` hunk `-190,6`: (B) keeps a handler's failed result; `issue-1137.diff`; open upstream, fix not merged | `tests/test_upstream_issues.py::test_issue_1137b_failed_tool_execution_result_reported_as_ok` |
+| [#1137](https://github.com/openminion/openminion/issues/1137) | `enforce_watch_target_binding(` | `src/openminion/modules/tool/runtime/registry_toolspec.py:287` | fixed in `quorum-fixes.patch` hunk `-284,7`: (A) denial becomes an `ok=False` result; `issue-1137.diff`; open upstream, fix not merged | `tests/test_upstream_issues.py::test_issue_1137a_watch_target_mismatch_raises_out_of_execute_calls` |
+| [#1138](https://github.com/openminion/openminion/issues/1138) | `"normalized_key_conflict"` | `src/openminion/modules/memory/portability/merger.py:374` | fixed in `quorum-fixes.patch` hunk `-373,6`: (A) exact-id conflict supersedes; `issue-1138.diff`; open upstream, fix not merged | `tests/test_upstream_issues.py::test_issue_1138a_supersede_import_leaves_both_versions_active` |
+| [#1138](https://github.com/openminion/openminion/issues/1138) | `supersede_by_contradiction(` | `src/openminion/modules/memory/portability/merger.py:395` | fixed in `quorum-fixes.patch` hunk `-391,7`: (A) exact-id conflict supersedes; `issue-1138.diff`; open upstream, fix not merged | `tests/test_upstream_issues.py::test_issue_1138a_supersede_import_leaves_both_versions_active` |
+| [#1138](https://github.com/openminion/openminion/issues/1138) | `if not include_candidates:` | `src/openminion/modules/memory/portability/service.py:118` | fixed in `quorum-fixes.patch` hunk `-117,6`: (B) `scopes=[]` exports all candidates; `issue-1138.diff`; open upstream, fix not merged | `tests/test_upstream_issues.py::test_issue_1138b_full_export_empty_scopes_drops_candidates` |
+| Finding 2 (confirms [#967](https://github.com/openminion/openminion/issues/967)) | `return f"{normalized}/chat/completions"` | `src/openminion/modules/llm/providers/cortensor/adapter.py:839` | fixed in `quorum-fixes.patch` hunk `-836,6`: drops the `/api/v2` prefix; no per-issue diff; not filed | `tests/test_sdk_findings.py::test_finding_cortensor_openai_chat_url_retains_api_v2_prefix` |
+| Finding 3 (confirms [#872](https://github.com/openminion/openminion/issues/872)) | `def stream(` | `src/openminion/services/runtime/ingress/types.py:94` | fixed in `quorum-fixes.patch` hunk `-92,7`: passes the default `timeout_s`; no per-issue diff; not filed | `tests/test_sdk_findings.py::test_finding_runtime_turn_handle_stream_ignores_default_timeout_s` |
+
+Generated by `scripts/gen_docs.py` from the hunk headers of `docs/patches/upstream/quorum-fixes.patch`; `tests/test_w8_anchor_table.py` checks each line holds its symbol in the installed 0.1.26.
+
+<!-- /gen:anchors -->
 
 #1133 appears once: the 0.1.26 patch and the issue diff change the same default, so the bundle holds that line once.
 

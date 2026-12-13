@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fill every number in the docs from the evidence files and the code.
 
-    python scripts/gen_docs.py           # rewrite README, STATUS, BUILDING_BLOCKS_TESTED, docs/index.html
+    python scripts/gen_docs.py           # rewrite README, STATUS, BUILDING_BLOCKS_TESTED, the patch docs, docs/index.html
     python scripts/gen_docs.py --check   # exit 1 if any doc drifted from the evidence
 
 Sources: evidence/run.jsonl, evidence/sdk_events.json, evidence/digest.json, the live-local-* run
@@ -258,13 +258,91 @@ def _subs(f) -> dict[str, list[tuple[str, str]]]:
     }
 
 
+# ---------------------------------------------------------------- issue anchors (one table for every doc)
+
+PATCH = ROOT / "docs" / "patches" / "upstream" / "quorum-fixes.patch"
+ANCHOR_DOCS = ("README.md", "STATUS.md", "BUILDING_BLOCKS_TESTED.md",
+               "docs/patches/upstream/README.md", "docs/UPSTREAM_ISSUE_AND_FIX.md")
+_ISSUE = "https://github.com/openminion/openminion/issues/"
+_UT, _SF = "tests/test_upstream_issues.py", "tests/test_sdk_findings.py"
+# (issue, file under src/openminion/, symbol that must sit on the anchor line, test that pins the bug, what the fix does)
+ANCHOR_SPEC = [
+    ("#1131", "tools/decorator.py", "def tool(", f"{_UT}::test_issue_1131_tool_decorator_on_instance_method_never_binds_self", "binds `self` for methods"),
+    ("#1131", "tools/decorator.py", "def _wrap(", f"{_UT}::test_issue_1131_tool_decorator_on_instance_method_never_binds_self", "binds `self` for methods"),
+    ("#1132", "modules/memory/portability/bundle.py", "bundle.version", f"{_UT}::test_issue_1132_import_bundle_reports_items_but_stores_nothing", "`imported: False`, rejects unknown version"),
+    ("#1133", "base/config/providers.py", "session_id: int = 1", f"{_SF}::test_finding_cortensor_default_session_id_1_false_passes_probe", "default `session_id` 1 -> 0"),
+    ("#1133", "base/config/parser/providers.py", '"session_id": (_KIND_INT, 1)', f"{_SF}::test_finding_cortensor_default_session_id_1_false_passes_probe", "default `session_id` 1 -> 0"),
+    ("#1134", "api/runtime.py", "def llm(", f"{_SF}::test_finding_api_runtime_lacks_context_manager_protocol", "adds `__enter__`/`__exit__` above this line"),
+    ("#1137", "modules/tool/runtime/registry_toolspec.py", "def _tool_result_from_payload(", f"{_UT}::test_issue_1137b_failed_tool_execution_result_reported_as_ok", "(B) keeps a handler's failed result"),
+    ("#1137", "modules/tool/runtime/registry_toolspec.py", "enforce_watch_target_binding(", f"{_UT}::test_issue_1137a_watch_target_mismatch_raises_out_of_execute_calls", "(A) denial becomes an `ok=False` result"),
+    ("#1138", "modules/memory/portability/merger.py", '"normalized_key_conflict"', f"{_UT}::test_issue_1138a_supersede_import_leaves_both_versions_active", "(A) exact-id conflict supersedes"),
+    ("#1138", "modules/memory/portability/merger.py", "supersede_by_contradiction(", f"{_UT}::test_issue_1138a_supersede_import_leaves_both_versions_active", "(A) exact-id conflict supersedes"),
+    ("#1138", "modules/memory/portability/service.py", "if not include_candidates:", f"{_UT}::test_issue_1138b_full_export_empty_scopes_drops_candidates", "(B) `scopes=[]` exports all candidates"),
+    ("F2", "modules/llm/providers/cortensor/adapter.py", 'return f"{normalized}/chat/completions"', f"{_SF}::test_finding_cortensor_openai_chat_url_retains_api_v2_prefix", "drops the `/api/v2` prefix"),
+    ("F3", "services/runtime/ingress/types.py", "def stream(", f"{_SF}::test_finding_runtime_turn_handle_stream_ignores_default_timeout_s", "passes the default `timeout_s`"),
+]
+_FINDING = {"F2": "Finding 2 (confirms [#967](" + _ISSUE + "967))", "F3": "Finding 3 (confirms [#872](" + _ISSUE + "872))"}
+
+
+def patch_hunks(patch: Path = PATCH) -> dict[str, list[tuple[int, list[str]]]]:
+    """{path under src/openminion/: [(old start, [old lines of the hunk])]} from the diff --git / @@ headers."""
+    hunks: dict[str, list[tuple[int, list[str]]]] = collections.defaultdict(list)
+    rel, cur = None, None
+    for line in patch.read_text().splitlines():
+        if m := re.match(r"diff --git a/src/openminion/(\S+) b/", line):
+            rel, cur = m.group(1), None
+        elif m := re.match(r"@@ -(\d+)(?:,(\d+))? \+\d+(?:,\d+)? @@", line):
+            cur = []
+            hunks[rel].append((int(m.group(1)), cur))
+        elif cur is not None and line[:1] in (" ", "-"):
+            cur.append(line[1:])
+    return hunks
+
+
+def anchor_rows(patch: Path = PATCH) -> list[dict]:
+    """Each issue's file:line in the ORIGINAL 0.1.26 file: the old-side line inside a patch hunk holding the symbol."""
+    hunks, rows = patch_hunks(patch), []
+    for issue, rel, symbol, test, what in ANCHOR_SPEC:
+        hit = [(start, i) for start, old in hunks.get(rel, []) for i, text in enumerate(old) if symbol in text]
+        if not hit:
+            raise SystemExit(f"anchor {issue} `{symbol}` is in no hunk of {rel} in {patch.name}. "
+                             "Fix: update ANCHOR_SPEC in scripts/gen_docs.py to a symbol inside the hunk")
+        start, i = hit[0]
+        hunk = next(f"-{s},{len(o)}" for s, o in hunks[rel] if s == start)
+        rows.append({"issue": issue, "rel": rel, "symbol": symbol, "line": start + i, "hunk": hunk,
+                     "test": test, "what": what})
+    return rows
+
+
+def block_anchors(rows) -> str:
+    out = ["| Issue | Symbol | `file:line` in openminion 0.1.26 | Fix status | Test that pins the bug |",
+           "|---|---|---|---|---|"]
+    for r in rows:
+        n = r["issue"].lstrip("#")
+        issue = _FINDING.get(r["issue"]) or f"[{r['issue']}]({_ISSUE}{n})"
+        per = (f"`issue-{n}.diff`" if (PATCH.parent / f"issue-{n}.diff").exists() else
+               "hunk in `openminion-0.1.26-fixes.patch`" if r["issue"] == "#1134" else "no per-issue diff")
+        state = "open upstream, fix not merged" if r["issue"].startswith("#") else "not filed"
+        fix = (f"fixed in `quorum-fixes.patch` hunk `{r['hunk']}`: {r['what']}; "
+               f"{per}; {state}")
+        out.append(f"| {issue} | `{r['symbol']}` | `src/openminion/{r['rel']}:{r['line']}` | {fix} | `{r['test']}` |")
+    out.append("")
+    out.append("Generated by `scripts/gen_docs.py` from the hunk headers of `docs/patches/upstream/quorum-fixes.patch`; "
+               "`tests/test_w8_anchor_table.py` checks each line holds its symbol in the installed 0.1.26.")
+    return "\n".join(out)
+
+
 def _blocks(f) -> dict[str, dict[str, str]]:
     ranges = sdk_ranges()
     bad = check_ranges(ranges)
     if bad:
         raise SystemExit("SDK cite drift: " + "; ".join(bad) + ". Fix: move the anchor in scripts/gen_docs.py sdk_ranges()")
-    return {"README.md": {"split": block_split(f["main"])[0], "calls": block_calls(f["main"]),
-                          "sdk": block_sdk(f["main"], f["gated"], f["write"], f["resume"], ranges)}}
+    out = {"README.md": {"split": block_split(f["main"])[0], "calls": block_calls(f["main"]),
+                         "sdk": block_sdk(f["main"], f["gated"], f["write"], f["resume"], ranges)}}
+    anchors = block_anchors(anchor_rows())
+    for name in ANCHOR_DOCS:
+        out.setdefault(name, {})["anchors"] = anchors
+    return out
 
 
 def _fill_block(text: str, name: str, body: str) -> tuple[str, bool]:
@@ -279,7 +357,8 @@ def render() -> tuple[dict[str, str], list[str]]:
     out, problems = {}, []
     blocks = _blocks(f)
     optional, subs_by_file = _subs(f)
-    for name, subs in subs_by_file.items():
+    for name in list(subs_by_file) + [n for n in blocks if n not in subs_by_file]:
+        subs = subs_by_file.get(name, [])
         text = (ROOT / name).read_text()
         for pat, rep in subs:
             text, n = re.subn(pat, lambda _mo, rep=rep: rep, text, flags=re.M)

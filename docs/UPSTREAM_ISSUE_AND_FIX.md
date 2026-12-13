@@ -15,6 +15,30 @@
 | 1137 | tools: ToolSpec execution loses two failure paths (watch-target denial raises out of execute_calls; a handler's failed ToolExecutionResult is reported as ok) | https://github.com/openminion/openminion/issues/1137 | open |
 | 1138 | memory(portability): bundle import with conflict_mode="supersede" leaves both versions active, and a full export (scopes=[]) drops all candidates | https://github.com/openminion/openminion/issues/1138 | open |
 
+One row per anchor; `file:line`, fix status and test for every issue come only from this generated table:
+
+<!-- gen:anchors -->
+
+| Issue | Symbol | `file:line` in openminion 0.1.26 | Fix status | Test that pins the bug |
+|---|---|---|---|---|
+| [#1131](https://github.com/openminion/openminion/issues/1131) | `def tool(` | `src/openminion/tools/decorator.py:276` | fixed in `quorum-fixes.patch` hunk `-272,6`: binds `self` for methods; `issue-1131.diff`; open upstream, fix not merged | `tests/test_upstream_issues.py::test_issue_1131_tool_decorator_on_instance_method_never_binds_self` |
+| [#1131](https://github.com/openminion/openminion/issues/1131) | `def _wrap(` | `src/openminion/tools/decorator.py:340` | fixed in `quorum-fixes.patch` hunk `-337,16`: binds `self` for methods; `issue-1131.diff`; open upstream, fix not merged | `tests/test_upstream_issues.py::test_issue_1131_tool_decorator_on_instance_method_never_binds_self` |
+| [#1132](https://github.com/openminion/openminion/issues/1132) | `bundle.version` | `src/openminion/modules/memory/portability/bundle.py:66` | fixed in `quorum-fixes.patch` hunk `-56,12`: `imported: False`, rejects unknown version; `issue-1132.diff`; open upstream, fix not merged | `tests/test_upstream_issues.py::test_issue_1132_import_bundle_reports_items_but_stores_nothing` |
+| [#1133](https://github.com/openminion/openminion/issues/1133) | `session_id: int = 1` | `src/openminion/base/config/providers.py:109` | fixed in `quorum-fixes.patch` hunk `-106,7`: default `session_id` 1 -> 0; `issue-1133.diff`; open upstream, fix not merged | `tests/test_sdk_findings.py::test_finding_cortensor_default_session_id_1_false_passes_probe` |
+| [#1133](https://github.com/openminion/openminion/issues/1133) | `"session_id": (_KIND_INT, 1)` | `src/openminion/base/config/parser/providers.py:135` | fixed in `quorum-fixes.patch` hunk `-132,7`: default `session_id` 1 -> 0; `issue-1133.diff`; open upstream, fix not merged | `tests/test_sdk_findings.py::test_finding_cortensor_default_session_id_1_false_passes_probe` |
+| [#1134](https://github.com/openminion/openminion/issues/1134) | `def llm(` | `src/openminion/api/runtime.py:48` | fixed in `quorum-fixes.patch` hunk `-44,6`: adds `__enter__`/`__exit__` above this line; hunk in `openminion-0.1.26-fixes.patch`; open upstream, fix not merged | `tests/test_sdk_findings.py::test_finding_api_runtime_lacks_context_manager_protocol` |
+| [#1137](https://github.com/openminion/openminion/issues/1137) | `def _tool_result_from_payload(` | `src/openminion/modules/tool/runtime/registry_toolspec.py:192` | fixed in `quorum-fixes.patch` hunk `-190,6`: (B) keeps a handler's failed result; `issue-1137.diff`; open upstream, fix not merged | `tests/test_upstream_issues.py::test_issue_1137b_failed_tool_execution_result_reported_as_ok` |
+| [#1137](https://github.com/openminion/openminion/issues/1137) | `enforce_watch_target_binding(` | `src/openminion/modules/tool/runtime/registry_toolspec.py:287` | fixed in `quorum-fixes.patch` hunk `-284,7`: (A) denial becomes an `ok=False` result; `issue-1137.diff`; open upstream, fix not merged | `tests/test_upstream_issues.py::test_issue_1137a_watch_target_mismatch_raises_out_of_execute_calls` |
+| [#1138](https://github.com/openminion/openminion/issues/1138) | `"normalized_key_conflict"` | `src/openminion/modules/memory/portability/merger.py:374` | fixed in `quorum-fixes.patch` hunk `-373,6`: (A) exact-id conflict supersedes; `issue-1138.diff`; open upstream, fix not merged | `tests/test_upstream_issues.py::test_issue_1138a_supersede_import_leaves_both_versions_active` |
+| [#1138](https://github.com/openminion/openminion/issues/1138) | `supersede_by_contradiction(` | `src/openminion/modules/memory/portability/merger.py:395` | fixed in `quorum-fixes.patch` hunk `-391,7`: (A) exact-id conflict supersedes; `issue-1138.diff`; open upstream, fix not merged | `tests/test_upstream_issues.py::test_issue_1138a_supersede_import_leaves_both_versions_active` |
+| [#1138](https://github.com/openminion/openminion/issues/1138) | `if not include_candidates:` | `src/openminion/modules/memory/portability/service.py:118` | fixed in `quorum-fixes.patch` hunk `-117,6`: (B) `scopes=[]` exports all candidates; `issue-1138.diff`; open upstream, fix not merged | `tests/test_upstream_issues.py::test_issue_1138b_full_export_empty_scopes_drops_candidates` |
+| Finding 2 (confirms [#967](https://github.com/openminion/openminion/issues/967)) | `return f"{normalized}/chat/completions"` | `src/openminion/modules/llm/providers/cortensor/adapter.py:839` | fixed in `quorum-fixes.patch` hunk `-836,6`: drops the `/api/v2` prefix; no per-issue diff; not filed | `tests/test_sdk_findings.py::test_finding_cortensor_openai_chat_url_retains_api_v2_prefix` |
+| Finding 3 (confirms [#872](https://github.com/openminion/openminion/issues/872)) | `def stream(` | `src/openminion/services/runtime/ingress/types.py:94` | fixed in `quorum-fixes.patch` hunk `-92,7`: passes the default `timeout_s`; no per-issue diff; not filed | `tests/test_sdk_findings.py::test_finding_runtime_turn_handle_stream_ignores_default_timeout_s` |
+
+Generated by `scripts/gen_docs.py` from the hunk headers of `docs/patches/upstream/quorum-fixes.patch`; `tests/test_w8_anchor_table.py` checks each line holds its symbol in the installed 0.1.26.
+
+<!-- /gen:anchors -->
+
 Maintainer responses and per-issue repro commands are in [BUILDING_BLOCKS_TESTED.md](../BUILDING_BLOCKS_TESTED.md).
 
 ## Upstream Deduplication Table (`2026-12-12`)
@@ -34,7 +58,7 @@ Finding numbers here match [BUILDING_BLOCKS_TESTED.md](../BUILDING_BLOCKS_TESTED
 
 ### Finding 2: `CortensorProvider._resolve_openai_chat_url()` emits `/api/v2/chat/completions` on default base URL (same function as #967)
 - **SDK Version:** `openminion==0.1.26`
-- **Location:** `openminion/modules/llm/providers/cortensor/adapter.py:833-839` & `openminion/base/config/providers.py:91`
+- **Location:** see row F2 of the generated anchor table
 - **Repro command:** `pytest -q tests/test_sdk_findings.py -k openai_chat_url`
 - **Expected:** Normalize default `/api/v2/completions` -> `/v1/chat/completions` when targeting OpenAI chat mode (matching Portal `api.cortensor.app/v1/chat/completions`).
 - **Actual:** Emits `http://127.0.0.1:8080/api/v2/chat/completions`.
@@ -58,7 +82,7 @@ Finding numbers here match [BUILDING_BLOCKS_TESTED.md](../BUILDING_BLOCKS_TESTED
 
 ### Finding 3: `RuntimeTurnHandle.stream()` drops `self.timeout_s` when `timeout_s=None` (independently confirms openminion#872)
 - **SDK Version:** `openminion==0.1.26`
-- **Location:** `openminion/services/runtime/ingress/types.py:90-95`
+- **Location:** see row F3 of the generated anchor table
 - **Repro command:** `pytest -q tests/test_sdk_findings.py -k runtime_turn_handle_stream`
 - **Expected:** `stream()` applies `effective_timeout = self.timeout_s if timeout_s is None else timeout_s` identically to `result()`.
 - **Actual:** `RuntimeTurnHandle.stream(timeout_s=None)` forwards `timeout_s=None` directly to `self.handle.stream(timeout_s=timeout_s)`, silently discarding `self.timeout_s`.
@@ -81,7 +105,7 @@ Finding numbers here match [BUILDING_BLOCKS_TESTED.md](../BUILDING_BLOCKS_TESTED
 
 ### Finding 4: `CortensorProviderConfig.session_id` defaults to `1`, false-passing unconfigured session probes
 - **SDK Version:** `openminion==0.1.26`
-- **Location:** `openminion/base/config/providers.py:109` (distinct from `#1028`/`#1033` env override wiring)
+- **Location:** see row #1133 of the generated anchor table
 - **Repro command:** `pytest -q tests/test_sdk_findings.py -k default_session_id`
 - **Expected:** An unconfigured `OpenMinionConfig()` with no Cortensor session created by the user reports missing session ID in `probe_provider_session()`.
 - **Actual:** `session_id` defaults to `1`, so `probe_provider_session(OpenMinionConfig(), "cortensor")` returns `status="ok"`.
@@ -103,7 +127,7 @@ Finding numbers here match [BUILDING_BLOCKS_TESTED.md](../BUILDING_BLOCKS_TESTED
 
 ### Finding 5: `APIRuntime` defines `close()` without `__enter__` / `__exit__` context manager protocol
 - **SDK Version:** `openminion==0.1.26`
-- **Location:** `openminion/api/runtime.py:34-46, 171-182`
+- **Location:** see row #1134 of the generated anchor table
 - **Repro command:** `pytest -q tests/test_sdk_findings.py -k api_runtime_lacks_context_manager`
 - **Expected:** `with APIRuntime.from_config_path(...) as runtime:` cleans up resources just like `with Agent(...)`.
 - **Actual:** `APIRuntime` raises `TypeError` in `with` blocks.
