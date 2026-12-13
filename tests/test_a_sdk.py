@@ -12,6 +12,8 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from openminion.modules.tool.base import ToolExecutionContext
+from openminion.modules.tool.contracts.provider_types import ProviderToolCall
 
 import quorum.agent as qagent
 from quorum.agent import resume_digest, run_digest
@@ -38,6 +40,17 @@ def fake_turns(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
                 recommended_action=f"Worker action for {cname}",
             )
             return SimpleNamespace(output=out, run_id=f"child-{len(calls)}", text=out.model_dump_json())
+        if self.name == "quorum_gate":
+            # The model's tool call, executed by the runtime registry exactly as inside a real turn.
+            idx = int(str(message).split("call_index=", 1)[1].split(" ", 1)[0])
+            claim_id = str(message).split("claim_id=", 1)[1].rstrip(".")
+            self._runtime.tools.execute_calls(
+                [ProviderToolCall(id=f"model-call-{idx}", name="quorum_consensus_call",
+                                  arguments={"call_index": idx, "claim_id": claim_id})],
+                context=ToolExecutionContext(channel="console", target="quorum",
+                                             session_id=kwargs.get("session_id"),
+                                             tool_registry=self._runtime.tools),
+            )
         if self.handoffs:
             self.handoffs[0].target.run(message)
         return SimpleNamespace(
@@ -77,7 +90,7 @@ def test_a_handoff_dispatched_for_every_cluster(tmp_path: Path, fake_turns: list
     events = json.loads((tmp_path / "sdk_events.json").read_text(encoding="utf-8"))["events"]
     dispatched = [e for e in events if e["event"] == "handoff.dispatched"]
     assert sorted(e["cluster"] for e in dispatched) == sorted(clusters)
-    assert len([e for e in events if e["event"] == "session.turn"]) == len(clusters)
+    assert len([e for e in events if e["event"] == "session.turn" and "cluster" in e]) == len(clusters)
     assert [c["agent"] for c in fake_turns].count("quorum_coordinator") == len(clusters)
     digest = Path(res["digest_md"]).read_text(encoding="utf-8")
     assert "targeted unit regression tests" not in digest
@@ -151,3 +164,37 @@ def test_think_off_only_for_qwen3(monkeypatch):
     assert _think_off() == " /no_think"
     monkeypatch.setenv("QUORUM_LOCAL_MODEL", "mlx-community/gemma-4-e4b-it-8bit")
     assert _think_off() == ""
+
+
+def test_w11_gate_agent_turn_calls_consensus_tool(tmp_path: Path, fake_turns: list[dict[str, Any]]) -> None:
+    srv, router_url = _start_server(_CortensorContractHandler)
+    try:
+        _run(tmp_path, router_url, run_sdk_turn=True)
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    payload = json.loads((tmp_path / "sdk_events.json").read_text(encoding="utf-8"))
+    events = payload["events"]
+    gate_turns = {e["claim_id"]: e["run_id"] for e in events
+                  if e["event"] == "session.turn" and e.get("agent") == "quorum_gate"}
+    via_turn = [e for e in events if e["event"] == "tool.executed"
+                and e.get("tool_name") == "quorum_consensus_call" and e.get("via") == "agent_turn"]
+    assert len(via_turn) >= 3
+    for e in via_turn:
+        assert e["run_id"] and e["run_id"] == gate_turns[e["claim_id"]]
+    assert not [e for e in events if e["event"] == "consensus.parent_direct"]
+    assert payload["summary"]["consensus_calls_via_agent_turn"] == len(via_turn)
+
+
+def test_w11_consensus_tool_refuses_unplanned_or_mismatched_call(tmp_path: Path) -> None:
+    from quorum.tools import build_quorum_tools
+
+    planned = {1: {"claim_id": "c-1", "cluster_name": "x", "prompt": "p", "issue_numbers": [1]}}
+    _, quorum_tool, _ = build_quorum_tools(
+        adapter_config=AdapterConfig(router_url="http://127.0.0.1:9", miners=3, timeout_s=1.0),
+        output_dir=tmp_path, offline_issues=True, planned_calls=planned, result_sink={},
+    )
+    with pytest.raises(ValueError):
+        quorum_tool(call_index=2, claim_id="c-2")
+    with pytest.raises(ValueError):
+        quorum_tool(call_index=1, claim_id="c-9")

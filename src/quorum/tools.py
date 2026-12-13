@@ -19,8 +19,16 @@ def build_quorum_tools(
     offline_issues: bool = False,
     client: CortensorConsensusClient | None = None,
     approval_callback: Any | None = None,
+    planned_calls: dict[int, dict[str, Any]] | None = None,
+    result_sink: dict[int, Any] | None = None,
 ):
-    """Build OpenMinion @tool functions bound to this Quorum session."""
+    """Build OpenMinion @tool functions bound to this Quorum session.
+
+    ``planned_calls`` maps call_index to the planned task (claim_id, cluster_name, prompt,
+    issue_numbers). When an Agent turn calls ``quorum_consensus_call`` the planned prompt and
+    issues win over the model's arguments, so the coordinator model picks which claim to gate
+    but cannot rewrite what the miners are asked. ``result_sink`` receives each result.
+    """
 
     active_client = client or CortensorConsensusClient(adapter_config)
 
@@ -47,15 +55,26 @@ def build_quorum_tools(
     def quorum_consensus_call(
         call_index: int,
         claim_id: str,
-        cluster_name: str,
-        prompt: str,
+        cluster_name: str = "",
+        prompt: str = "",
         issue_numbers_json: str = "[]",
     ) -> str:
-        """Run a prompt across N Cortensor miners (/delegate + /validate) or local stand-in."""
-        try:
-            parsed_nums = [int(x) for x in json.loads(issue_numbers_json)]
-        except Exception:
-            parsed_nums = []
+        """Run a planned claim's prompt across N Cortensor miners (/delegate + /validate) or local stand-in."""
+        planned = (planned_calls or {}).get(int(call_index))
+        if planned_calls is not None and planned is None:
+            raise ValueError(f"call_index {call_index} is not a planned claim")
+        if planned is not None:
+            if claim_id and claim_id != str(planned["claim_id"]):
+                raise ValueError(f"claim_id {claim_id} does not match planned call {call_index}")
+            claim_id = str(planned["claim_id"])
+            cluster_name = str(planned["cluster_name"])
+            prompt = str(planned["prompt"])
+            parsed_nums = [int(x) for x in planned["issue_numbers"]]
+        else:
+            try:
+                parsed_nums = [int(x) for x in json.loads(issue_numbers_json)]
+            except Exception:
+                parsed_nums = []
         result = active_client.run_consensus_call(
             call_index=call_index,
             claim_id=claim_id,
@@ -64,6 +83,8 @@ def build_quorum_tools(
             prompt=prompt,
             approval_callback=approval_callback,
         )
+        if result_sink is not None:
+            result_sink[int(call_index)] = result
         return result.model_dump_json()
 
     @tool(min_scope="WRITE_SAFE", dangerous=True)

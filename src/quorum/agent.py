@@ -1132,6 +1132,62 @@ def _run_cluster_handoffs(
     return summaries
 
 
+
+def _run_gate_turn(
+    *,
+    gate_agent: Any,
+    idx: int,
+    task: dict[str, Any],
+    sid: str,
+    timeout_s: float,
+    sink: dict[int, ConsensusResult],
+    sdk_events: list[dict[str, Any]],
+) -> ConsensusResult | None:
+    """One gate Agent turn that must call quorum_consensus_call for planned claim ``idx``.
+
+    Returns the consensus result the tool produced inside that turn, or None when the turn
+    ended without it (the caller then runs the registry call directly and says so).
+    """
+    sink.pop(idx, None)
+    message = (
+        f"Gate claim {task['claim_id']} ({task['cluster_name']}): call quorum_consensus_call with "
+        f"call_index={idx} and claim_id={task['claim_id']}."
+    )
+    try:
+        turn = gate_agent.run(message, session_id=f"{sid}-gate", timeout_seconds=timeout_s)
+    except Exception as exc:  # provider or tool failure inside the turn
+        sdk_events.append({"event": "consensus.turn_error", "claim_id": task["claim_id"],
+                           "error": f"{type(exc).__name__}: {str(exc)[:200]}"})
+        return None
+    run_id = getattr(turn, "run_id", None)
+    sdk_events.append({
+        "event": "session.turn",
+        "agent": "quorum_gate",
+        "claim_id": task["claim_id"],
+        "run_id": run_id,
+        "session_id": getattr(turn, "session_id", None),
+        "thread_id": getattr(turn, "thread_id", None),
+        "run_state": str(getattr(turn, "run_state", "")),
+    })
+    res = sink.get(idx)
+    if res is None:
+        return None
+    sdk_events.append({
+        "event": "tool.executed",
+        "tool_name": "quorum_consensus_call",
+        "scope": "READ_ONLY",
+        "via": "agent_turn",
+        "agent": "quorum_gate",
+        "run_id": run_id,
+        "call_id": f"{run_id}:quorum_consensus_call:{idx}",
+        "claim_id": res.claim_id,
+        "status": res.status,
+        "score": res.agreement_score,
+        "ok": True,
+    })
+    return res
+
+
 def run_digest(
     *,
     repo: str = "openminion/openminion",
@@ -1233,12 +1289,15 @@ def run_digest(
     )
     client = CortensorConsensusClient(adapter_config)
     approval_handler = _make_approval_handler(approval_mode, interactive_prompt)
+    consensus_sink: dict[int, ConsensusResult] = {}
     fetch_tool, quorum_tool, write_tool = build_quorum_tools(
         adapter_config=adapter_config,
         output_dir=out_dir,
         offline_issues=offline_issues,
         client=client,
         approval_callback=approval_handler,
+        planned_calls={i: t for i, t in enumerate(tasks, start=1)},
+        result_sink=consensus_sink,
     )
 
     sdk_events: list[dict[str, Any]] = []
@@ -1387,6 +1446,22 @@ def run_digest(
                 })
 
             # Execute consensus-gated calls 1..N through registered OpenMinion `quorum_consensus_call` tool
+            gate_agent = Agent(
+                agent_id="quorum",
+                runtime=runtime,
+                name="quorum_gate",
+                session_id=f"{sid}-gate",
+                instructions=(
+                    "You gate weekly digest claims through Cortensor consensus. For each request, call "
+                    "quorum_consensus_call exactly once with the call_index and claim_id you are given; "
+                    "leave the other arguments out, the tool fills the planned prompt. After the tool "
+                    "returns, reply with one line naming the claim status." + _think_off()
+                ),
+                tools=[quorum_tool],
+                forced_tools=["quorum_consensus_call"],
+            )
+            gate_timeout_s = max(600.0, adapter_config.timeout_s * 4)
+            sdk_turn_summary["consensus_calls_via_agent_turn"] = 0
             existing = _load_existing_claims(run_jsonl)
             done_indices = {r.call_index for r in existing}
             records: list[ConsensusResult] = list(existing)
@@ -1401,41 +1476,56 @@ def run_digest(
                         "total_planned": len(tasks),
                     })
                     break
-                call_batch = runtime.tools.execute_calls(
-                    [
-                        ProviderToolCall(
-                            id=f"call-quorum-{idx}",
-                            name="quorum_consensus_call",
-                            arguments={
-                                "call_index": idx,
-                                "claim_id": task["claim_id"],
-                                "cluster_name": task["cluster_name"],
-                                "prompt": task["prompt"],
-                                "issue_numbers_json": json.dumps(task["issue_numbers"]),
-                            },
-                        )
-                    ],
-                    context=read_ctx,
-                )
-                tool_res = call_batch.results[0]
-                if not tool_res.ok:
-                    raise RuntimeError(f"quorum_consensus_call tool failed: {tool_res.error}")
-                sdk_turn_summary["tools_executed_count"] += 1
-                raw_tool_json = json.loads(str(tool_res.content))
-                if isinstance(raw_tool_json, dict) and "result" in raw_tool_json:
-                    res = ConsensusResult.model_validate_json(str(raw_tool_json["result"]))
-                else:
-                    res = ConsensusResult.model_validate(raw_tool_json)
-                sdk_events.append({
-                    "event": "tool.executed",
-                    "tool_name": "quorum_consensus_call",
-                    "scope": "READ_ONLY",
-                    "call_id": tool_res.call_id,
-                    "claim_id": res.claim_id,
-                    "status": res.status,
-                    "score": res.agreement_score,
-                    "ok": True,
-                })
+                res = None
+                if run_sdk_turn:
+                    # The gate Agent's own turn calls the registered quorum_consensus_call tool.
+                    res = _run_gate_turn(
+                        gate_agent=gate_agent, idx=idx, task=task, sid=sid,
+                        timeout_s=gate_timeout_s, sink=consensus_sink, sdk_events=sdk_events,
+                    )
+                    if res is not None:
+                        sdk_turn_summary["tools_executed_count"] += 1
+                        sdk_turn_summary["consensus_calls_via_agent_turn"] += 1
+                if res is None:
+                    if run_sdk_turn:
+                        sdk_events.append({"event": "consensus.parent_direct", "claim_id": task["claim_id"],
+                                           "reason": "gate turn ended without a quorum_consensus_call result"})
+                    call_batch = runtime.tools.execute_calls(
+                        [
+                            ProviderToolCall(
+                                id=f"call-quorum-{idx}",
+                                name="quorum_consensus_call",
+                                arguments={
+                                    "call_index": idx,
+                                    "claim_id": task["claim_id"],
+                                    "cluster_name": task["cluster_name"],
+                                    "prompt": task["prompt"],
+                                    "issue_numbers_json": json.dumps(task["issue_numbers"]),
+                                },
+                            )
+                        ],
+                        context=read_ctx,
+                    )
+                    tool_res = call_batch.results[0]
+                    if not tool_res.ok:
+                        raise RuntimeError(f"quorum_consensus_call tool failed: {tool_res.error}")
+                    sdk_turn_summary["tools_executed_count"] += 1
+                    raw_tool_json = json.loads(str(tool_res.content))
+                    if isinstance(raw_tool_json, dict) and "result" in raw_tool_json:
+                        res = ConsensusResult.model_validate_json(str(raw_tool_json["result"]))
+                    else:
+                        res = ConsensusResult.model_validate(raw_tool_json)
+                    sdk_events.append({
+                        "event": "tool.executed",
+                        "tool_name": "quorum_consensus_call",
+                        "scope": "READ_ONLY",
+                        "via": "registry_direct",
+                        "call_id": tool_res.call_id,
+                        "claim_id": res.claim_id,
+                        "status": res.status,
+                        "score": res.agreement_score,
+                        "ok": True,
+                    })
                 _append_claim_record(run_jsonl, res)
                 records.append(res)
 
