@@ -305,14 +305,26 @@ def _build_maintainer_triage_rows(
         else:
             action = "Pending cluster_worker synthesis (no subagent output for this cluster in this run)."
 
-        if any(r.status == "UNVERIFIED" for r in crecs):
-            hold_detail = next((r.disagreement_reason for r in crecs if r.status == "UNVERIFIED" and r.disagreement_reason), "split or rejected validation")
-            disposition = f"HOLD — {hold_detail} (`UNVERIFIED`; human review required)."
-        elif crecs:
-            val_note = f", validate={crecs[0].validate_verdict}" if crecs[0].validate_verdict else ""
-            disposition = f"TRIAGED ({crecs[0].status}, score={crecs[0].agreement_score:.2f}{val_note}) — Ready for targeted fix PR."
-        else:
+        # The disposition follows the cluster's own claim; split per-issue claims are listed beside it
+        # so one disputed issue never turns a verified cluster into HOLD.
+        cluster_rec = next((r for r in crecs if r.claim_id == f"cluster-{cname}"), crecs[0] if crecs else None)
+        held_issues = [r for r in crecs if r is not cluster_rec and r.status == "UNVERIFIED"]
+        held_note = ""
+        if held_issues:
+            held_nums = ", ".join(f"#{n}" for r in held_issues for n in (r.issue_numbers or [])[:1]) or "per-issue claims"
+            held_note = f" Split, held for review: {held_nums}."
+        if cluster_rec is None:
             disposition = "QUEUED — Pending consensus verification."
+        elif cluster_rec.status == "UNVERIFIED":
+            hold_detail = cluster_rec.disagreement_reason or "split or rejected validation"
+            disposition = f"HOLD — {hold_detail} (`UNVERIFIED`; human review required).{held_note}"
+        elif cluster_rec.status == "TIMEOUT":
+            disposition = f"QUEUED — miners timed out (`TIMEOUT`); re-run before acting.{held_note}"
+        else:
+            val_note = f", validate={cluster_rec.validate_verdict}" if cluster_rec.validate_verdict else ""
+            ready = "Ready for targeted fix PR" if cluster_rec.status == "VERIFIED" else "single-model fallback, confirm before acting"
+            disposition = (f"TRIAGED ({cluster_rec.status}, score={cluster_rec.agreement_score:.2f}{val_note}) — "
+                           f"{ready}.{held_note}")
         rows.append({
             "cluster": cname,
             "priority": prio,
@@ -825,6 +837,14 @@ def _run_cluster_handoffs(
         handoff_results.append(result)
         return result
 
+    def _approve_delegation(tool_name: str, args: dict[str, Any], approval_id: str) -> bool:
+        # PolicyCtl asks before any tool of unknown reversibility. Only the read-only handoff is
+        # allowed here; every other tool the parent might reach for is denied and logged.
+        allowed = tool_name == "delegate_cluster_summary"
+        sdk_events.append({"event": "handoff.approval", "tool": tool_name, "approval_id": approval_id,
+                           "decision": "allow_once" if allowed else "deny"})
+        return allowed
+
     worker_subagent.run = _recording_run  # type: ignore[method-assign]
     summaries: dict[str, dict[str, Any]] = {}
     turns: list[dict[str, Any]] = []
@@ -839,7 +859,8 @@ def _run_cluster_handoffs(
             before = len(handoff_results)
             via = "handoff"
             try:
-                turn = parent_agent.run(message, session_id=sid, timeout_seconds=timeout_s, resume=resume)
+                turn = parent_agent.run(message, session_id=sid, timeout_seconds=timeout_s, resume=resume,
+                                        approval_callback=_approve_delegation)
                 turn_event = {
                     "event": "session.turn",
                     "cluster": cname,
@@ -1033,7 +1054,8 @@ def run_digest(
             session_id=sid,
             instructions=(
                 "You coordinate weekly OpenMinion issue digests. For every cluster you are given, "
-                "call delegate_cluster_summary exactly once with the cluster text, then reply with one line."
+                "call delegate_cluster_summary exactly once. Pass only the `message` argument (the cluster text); "
+            "omit the optional task_update argument. After the tool returns, reply with one line."
                 + _think_off()
             ),
             handoffs=[cluster_handoff],

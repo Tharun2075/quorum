@@ -39,7 +39,9 @@ def test_a_mlx_m1_default_is_hub_model_id(tmp_path: Path) -> None:
     # A bare local folder name only resolves inside /Users/Shared/models; a hub id resolves anywhere.
     assert "--model mlx-community/Qwen2.5-VL-7B-Instruct-8bit " in m1_line
     assert "mlx-community/Qwen2.5-VL-7B-Instruct-8bit|m1" in (tmp_path / ".env").read_text(encoding="utf-8")
-    assert "QUORUM_LOCAL_MODEL=mlx-community/Qwen2.5-VL-7B-Instruct-8bit " in stdout
+    # The coordinator agent runs on m3 (Qwen3), which returns native tool_calls for the handoff.
+    assert "QUORUM_LOCAL_MODEL=mlx-community/Qwen3-8B-4bit " in stdout
+    assert "QUORUM_TOOL_CALL_STRATEGY=native" in stdout
 
 
 def test_a_export_line_sets_doctor_api_key(tmp_path: Path) -> None:

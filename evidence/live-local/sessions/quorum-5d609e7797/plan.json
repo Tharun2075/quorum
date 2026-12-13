@@ -1,0 +1,110 @@
+{
+  "repo": "openminion/openminion",
+  "session_id": "quorum-5d609e7797",
+  "issue_source": "snapshot:openminion_issues.json",
+  "tasks": [
+    {
+      "claim_id": "cluster-providers_and_llm",
+      "cluster_name": "providers_and_llm",
+      "issue_numbers": [
+        1087,
+        1081,
+        1074,
+        1068,
+        1050
+      ],
+      "prompt": "Summarize the OpenMinion SDK issue cluster 'providers_and_llm' in one crisp factual sentence naming the affected subsystem and issue numbers: #1087: bug(llm): _decode_bridge_json_like recursively parses JSON string arguments into dict, breaking ClosureJudgment.final_answer; #1081: llm: the configured provider temperature is never sent (generation_defaults missing from the runtime config); #1074: [0.1.25] A one-line turn ships a ~45 KB (~11k-token) prompt and is retried 7x in the field (9x on current source) against an 8k TPM tier, failing with a truncated HTTP 413; #1068: llm: provider calls crash with \"Invalid port: ':1]'\" when NO_PROXY contains bracketed IPv6 entries (httpx 0.29); #1050: Closure judge fails when final_answer is a JSON string: OpenRouter adapter decodes it into a dict"
+    },
+    {
+      "claim_id": "cluster-cli_and_doctor",
+      "cluster_name": "cli_and_doctor",
+      "issue_numbers": [
+        1103,
+        1098,
+        1097,
+        1089,
+        1088
+      ],
+      "prompt": "Summarize the OpenMinion SDK issue cluster 'cli_and_doctor' in one crisp factual sentence naming the affected subsystem and issue numbers: #1103: openminion agent list exits 1 on a fresh config: OperationalError: no such table: daemon_registry; #1098: cli: storage verify and migrate without --sqlite use a file named \":memory:\" instead of the home; #1097: cli: storage verify reports a failed quick_check as passed and exits 0; #1089: cli: add an offline openminion models view (list, show, compare); #1088: bug(cli): openminion doctor --json emits non-JSON output when config is missing or --check-turn runs"
+    },
+    {
+      "claim_id": "cluster-config_and_storage",
+      "cluster_name": "config_and_storage",
+      "issue_numbers": [
+        1075,
+        1066,
+        1055
+      ],
+      "prompt": "Summarize the OpenMinion SDK issue cluster 'config_and_storage' in one crisp factual sentence naming the affected subsystem and issue numbers: #1075: [0.1.25] config: the unsupported agents.<id>.model key is dropped silently; the supported per-agent key is provider_config_overrides.model; #1066: [0.1.25] config: OpenMinionConfig.from_dict() legacy 'provider' error recommends removed 'agent.provider' and defers empty 'agents' validation; #1055: [Bug] UTF-8 BOM in JSON config files causes JSONDecodeError crash on Windows"
+    },
+    {
+      "claim_id": "cluster-tools_and_security",
+      "cluster_name": "tools_and_security",
+      "issue_numbers": [
+        1116,
+        1105,
+        1104,
+        1086
+      ],
+      "prompt": "Summarize the OpenMinion SDK issue cluster 'tools_and_security' in one crisp factual sentence naming the affected subsystem and issue numbers: #1116: bug(tool): Optional/Union container & aliased @tool arguments fail stringified-JSON coercion; #1105: tools: @tool(min_scope=...) accepts any string; a casing-correct typo (READ_ONLYY) silently reclassifies the tool's risk; #1104: sdk: a typo in forced_tools is silently dropped with zero signal (construction, run result, and metadata are all indistinguishable from not setting it); #1086: Dangerous-command detector misses common variants when a shell is allowlisted (rm -fr, curl | bash)"
+    },
+    {
+      "claim_id": "cluster-memory_and_runtime",
+      "cluster_name": "memory_and_runtime",
+      "issue_numbers": [
+        1084,
+        1080,
+        1054,
+        1046
+      ],
+      "prompt": "Summarize the OpenMinion SDK issue cluster 'memory_and_runtime' in one crisp factual sentence naming the affected subsystem and issue numbers: #1084: brain: resumed thread replays earlier tool calls after that turn's final answer (0.1.25, dev); #1080: memory: a stored post_completion_critique can push a remembered fact out of the Agent Memory block; #1054: daemon serve outlives its deleted home and re-creates an empty skeleton on the next connection (0.1.25); #1046: a2a(http): A2AHTTPRequestHandler double-schemes Host URLs, accepts negative/unbounded Content-Length, and drops connections on runtime errors in job_status/job_cancel"
+    },
+    {
+      "claim_id": "cluster-ci_and_release",
+      "cluster_name": "ci_and_release",
+      "issue_numbers": [
+        1077,
+        1052,
+        1051
+      ],
+      "prompt": "Summarize the OpenMinion SDK issue cluster 'ci_and_release' in one crisp factual sentence naming the affected subsystem and issue numbers: #1077: Restore automatic runtime packaging dispatch after PyPI release; #1052: test-configs directory not in repo breaks 9 tests on a clean clone; #1051: test_self_improvement_product_loop: opt-in closed run test fails on clean checkout (ctx fake missing context_llm_call_id)"
+    },
+    {
+      "claim_id": "cluster-docs_and_dx",
+      "cluster_name": "docs_and_dx",
+      "issue_numbers": [
+        1113,
+        1111,
+        1109,
+        1107,
+        1095
+      ],
+      "prompt": "Summarize the OpenMinion SDK issue cluster 'docs_and_dx' in one crisp factual sentence naming the affected subsystem and issue numbers: #1113: docs: the security-reviewer-readonly skill tells the operator to run \"openminion artifactctl view\", which is not an openminion subcommand; #1111: docs: the opsctl command-plan example in system-operations.md fails with \"No such option: -a\"; #1109: docs: system-operations.md shows openminion debug module <name>, but the command requires --name; #1107: docs: make lint fails in a plain clone because the openminion-eval checkout it needs is not documented; #1095: SDK docs/API: executed-tool metadata (tool_execution_count, tool_verified, tool_results) exists on AgentRunResult.metadata but is undocumented"
+    },
+    {
+      "claim_id": "issue-1087",
+      "cluster_name": "providers_and_llm",
+      "issue_numbers": [
+        1087
+      ],
+      "prompt": "State in one factual sentence what OpenMinion issue #1087 reports and its immediate operational impact. Title: bug(llm): _decode_bridge_json_like recursively parses JSON string arguments into dict, breaking ClosureJudgment.final_answer. Excerpt: ### Environment\n- **OpenMinion version:** `0.1.26` (`main` @ `737d479`)\n- **OS / Python:** Windows 11, Python 3.12.6\n- **Provider / Model:** `gemini` (`openai`-compatible adapter, `gemini-3.1-flash-lite` / `gemini-3-flas"
+    },
+    {
+      "claim_id": "issue-1081",
+      "cluster_name": "providers_and_llm",
+      "issue_numbers": [
+        1081
+      ],
+      "prompt": "State in one factual sentence what OpenMinion issue #1081 reports and its immediate operational impact. Title: llm: the configured provider temperature is never sent (generation_defaults missing from the runtime config). Excerpt: ## Summary\n\n`providers.<name>.temperature` in `agents.json` has no effect on agent turns with the Ollama provider. `config init` writes it as 0.2, but every request goes out with `\"options\": {}`, so the model runs at its"
+    },
+    {
+      "claim_id": "issue-1074",
+      "cluster_name": "providers_and_llm",
+      "issue_numbers": [
+        1074
+      ],
+      "prompt": "State in one factual sentence what OpenMinion issue #1074 reports and its immediate operational impact. Title: [0.1.25] A one-line turn ships a ~45 KB (~11k-token) prompt and is retried 7x in the field (9x on current source) against an 8k TPM tier, failing with a truncated HTTP 413. Excerpt: ## Summary\n\nA **one-line SDK turn ships a ~45 KB prompt (about 11k tokens)**. On a hosted tier whose limit is **8,000 tokens/minute** the request can never succeed, yet the same oversized request is issued repeatedly bef"
+    }
+  ],
+  "created_at": "2026-12-13T10:11:02.264690+00:00"
+}

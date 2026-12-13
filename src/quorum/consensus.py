@@ -330,6 +330,20 @@ def score_miner_votes(
     )
 
 
+def _dissent_note(miner_id: str, decision: Decision | None, medoid: Decision) -> str:
+    """Name what a dissenting miner differed on; a same-label dissent says which field split, not the label twice."""
+    if decision is None:
+        return f"{miner_id}=no decision"
+    if decision.label != medoid.label:
+        return f"{miner_id}={decision.label}"
+    diffs = []
+    if decision.issues != medoid.issues:
+        diffs.append(f"cited {sorted(decision.issues)} vs {sorted(medoid.issues)}")
+    if decision.priority and medoid.priority and decision.priority != medoid.priority:
+        diffs.append(f"priority {decision.priority} vs {medoid.priority}")
+    return f"{miner_id} same label, " + ("; ".join(diffs) if diffs else "low similarity on summary/action")
+
+
 def _score_decisions(
     votes: list[MinerVote],
     decisions: dict[int, Decision],
@@ -379,10 +393,7 @@ def _score_decisions(
         is_split = True
         reason = "issue-ID set mismatch: " + "; ".join(gaps)
     elif is_split:
-        rivals = ", ".join(
-            f"{votes[i].miner_id}={decisions[i].label}" if i in decisions else f"{votes[i].miner_id}=no decision"
-            for i in dissent_idxs
-        )
+        rivals = ", ".join(_dissent_note(votes[i].miner_id, decisions.get(i), medoid) for i in dissent_idxs)
         reason = (
             f"miner decision split (score={score:.2f} < threshold={threshold:.2f}; "
             f"majority label={medoid.label}; dissenting={rivals or 'variance'})"

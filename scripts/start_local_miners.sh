@@ -21,7 +21,7 @@ if [[ "$MODE" == "ollama" ]]; then
   ollama pull gemma3:4b >&2
   ollama pull qwen3:8b >&2
   QUORUM_LOCAL_BASE_URL="http://127.0.0.1:11434/v1"
-  QUORUM_LOCAL_MODEL="qwen2.5:7b"
+  QUORUM_LOCAL_MODEL="qwen3:8b"
   QUORUM_LOCAL_MINERS="http://127.0.0.1:11434/v1|qwen2.5:7b|m1;http://127.0.0.1:11434/v1|gemma3:4b|m2;http://127.0.0.1:11434/v1|qwen3:8b|m3"
 elif [[ "$MODE" == "mlx" ]]; then
   if ! command -v mlx_lm.server >/dev/null 2>&1; then
@@ -35,8 +35,10 @@ elif [[ "$MODE" == "mlx" ]]; then
   mlx_lm.server --model "$M1_MODEL" --host 127.0.0.1 --port 8082 > /tmp/quorum-mlx-8082.log 2>&1 &
   mlx_lm.server --model "$M2_MODEL" --host 127.0.0.1 --port 8091 > /tmp/quorum-mlx-8091.log 2>&1 &
   mlx_lm.server --model "$M3_MODEL" --host 127.0.0.1 --port 8092 > /tmp/quorum-mlx-8092.log 2>&1 &
-  QUORUM_LOCAL_BASE_URL="http://127.0.0.1:8082/v1"
-  QUORUM_LOCAL_MODEL="$M1_MODEL"
+  # The coordinator agent runs on m3 (Qwen3): mlx_lm.server returns native OpenAI tool_calls for it,
+  # so the parent turn really calls the delegate_cluster_summary handoff.
+  QUORUM_LOCAL_BASE_URL="http://127.0.0.1:8092/v1"
+  QUORUM_LOCAL_MODEL="$M3_MODEL"
   QUORUM_LOCAL_MINERS="http://127.0.0.1:8082/v1|$M1_MODEL|m1;http://127.0.0.1:8091/v1|$M2_MODEL|m2;http://127.0.0.1:8092/v1|$M3_MODEL|m3"
   echo "Servers launching in background (logs in /tmp/quorum-mlx-*.log). Verify with: quorum probe" >&2
 else
@@ -46,13 +48,15 @@ fi
 
 # Local servers ignore the key, but OpenMinion `doctor` fails without a non-empty one.
 QUORUM_LOCAL_API_KEY="${QUORUM_LOCAL_API_KEY:-local-mlx}"
+QUORUM_TOOL_CALL_STRATEGY="${QUORUM_TOOL_CALL_STRATEGY:-native}"
 
 cat > "$ENV_FILE" <<EOF
 QUORUM_LOCAL_API_KEY="$QUORUM_LOCAL_API_KEY"
 QUORUM_LOCAL_BASE_URL="$QUORUM_LOCAL_BASE_URL"
 QUORUM_LOCAL_MODEL="$QUORUM_LOCAL_MODEL"
 QUORUM_LOCAL_MINERS="$QUORUM_LOCAL_MINERS"
+QUORUM_TOOL_CALL_STRATEGY="$QUORUM_TOOL_CALL_STRATEGY"
 EOF
 echo "Wrote $ENV_FILE. Run quorum probe or quorum digest directly." >&2
-printf 'export QUORUM_LOCAL_API_KEY=%q QUORUM_LOCAL_BASE_URL=%q QUORUM_LOCAL_MODEL=%q QUORUM_LOCAL_MINERS=%q\n' \
-  "$QUORUM_LOCAL_API_KEY" "$QUORUM_LOCAL_BASE_URL" "$QUORUM_LOCAL_MODEL" "$QUORUM_LOCAL_MINERS"
+printf 'export QUORUM_LOCAL_API_KEY=%q QUORUM_LOCAL_BASE_URL=%q QUORUM_LOCAL_MODEL=%q QUORUM_LOCAL_MINERS=%q QUORUM_TOOL_CALL_STRATEGY=%q\n' \
+  "$QUORUM_LOCAL_API_KEY" "$QUORUM_LOCAL_BASE_URL" "$QUORUM_LOCAL_MODEL" "$QUORUM_LOCAL_MINERS" "$QUORUM_TOOL_CALL_STRATEGY"
