@@ -7,7 +7,7 @@
     "validate"
   ],
   "storage": {
-    "path": "/Users/thar/Desktop/Cortensor-Hackathon-5/final/publish/repo/evidence/live-local/.openminion_runtime/quorum_state.db"
+    "path": "evidence/live-local/.openminion_runtime/quorum_state.db"
   },
   "providers": {
     "openai": {
