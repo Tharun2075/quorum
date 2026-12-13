@@ -4,6 +4,8 @@
 
 # Quorum: consensus-gated agent, 3 models must agree or nothing is written
 
+**Film (2:28):** [youtu.be/yJ-eaM9W1Js](https://youtu.be/yJ-eaM9W1Js)
+
 ## Call 7: split -> retry -> deny -> UNVERIFIED
 
 From the recorded Portal run `quorum-cce24d766e` on 2026-12-13 ([evidence/run.jsonl](evidence/run.jsonl), [evidence/portal_calls.jsonl](evidence/portal_calls.jsonl), [evidence/sdk_events.json](evidence/sdk_events.json)). On Call 7 (`cluster-docs_and_dx`) a split was injected on purpose (`--inject-split-call 7`) to prove the gate; the models are real (Cortensor Portal `gemma4` plus local open models). Call 10 (`issue-1074`) split on its own, with no injection, and took the same path.
