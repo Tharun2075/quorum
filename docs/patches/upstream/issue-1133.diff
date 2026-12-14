@@ -1,100 +1,115 @@
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 13c167e5..0e5beb01 100644
+index 13c167e5..f3be2dc0 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -7,6 +7,11 @@ This file tracks package-facing release notes for `openminion`.
+@@ -7,6 +7,10 @@ This file tracks package-facing release notes for `openminion`.
  
  ## Unreleased
  
-+- The Cortensor session probe (`openminion doctor`) now reports
-+  `provider.cortensor.session_id` as not configured when only the built-in
-+  default `session_id` 1 is in effect. The default itself is unchanged; a
-+  `session_id` set in config or via `CORTENSOR_SESSION_ID`, or any
-+  `session_ids` list, is probed as before. (Refs #1133)
++- `openminion doctor` reports a warning instead of "configured" when the
++  Cortensor completion session check resolves only the built-in default
++  session `1`, and the getting-started guide documents that default. The
++  default and the run exit status are unchanged (Refs #1133).
  - Documented how `runtime.mcp_publish` selects tools: an omitted or empty
    `include_tools` behaves like `["*"]` and publishes every eligible runtime
    tool, `exclude_tools` wins over `include_tools`, and nothing is published
-diff --git a/src/openminion/base/config/parser/providers.py b/src/openminion/base/config/parser/providers.py
-index e31b2afc..239deb05 100644
---- a/src/openminion/base/config/parser/providers.py
-+++ b/src/openminion/base/config/parser/providers.py
-@@ -172,11 +172,8 @@ def _coerce_value(raw_value: Any, kind: str, default: Any) -> Any:
- def _extract_provider_payloads(
-     effective_providers_payload: dict[str, Any],
- ) -> dict[str, dict[str, Any]]:
--    extracted: dict[str, dict[str, Any]] = {}
--    for name in _PROVIDER_SPECS:
--        raw_payload = effective_providers_payload.get(name)
--        extracted[name] = raw_payload if isinstance(raw_payload, dict) else {}
--    return extracted
-+    raw = {name: effective_providers_payload.get(name) for name in _PROVIDER_SPECS}
-+    return {name: v if isinstance(v, dict) else {} for name, v in raw.items()}
+diff --git a/docs/getting-started.md b/docs/getting-started.md
+index 98f64ddc..73c0c6f0 100644
+--- a/docs/getting-started.md
++++ b/docs/getting-started.md
+@@ -312,6 +312,13 @@ resolves only to this direct path.
+ openminion setup --provider cortensor-router --agent cortensor-router --no-focus
+ ```
  
- 
- def _build_providers_config(
-@@ -190,6 +187,9 @@ def _build_providers_config(
-             for field_name, (kind, default) in field_specs.items()
-         }
-         configs[name] = provider_cls(**kwargs)
-+    configs["cortensor"].session_id_explicit = (
-+        provider_payloads.get("cortensor", {}).get("session_id") is not None
-+    )
-     return ProvidersConfig(**configs)
- 
- 
++In Router completion mode `providers.cortensor.session_id` defaults to `1`.
++`session_ids`, `dedicated_session_ids` and `ephemeral_session_ids` add further
++pre-created sessions. `openminion doctor` warns when session `1` is the only
++session that resolves, because the configuration alone cannot tell that
++default apart from an explicit `1`. The check reads configuration only; it
++does not verify that a session exists, belongs to you or is reachable.
++
+ The local `ollama` preset needs no credential and defaults to the local Ollama
+ endpoint.
+ After choosing the endpoint, setup can optionally list installed models from
+diff --git a/scripts/baselines/services_owner_layout.tsv b/scripts/baselines/services_owner_layout.tsv
+index d96b74f1..56d2382b 100644
+--- a/scripts/baselines/services_owner_layout.tsv
++++ b/scripts/baselines/services_owner_layout.tsv
+@@ -97,7 +97,10 @@ scope	max_python_files	max_loc
+ # pre/post-turn boundaries, child binding propagation and canonical candidate count.
+ # Independently reviewed +42 feature LOC consumes 2 existing headroom; 209 files
+ # remain unchanged. Measured on aa7d5b6b6: 42572 (+40 over prior cap).
+-services	209	42572
++# Issue 1133 (2026-12-14) warns in the existing health probe when the active
++# session is the built-in default instead of reporting it as configured
++# (+18 LOC over dev 8744a8a at 42572; file count unchanged at 209).
++services	209	42590
+ services/security	6	187
+ services/stats	1	25
+ services/tool	3	50
 diff --git a/src/openminion/services/health/probes.py b/src/openminion/services/health/probes.py
-index 5f4b7e3e..89d9a9d8 100644
+index 5f4b7e3e..b28c0faa 100644
 --- a/src/openminion/services/health/probes.py
 +++ b/src/openminion/services/health/probes.py
-@@ -175,10 +175,9 @@ def probe_provider_session(config: Any, provider_name: str) -> ProbeResult | Non
-             id="provider.cortensor.session_id",
-             status="fail",
-             message=(
--                "Cortensor completion mode requires at least one valid session id "
--                "(`providers.cortensor.session_id`, `providers.cortensor.session_ids`, "
--                "`providers.cortensor.dedicated_session_ids`, or "
--                "`providers.cortensor.ephemeral_session_ids`)."
-+                "Cortensor completion session id is not configured (built-in default "
-+                "1 is not operator config); set `providers.cortensor.session_id`, "
-+                "`session_ids`, `dedicated_session_ids` or `ephemeral_session_ids`."
+@@ -4,6 +4,7 @@ from typing import Any
+ from collections.abc import Callable, Iterable
+ 
+ from openminion.base.config.env import resolve_environment_config
++from openminion.base.config.providers import CortensorProviderConfig
+ from openminion.modules.storage.runtime.context import build_runtime_storage
+ 
+ 
+@@ -186,6 +187,22 @@ def probe_provider_session(config: Any, provider_name: str) -> ProbeResult | Non
+                 "to valid pre-created session ids."
              ),
-             remediation=(
-                 "Set one or more Cortensor session lists "
-@@ -318,8 +317,9 @@ def _resolve_key_source(config_key: str, env_name: str, default_env: str) -> str
+         )
++    if session_ids == [_DEFAULT_CORTENSOR_SESSION_ID]:
++        return ProbeResult(
++            id="provider.cortensor.session_id",
++            status="warn",
++            message=(
++                "Cortensor completion mode resolves only session id "
++                f"{_DEFAULT_CORTENSOR_SESSION_ID}, the built-in default; no other "
++                "session id is configured. This check does not verify that the "
++                "session exists, is owned by you or is reachable."
++            ),
++            remediation=(
++                "Set `providers.cortensor.session_id` or a session list to a "
++                "pre-created session id you own. An explicit value equal to the "
++                "default is reported the same way."
++            ),
++        )
+     return ProbeResult(
+         id="provider.cortensor.session_id",
+         status="ok",
+@@ -315,6 +332,9 @@ def _resolve_key_source(config_key: str, env_name: str, default_env: str) -> str
+     return None
+ 
+ 
++_DEFAULT_CORTENSOR_SESSION_ID = CortensorProviderConfig.session_id
++
++
  def _resolve_cortensor_session_candidates(config: Any) -> list[int]:
      seen: set[int] = set()
      results: list[int] = []
-+    explicit = getattr(config.providers.cortensor, "session_id_explicit", False)
-     for raw_value in [
--        config.providers.cortensor.session_id,
-+        *[s for s in [config.providers.cortensor.session_id] if explicit or s != 1],
-         *list(config.providers.cortensor.session_ids),
-         *list(config.providers.cortensor.dedicated_session_ids),
-         *list(config.providers.cortensor.ephemeral_session_ids),
 diff --git a/tests/test_doctor_command.py b/tests/test_doctor_command.py
-index 68817b95..9e409725 100644
+index 68817b95..51f62991 100644
 --- a/tests/test_doctor_command.py
 +++ b/tests/test_doctor_command.py
-@@ -966,6 +966,43 @@ class DoctorCommandTests(unittest.TestCase):
-                 check_by_id["provider.cortensor.session_id"]["status"], "fail"
+@@ -1032,6 +1032,51 @@ class DoctorCommandTests(unittest.TestCase):
+                 check_by_id["provider.cortensor.session_id"]["status"], "ok"
              )
  
-+    def test_doctor_cortensor_completion_mode_without_session_reports_unconfigured(
-+        self,
-+    ) -> None:
++    def _run_cortensor_session_doctor(self, session_id: int) -> tuple[int, dict]:
 +        with tempfile.TemporaryDirectory() as tmp:
 +            config_path = Path(tmp) / "config.json"
 +            config = OpenMinionConfig()
 +            _csc_install_default_agent(config, provider="cortensor")
 +            config.runtime.log_level = "ERROR"
 +            config.providers.cortensor.api_mode = "cortensor_completion"
++            config.providers.cortensor.session_id = session_id
 +            config.storage.path = str(Path(tmp) / "state" / "doctor.db")
 +            save_config(config, str(config_path))
-+            # Simulate a config that never set a session id.
-+            raw = json.loads(config_path.read_text())
-+            cortensor_raw = raw["providers"]["cortensor"]
-+            cortensor_raw.pop("session_id", None)
-+            config_path.write_text(json.dumps(raw))
 +
 +            args = Namespace(
 +                config=str(config_path),
@@ -105,17 +120,31 @@ index 68817b95..9e409725 100644
 +                json=True,
 +            )
 +            buf = io.StringIO()
-+            with mock.patch.dict(os.environ, {}, clear=False), redirect_stdout(buf):
-+                os.environ.pop("CORTENSOR_SESSION_ID", None)
++            with redirect_stdout(buf):
 +                code = run_doctor(args)
 +
 +            payload = json.loads(buf.getvalue())
 +            check_by_id = {check["id"]: check for check in payload["checks"]}
-+            self.assertEqual(code, 1)
-+            session_check = check_by_id["provider.cortensor.session_id"]
-+            self.assertEqual(session_check["status"], "fail")
-+            self.assertIn("not configured", session_check["message"])
++            return code, check_by_id["provider.cortensor.session_id"]
 +
-     def test_doctor_cortensor_completion_mode_accepts_session_ids_list(self) -> None:
++    def test_doctor_cortensor_default_session_reported_as_not_explicit(self) -> None:
++        # The built-in default stays session 1; the probe only stops calling it
++        # explicitly configured, and does not fail the run.
++        self.assertEqual(OpenMinionConfig().providers.cortensor.session_id, 1)
++        code, check = self._run_cortensor_session_doctor(1)
++
++        self.assertEqual(code, 0)
++        self.assertEqual(check["status"], "warn")
++        self.assertIn("built-in default", check["message"])
++        self.assertIn("does not verify", check["message"])
++
++    def test_doctor_cortensor_non_default_session_id_stays_ok(self) -> None:
++        code, check = self._run_cortensor_session_doctor(45)
++
++        self.assertEqual(code, 0)
++        self.assertEqual(check["status"], "ok")
++        self.assertIn("45", check["message"])
++
+     def test_doctor_security_summary_warns_for_external_gateway(self) -> None:
          with tempfile.TemporaryDirectory() as tmp:
              config_path = Path(tmp) / "config.json"

@@ -1,0 +1,92 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 13c167e5..1ff2f925 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -7,6 +7,11 @@ This file tracks package-facing release notes for `openminion`.
+ 
+ ## Unreleased
+ 
++- A ToolSpec handler that returns a `ToolExecutionResult` instead of the
++  declared mapping is now rejected with `TOOL_HANDLER_RETURN_UNSUPPORTED`
++  instead of being nested under `data.result` as a success. Mapping success
++  and error results are unchanged; serialization (#887) is not touched
++  (Refs #1137).
+ - Documented how `runtime.mcp_publish` selects tools: an omitted or empty
+   `include_tools` behaves like `["*"]` and publishes every eligible runtime
+   tool, `exclude_tools` wins over `include_tools`, and nothing is published
+diff --git a/src/openminion/modules/tool/runtime/registry_toolspec.py b/src/openminion/modules/tool/runtime/registry_toolspec.py
+index 21080054..a64cc1a2 100644
+--- a/src/openminion/modules/tool/runtime/registry_toolspec.py
++++ b/src/openminion/modules/tool/runtime/registry_toolspec.py
+@@ -190,6 +190,20 @@ def _json_safe_tool_value(value: Any) -> Any:
+ 
+ 
+ def _tool_result_from_payload(*, tool_name: str, payload: Any) -> ToolExecutionResult:
++    if isinstance(payload, ToolExecutionResult):
++        # ToolSpec handlers return a mapping; Tool.execute's result type is
++        # rejected here, never passed through or nested as data.result.
++        return ToolExecutionResult(
++            tool_name=tool_name,
++            ok=False,
++            content="",
++            verified=False,
++            error="ToolSpec handler returned ToolExecutionResult; return a mapping.",
++            data={
++                "error_code": "TOOL_HANDLER_RETURN_UNSUPPORTED",
++                "details": {"return_type": "ToolExecutionResult"},
++            },
++        )
+     payload_dict = (
+         dict(payload)
+         if isinstance(payload, Mapping)
+diff --git a/tests/modules/tool/test_registry_toolspec_runtime.py b/tests/modules/tool/test_registry_toolspec_runtime.py
+index 955baf32..67e0b40a 100644
+--- a/tests/modules/tool/test_registry_toolspec_runtime.py
++++ b/tests/modules/tool/test_registry_toolspec_runtime.py
+@@ -597,3 +597,46 @@ def test_tool_result_from_payload_serializes_basemodel_values(
+     assert serialized[2]["error"] == "refused"
+     assert serialized[3]["data"] == {"true": "value"}
+     assert serialized[4]["data"] == {"null": 1}
++
++
++def test_tool_spec_handler_tool_execution_result_return_is_rejected(
++    tmp_path, monkeypatch
++) -> None:
++    from openminion.modules.tool.base import ToolExecutionResult
++
++    monkeypatch.setenv("OPENMINION_HOME", str(tmp_path))
++    monkeypatch.setenv("OPENMINION_DATA_ROOT", str(tmp_path / ".openminion"))
++
++    class _ResultTool:
++        name = "test.result_tool"
++        args_model = dict
++
++        def __init__(self, result):
++            self.result = result
++
++        def handler(self, _arguments, _ctx):
++            return self.result
++
++    def _run(result):
++        return execute_tool_spec_call(
++            tool=_ResultTool(result),
++            arguments={},
++            context=_context(tmp_path, {}),
++        )
++
++    for returned in (
++        ToolExecutionResult(tool_name="x", ok=False, content="", error="disk full"),
++        ToolExecutionResult(tool_name="", ok=True, content="done"),
++    ):
++        rejected = _run(returned)
++        assert rejected.ok is False
++        assert rejected.tool_name == "test.result_tool"
++        assert rejected.data["error_code"] == "TOOL_HANDLER_RETURN_UNSUPPORTED"
++        assert "result" not in rejected.data
++
++    success = _run({"ok": True, "content": "done"})
++    assert success.ok is True
++    assert success.content == "done"
++    failure = _run({"ok": False, "error": "disk full"})
++    assert failure.ok is False
++    assert failure.error == "disk full"

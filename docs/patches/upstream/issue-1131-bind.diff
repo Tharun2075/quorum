@@ -1,0 +1,226 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 13c167e5..5896457d 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -7,6 +7,9 @@ This file tracks package-facing release notes for `openminion`.
+ 
+ ## Unreleased
+ 
++- `@tool` applied to a bound method now binds the instance explicitly, so the
++  tool arguments no longer include `self`; an unbound `self`/`cls` receiver is
++  still refused with a clear `TypeError` (Refs #1131).
+ - Documented how `runtime.mcp_publish` selects tools: an omitted or empty
+   `include_tools` behaves like `["*"]` and publishes every eligible runtime
+   tool, `exclude_tools` wins over `include_tools`, and nothing is published
+diff --git a/src/openminion/tools/decorator.py b/src/openminion/tools/decorator.py
+index aa9c8a4e..ef2d63ef 100644
+--- a/src/openminion/tools/decorator.py
++++ b/src/openminion/tools/decorator.py
+@@ -1,3 +1,4 @@
++import functools
+ import inspect
+ import types
+ from typing import Any, Optional, cast, get_type_hints, overload
+@@ -50,6 +51,66 @@ def _resolve_postponed_annotations(
+         ) from exc
+ 
+ 
++def _unbound_receiver(func: Callable[..., Any]) -> Optional[str]:
++    """Name of an unbound ``self``/``cls`` receiver, or ``None``.
++
++    ``@tool`` on a method in a class body sees a plain function whose first
++    parameter is the receiver. The args model leaves it out, so the handler
++    would call the function without it. Bound methods and staticmethods have
++    no such parameter in their signature and are not affected.
++    """
++    if inspect.ismethod(func):
++        return None
++    try:
++        first = next(iter(inspect.signature(func).parameters.values()), None)
++    except (TypeError, ValueError):
++        return None
++    if first is None or first.name not in ("self", "cls"):
++        return None
++    if first.kind not in (
++        inspect.Parameter.POSITIONAL_ONLY,
++        inspect.Parameter.POSITIONAL_OR_KEYWORD,
++    ):
++        return None
++    return first.name
++
++
++def _unbound_receiver_error(func: Callable[..., Any], receiver: str) -> TypeError:
++    qualname = getattr(func, "__qualname__", repr(func))
++    return TypeError(
++        f"@tool cannot run {qualname!r}: its {receiver!r} parameter is an "
++        "unbound method receiver that the tool arguments cannot supply. "
++        "Decorate a module-level function or a staticmethod, or bind an "
++        "instance explicitly with tool(instance.method, name=...)."
++    )
++
++
++def _bind_method(method: types.MethodType) -> Callable[..., Any]:
++    """Wrap ``tool(instance.method)`` in a function owned by this one binding.
++
++    A bound method forwards attribute reads and writes to the function shared
++    by every instance, so the tool attributes go on a fresh wrapper instead.
++    Each ``tool(a.method)`` / ``tool(b.method)`` call is therefore a separate
++    tool, nothing is cached on the instance (``__slots__`` instances work) and
++    ``__wrapped__`` gives the bound signature without the receiver. Coroutine
++    methods stay coroutine functions.
++    """
++    if inspect.iscoroutinefunction(method):
++
++        async def _bound_async(*args: Any, **kwargs: Any) -> Any:
++            return await method(*args, **kwargs)
++
++        bound: Callable[..., Any] = _bound_async
++    else:
++
++        def _bound(*args: Any, **kwargs: Any) -> Any:
++            return method(*args, **kwargs)
++
++        bound = _bound
++    functools.update_wrapper(bound, method, updated=())
++    return bound
++
++
+ def _build_args_model(func: Callable[..., Any], model_name: str) -> type[BaseModel]:
+     signature = inspect.signature(func)
+     parameters = _exposed_parameters(signature)
+@@ -192,11 +253,14 @@ def _decorate(
+     from openminion.modules.tool.exposure import ToolExposureProfile
+     from openminion.modules.tool.framework import ToolDecl, ToolFamilySpec
+ 
++    if inspect.ismethod(func):
++        func = _bind_method(func)
+     resolved_name = (name or func.__name__).strip()
+     resolved_description = (
+         description or (func.__doc__ or "").strip() or _infer_description(func)
+     ).strip()
+     args_model = _build_args_model(func, f"{resolved_name.replace('.', '_')}Args")
++    receiver = _unbound_receiver(func)
+ 
+     validate_args = _alias_or_name_validator(args_model)
+     signature = inspect.signature(func)
+@@ -212,6 +276,8 @@ def _decorate(
+         context: Any = None,
+     ) -> Any:
+         del context
++        if receiver is not None:
++            raise _unbound_receiver_error(func, receiver)
+         # Pass the validated field values, not ``model_dump()``: dumping turns
+         # nested BaseModel / dataclass arguments back into plain dicts. The
+         # runtime hands over an already-dumped mapping (canonical field names)
+@@ -248,6 +314,8 @@ def _decorate(
+         *,
+         min_scope_default: str = "WRITE_SAFE",
+     ) -> ToolFamilySpec:
++        if receiver is not None:
++            raise _unbound_receiver_error(func, receiver)
+         return ToolFamilySpec(
+             module_id=module_id or f"openminion.tools.user.{resolved_name}",
+             tools=(decl,),
+diff --git a/tests/tools/test_decorator.py b/tests/tools/test_decorator.py
+index 1bf1f446..1f86a570 100644
+--- a/tests/tools/test_decorator.py
++++ b/tests/tools/test_decorator.py
+@@ -1,5 +1,6 @@
+ from __future__ import annotations
+ 
++import inspect
+ from typing import Annotated
+ 
+ import pytest
+@@ -511,3 +512,91 @@ def test_decorator_handler_accepts_nested_alias_model_mappings() -> None:
+     assert report.tool_decl.handler({"inner": {"external": 2}, "label": "x"}) == (
+         "2:none:x"
+     )
++
++
++class _Shop:
++    def __init__(self, n: int) -> None:
++        self.stock = {"apple": n}
++
++    @tool(min_scope="READ_ONLY", idempotent=True)
++    def lookup(self, item: str) -> int:
++        """Return stock for an item."""
++        return self.stock.get(item, 0)
++
++    @staticmethod
++    @tool
++    def unit(item: str) -> str:
++        return f"{item}:each"
++
++
++def test_decorator_refuses_unbound_method_receiver_clearly() -> None:
++    shop = _Shop(3)
++    # Plain calls keep working; only the tool boundary refuses.
++    assert shop.lookup("apple") == 3
++    for target in (shop.lookup, _Shop.lookup):
++        with pytest.raises(TypeError, match=r"_Shop\.lookup.*'self'.*receiver"):
++            target.tool_family_spec()
++        with pytest.raises(TypeError, match="receiver"):
++            target.tool_decl.handler({"item": "apple"}, None)
++
++
++def test_agent_run_registration_refuses_unbound_method_before_any_tool() -> None:
++    from contextlib import ExitStack
++
++    from openminion import Agent
++
++    registry = ToolRegistry()
++    agent = Agent(tools=[_Shop(3).lookup])
++    with ExitStack() as scope, pytest.raises(TypeError, match="receiver"):
++        agent._register_tools_for_run(registry, scope)
++    assert "lookup" not in registry.list()
++
++
++def test_decorator_staticmethod_keeps_ordinary_function_path() -> None:
++    spec = derive_tool_specs(_Shop.unit.tool_family_spec())[0]
++    assert list(spec.args_model.model_fields) == ["item"]
++    assert spec.handler({"item": "pear"}, None) == "pear:each"
++
++
++class _SlotShop:
++    __slots__ = ("stock",)
++
++    def __init__(self, n: int) -> None:
++        self.stock = n
++
++    def count(self, item: str, /, scale: int = 1) -> int:
++        return self.stock * scale if item == "apple" else 0
++
++    async def count_async(self, item: str) -> int:
++        return self.stock if item == "apple" else 0
++
++    @classmethod
++    def kind(cls, item: str) -> str:
++        return f"{cls.__name__}:{item}"
++
++
++def test_decorator_binds_explicit_instance_methods_per_instance() -> None:
++    a, b = _SlotShop(3), _SlotShop(7)
++    tool_a = tool(a.count, name="count_a")
++    tool_b = tool(b.count, name="count_b")
++    spec_a = derive_tool_specs(tool_a.tool_family_spec())[0]
++    spec_b = derive_tool_specs(tool_b.tool_family_spec())[0]
++    assert list(spec_a.args_model.model_fields) == ["item", "scale"]
++    assert spec_a.handler({"item": "apple", "scale": 2}, None) == 6
++    assert spec_b.handler({"item": "apple"}, None) == 7
++    # Nothing written to the class, the shared function or the instances.
++    assert not hasattr(_SlotShop.count, "tool_decl")
++    assert not hasattr(a.count, "tool_decl")
++    assert tool_a("apple") == 3
++
++
++def test_decorator_binds_async_and_class_methods() -> None:
++    import asyncio
++
++    shop = _SlotShop(4)
++    async_tool = tool(shop.count_async)
++    assert inspect.iscoroutinefunction(async_tool)
++    spec = derive_tool_specs(async_tool.tool_family_spec())[0]
++    assert asyncio.run(spec.handler({"item": "apple"}, None)) == 4
++    kind = derive_tool_specs(tool(_SlotShop.kind).tool_family_spec())[0]
++    assert kind.handler({"item": "pear"}, None) == "_SlotShop:pear"

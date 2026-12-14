@@ -1,0 +1,138 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 13c167e5..18908221 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -7,6 +7,11 @@ This file tracks package-facing release notes for `openminion`.
+ 
+ ## Unreleased
+ 
++- `@tool` now refuses, at decoration time, a function whose first parameter
++  is an unbound `self` or `cls` receiver, with a clear `TypeError` naming the
++  function, instead of building a tool whose arguments can never supply that
++  receiver. Module-level functions and staticmethods are unchanged
++  (Refs #1131).
+ - Documented how `runtime.mcp_publish` selects tools: an omitted or empty
+   `include_tools` behaves like `["*"]` and publishes every eligible runtime
+   tool, `exclude_tools` wins over `include_tools`, and nothing is published
+diff --git a/src/openminion/tools/decorator.py b/src/openminion/tools/decorator.py
+index aa9c8a4e..9445ba8d 100644
+--- a/src/openminion/tools/decorator.py
++++ b/src/openminion/tools/decorator.py
+@@ -50,6 +50,39 @@ def _resolve_postponed_annotations(
+         ) from exc
+ 
+ 
++def _unbound_receiver(func: Callable[..., Any]) -> Optional[str]:
++    """Name of an unbound ``self``/``cls`` receiver, or ``None``.
++
++    ``@tool`` on a method in a class body sees a plain function whose first
++    parameter is the receiver. The args model leaves it out, so the handler
++    would call the function without it. Bound methods and staticmethods have
++    no such parameter in their signature and are not affected.
++    """
++    if inspect.ismethod(func):
++        return None
++    try:
++        first = next(iter(inspect.signature(func).parameters.values()), None)
++    except (TypeError, ValueError):
++        return None
++    if first is None or first.name not in ("self", "cls"):
++        return None
++    if first.kind not in (
++        inspect.Parameter.POSITIONAL_ONLY,
++        inspect.Parameter.POSITIONAL_OR_KEYWORD,
++    ):
++        return None
++    return first.name
++
++
++def _unbound_receiver_error(func: Callable[..., Any], receiver: str) -> TypeError:
++    qualname = getattr(func, "__qualname__", repr(func))
++    return TypeError(
++        f"@tool cannot run {qualname!r}: its {receiver!r} parameter is an "
++        "unbound method receiver that the tool arguments cannot supply. "
++        "Decorate a module-level function or a staticmethod instead."
++    )
++
++
+ def _build_args_model(func: Callable[..., Any], model_name: str) -> type[BaseModel]:
+     signature = inspect.signature(func)
+     parameters = _exposed_parameters(signature)
+@@ -197,6 +230,7 @@ def _decorate(
+         description or (func.__doc__ or "").strip() or _infer_description(func)
+     ).strip()
+     args_model = _build_args_model(func, f"{resolved_name.replace('.', '_')}Args")
++    receiver = _unbound_receiver(func)
+ 
+     validate_args = _alias_or_name_validator(args_model)
+     signature = inspect.signature(func)
+@@ -212,6 +246,8 @@ def _decorate(
+         context: Any = None,
+     ) -> Any:
+         del context
++        if receiver is not None:
++            raise _unbound_receiver_error(func, receiver)
+         # Pass the validated field values, not ``model_dump()``: dumping turns
+         # nested BaseModel / dataclass arguments back into plain dicts. The
+         # runtime hands over an already-dumped mapping (canonical field names)
+@@ -248,6 +284,8 @@ def _decorate(
+         *,
+         min_scope_default: str = "WRITE_SAFE",
+     ) -> ToolFamilySpec:
++        if receiver is not None:
++            raise _unbound_receiver_error(func, receiver)
+         return ToolFamilySpec(
+             module_id=module_id or f"openminion.tools.user.{resolved_name}",
+             tools=(decl,),
+diff --git a/tests/tools/test_decorator.py b/tests/tools/test_decorator.py
+index 1bf1f446..e2ed4284 100644
+--- a/tests/tools/test_decorator.py
++++ b/tests/tools/test_decorator.py
+@@ -511,3 +511,47 @@ def test_decorator_handler_accepts_nested_alias_model_mappings() -> None:
+     assert report.tool_decl.handler({"inner": {"external": 2}, "label": "x"}) == (
+         "2:none:x"
+     )
++
++
++class _Shop:
++    def __init__(self, n: int) -> None:
++        self.stock = {"apple": n}
++
++    @tool(min_scope="READ_ONLY", idempotent=True)
++    def lookup(self, item: str) -> int:
++        """Return stock for an item."""
++        return self.stock.get(item, 0)
++
++    @staticmethod
++    @tool
++    def unit(item: str) -> str:
++        return f"{item}:each"
++
++
++def test_decorator_refuses_unbound_method_receiver_clearly() -> None:
++    shop = _Shop(3)
++    # Plain calls keep working; only the tool boundary refuses.
++    assert shop.lookup("apple") == 3
++    for target in (shop.lookup, _Shop.lookup):
++        with pytest.raises(TypeError, match=r"_Shop\.lookup.*'self'.*receiver"):
++            target.tool_family_spec()
++        with pytest.raises(TypeError, match="receiver"):
++            target.tool_decl.handler({"item": "apple"}, None)
++
++
++def test_agent_run_registration_refuses_unbound_method_before_any_tool() -> None:
++    from contextlib import ExitStack
++
++    from openminion import Agent
++
++    registry = ToolRegistry()
++    agent = Agent(tools=[_Shop(3).lookup])
++    with ExitStack() as scope, pytest.raises(TypeError, match="receiver"):
++        agent._register_tools_for_run(registry, scope)
++    assert "lookup" not in registry.list()
++
++
++def test_decorator_staticmethod_keeps_ordinary_function_path() -> None:
++    spec = derive_tool_specs(_Shop.unit.tool_family_spec())[0]
++    assert list(spec.args_model.model_fields) == ["item"]
++    assert spec.handler({"item": "pear"}, None) == "pear:each"

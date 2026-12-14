@@ -1,79 +1,135 @@
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 13c167e5..afaaa194 100644
+index 13c167e5..9b675ced 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -7,6 +7,10 @@ This file tracks package-facing release notes for `openminion`.
+@@ -7,6 +7,11 @@ This file tracks package-facing release notes for `openminion`.
  
  ## Unreleased
  
-+- `APIRuntime` is now a context manager: `with APIRuntime.from_config_path(...)
-+  as runtime:` returns the runtime and calls `close()` on exit, including when
-+  the block raises. The exception is not swallowed and explicit `close()` calls
-+  are unchanged (Refs #1134).
++- `APIRuntime` can be used as a context manager. `with runtime:` calls the
++  existing `close()` on exit, the same as `try`/`finally`: a body exception
++  propagates, a cleanup failure is not suppressed, repeated close stays a
++  no-op, and an `Agent(runtime=...)` that does not own the runtime still
++  leaves it open (Refs #1134).
  - Documented how `runtime.mcp_publish` selects tools: an omitted or empty
    `include_tools` behaves like `["*"]` and publishes every eligible runtime
    tool, `exclude_tools` wins over `include_tools`, and nothing is published
-diff --git a/src/openminion/api/core/bootstrap.py b/src/openminion/api/core/bootstrap.py
-index c7497065..cd14f3fb 100644
---- a/src/openminion/api/core/bootstrap.py
-+++ b/src/openminion/api/core/bootstrap.py
-@@ -6,7 +6,7 @@ import logging
- from contextlib import suppress
- from os import PathLike
- from pathlib import Path
--from typing import Any, cast
-+from typing import Any, Self, cast
+diff --git a/scripts/baselines/api_complexity.tsv b/scripts/baselines/api_complexity.tsv
+index d5453561..23a81eca 100644
+--- a/scripts/baselines/api_complexity.tsv
++++ b/scripts/baselines/api_complexity.tsv
+@@ -2,5 +2,5 @@ metric	value
+ max_callable_loc	96
+ max_route_loc	280
+ queries/runtime_reports.py	492
+-runtime.py	185
++runtime.py	199
+ server/app.py	270
+diff --git a/src/openminion/api/runtime.py b/src/openminion/api/runtime.py
+index 86ffd724..557d7456 100644
+--- a/src/openminion/api/runtime.py
++++ b/src/openminion/api/runtime.py
+@@ -2,6 +2,7 @@
  
- from openminion.base.config import (
-     AgentProfileConfig,
-@@ -195,6 +195,12 @@ def finalize_runtime_instance(
+ from dataclasses import dataclass
+ from importlib import import_module
++from types import TracebackType
+ from typing import Any, Callable, cast
  
+ from openminion.base.config import EnvironmentConfig, RunProfileOverrides
+@@ -180,6 +181,19 @@ class APIRuntime(RuntimeBootstrapMixin, RuntimeProfilesMixin, RuntimeToolExposur
+         close_unregistered_runtime_components(self)
+         self._closed = True
  
- class RuntimeBootstrapMixin:
-+    def __enter__(self) -> Self:
++    def __enter__(self) -> "APIRuntime":
 +        return self
 +
-+    def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
-+        cast(Any, self).close()
++    def __exit__(
++        self,
++        exc_type: type[BaseException] | None,
++        exc_value: BaseException | None,
++        traceback: TracebackType | None,
++    ) -> None:
++        # Same as try/finally around close(): a body exception propagates and
++        # a cleanup failure surfaces with the body exception as its context.
++        self.close()
 +
-     @classmethod
-     def from_config_path(
-         cls,
+ 
+ def _bootstrap_openminion_brain_import_path() -> None:
+     return
 diff --git a/tests/test_api_runtime.py b/tests/test_api_runtime.py
-index 5888ee57..2abb8962 100644
+index 5888ee57..41bc1378 100644
 --- a/tests/test_api_runtime.py
 +++ b/tests/test_api_runtime.py
-@@ -149,6 +149,33 @@ class APIRuntimeTests(unittest.TestCase):
+@@ -133,6 +133,71 @@ class APIRuntimeTests(unittest.TestCase):
+             runtime.close()
+             runtime.close()
  
-         self.assertEqual(close_calls, ["ops_service.close"])
- 
-+    def test_runtime_context_manager_closes_on_exit(self) -> None:
++    def test_runtime_context_manager_closes_and_propagates_body_error(self) -> None:
++        with tempfile.TemporaryDirectory() as tmp:
++            config_path = _write_echo_config(Path(tmp))
++            runtime = APIRuntime.from_config_path(str(config_path))
++            with self.assertRaisesRegex(ValueError, "body failed"):
++                with runtime as entered:
++                    self.assertIs(entered, runtime)
++                    self.assertFalse(runtime._closed)
++                    raise ValueError("body failed")
++            self.assertTrue(runtime._closed)
++
++    def test_runtime_context_manager_tolerates_explicit_close(self) -> None:
++        import openminion.api.runtime as runtime_module
++
++        with tempfile.TemporaryDirectory() as tmp:
++            config_path = _write_echo_config(Path(tmp))
++            runtime = APIRuntime.from_config_path(str(config_path))
++            with patch.object(
++                runtime_module,
++                "close_unregistered_runtime_components",
++                wraps=runtime_module.close_unregistered_runtime_components,
++            ) as cleanup:
++                with runtime:
++                    runtime.close()
++                runtime.close()
++            self.assertEqual(cleanup.call_count, 1)
++            self.assertTrue(runtime._closed)
++
++    def test_runtime_context_manager_cleanup_failure_matches_try_finally(
++        self,
++    ) -> None:
++        import openminion.api.runtime as runtime_module
++
++        with tempfile.TemporaryDirectory() as tmp:
++            config_path = _write_echo_config(Path(tmp))
++            runtime = APIRuntime.from_config_path(str(config_path))
++            real_cleanup = runtime_module.close_unregistered_runtime_components
++            try:
++                with patch.object(
++                    runtime_module,
++                    "close_unregistered_runtime_components",
++                    side_effect=OSError("cleanup failed"),
++                ):
++                    with self.assertRaisesRegex(OSError, "cleanup failed"):
++                        with runtime:
++                            pass
++                    with self.assertRaisesRegex(OSError, "cleanup failed") as caught:
++                        with runtime:
++                            raise ValueError("body failed")
++                self.assertIsInstance(caught.exception.__context__, ValueError)
++                self.assertFalse(runtime._closed)
++            finally:
++                real_cleanup(runtime)
++
++    def test_shared_runtime_stays_open_until_its_own_exit(self) -> None:
++        from openminion.api.agent import Agent
++
 +        with tempfile.TemporaryDirectory() as tmp:
 +            config_path = _write_echo_config(Path(tmp))
 +            with APIRuntime.from_config_path(str(config_path)) as runtime:
-+                self.assertIsInstance(runtime, APIRuntime)
++                with Agent(runtime=runtime):
++                    pass
 +                self.assertFalse(runtime._closed)
 +            self.assertTrue(runtime._closed)
 +
-+    def test_runtime_context_manager_closes_and_reraises_on_error(self) -> None:
-+        runtime = object.__new__(APIRuntime)
-+        close_calls: list[str] = []
-+
-+        class FakeOpsService:
-+            def close(self) -> None:
-+                close_calls.append("ops_service.close")
-+
-+        runtime._closed = False
-+        runtime.ops_service = FakeOpsService()
-+
-+        with self.assertRaisesRegex(RuntimeError, "boom"):
-+            with runtime as entered:
-+                self.assertIs(entered, runtime)
-+                raise RuntimeError("boom")
-+
-+        self.assertTrue(runtime._closed)
-+        self.assertEqual(close_calls, ["ops_service.close"])
-+
-     def test_runtime_close_shuts_down_manager_before_lifecycle_bridge(self) -> None:
+     def test_runtime_close_closes_owned_ops_service(self) -> None:
          runtime = object.__new__(APIRuntime)
-         order: list[str] = []
+         close_calls: list[str] = []
