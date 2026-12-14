@@ -962,11 +962,11 @@ def _run_claim_summary_step(
             decisions.clear()
             sdk_events.append({"event": "claim_summary.direct_gate_after_summary_failure", "reason": reject_reason})
             # The fallback write is stamped in the file and in the events, so it can never pass for the Agent's write.
-            safe_reason = reject_reason.replace("--", "-").replace("\n", " ")[:160]
+            # The reason (provider text) stays in sdk_events only.
             write_args = {
                 "filename": GATED_DIGEST_FILENAME,
-                "content": f"<!-- written by the orchestrator fallback: the claim_summary Agent turn failed "
-                           f"({safe_reason}) -->\n" + gated_content,
+                "content": "<!-- written by the orchestrator fallback: the claim_summary Agent turn failed; "
+                           "reason in sdk_events.json -->\n" + gated_content,
             }
             prepared[GATED_DIGEST_FILENAME] = write_args["content"]
             inv = {"tool": "write_issue_digest", "method": "write_issue_digest", "args": write_args}
