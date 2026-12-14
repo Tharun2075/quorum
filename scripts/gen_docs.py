@@ -458,7 +458,7 @@ def block_anchors(rows) -> str:
         issue = _FINDING.get(r["issue"]) or f"[{label}]({_ISSUE}{num})"
         per = (", ".join(f"`{p.name}`" for p in sorted(PATCH.parent.glob(f"issue-{n}*.diff")))
                or "no per-issue diff")
-        state = "open upstream, fix not merged" if r["issue"].startswith("#") else "not filed"
+        state = "open upstream, proposal only (not merged, not approved)" if r["issue"].startswith("#") else "not filed"
         fix = (f"fixed in `quorum-fixes.patch` hunk `{r['hunk']}`: {r['what']}; "
                f"{per}; {state}")
         a = acc.get(r["issue"])
