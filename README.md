@@ -24,7 +24,7 @@ From the recorded local run `quorum-4e73c8f891` on 2026-12-13 ([evidence/run.jso
 
 <!-- /gen:split -->
 
-Only a claim whose status is `VERIFIED` may open the gated digest write; `TIMEOUT`, `FALLBACK`, errors and unknown statuses count as unverified. The claim summary itself runs through an OpenMinion `Agent(output_type=IssueClusterSummary, approval_callback=...)`: the SDK validates the structured output, and malformed output is rejected. The miner Decision now also carries two **voted** fields: `priority` (a priority mismatch lowers agreement, x0.4) and `next_action` (weight 0.15), so a maintainer sees `P2 3/3` or `P3 2/3` next to every claim.
+Only a claim whose status is `VERIFIED` may open the gated digest write; `TIMEOUT`, `FALLBACK`, errors and unknown statuses count as unverified. The claim summary itself runs through an OpenMinion `Agent(output_type=IssueClusterSummary, approval_callback=...)`: the SDK validates the structured output, and malformed output is rejected. The miner Decision now also carries two **voted** fields: `priority` (a priority-only dissent does not hold the claim; it marks it "priority disputed") and `next_action` (weight 0.15), so a maintainer sees `P2 3/3` or `P3 2/3` next to every claim.
 
 ### Per-call table for the local run (`quorum-4e73c8f891`)
 
