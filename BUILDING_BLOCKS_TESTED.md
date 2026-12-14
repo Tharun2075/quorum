@@ -51,7 +51,7 @@ Fix diffs are offered on the issues as diff files in [docs/patches/upstream](doc
 
 ## Dated Upstream Deduplication Table (`2026-12-12`)
 
-First audited against open `openminion/openminion` issues & PRs on `2026-12-12`; re-audited against **all open and closed issues and PRs** (1,130 items) on `2026-12-13`, per-finding search below. Existing upstream bugs/PRs are classified **Cross-reference only** and excluded from Quorum's own findings (the 6 filed issues above and Findings 2-5 below):
+First audited against open `openminion/openminion` issues & PRs on `2026-12-12`; re-audited against **all open and closed issues and PRs** (1,130 items) on `2026-12-13`, per-finding search below. Existing upstream bugs/PRs are classified **Cross-reference only** and excluded from Quorum's own findings (the 9 public issues above and Findings 2-5 below):
 
 | Upstream Issue / PR | Topic Covered Upstream | Quorum Classification |
 |---|---|---|
@@ -70,6 +70,8 @@ Every search ran read-only as `gh api -X GET search/issues -f q="repo:openminion
 | **3** `stream()` drops default timeout | `RuntimeTurnHandle stream` (5) · `RuntimeTurnHandle timeout_s` (3) · `stream timeout_s` (4) · `stream timeout` (39) | `#872` (open) | **Independently confirms `openminion#872`** (same stream-timeout gap). `#872` is one layer down: `TurnHandle._iter_chunks` ignores the `wait()` result, so an explicit `stream(timeout_s=...)` never fires. Ours is the wrapper: `RuntimeTurnHandle.stream()` never passes its own `self.timeout_s`. Both fixes are needed for a stream timeout to work. |
 | **4** `session_id` defaults to `1` | `"session_id: int = 1"` (1, unrelated `#1`) · `probe_provider_session` (4: `#1028`, `#1033`, `#1030`, `#739`) · `"session_id=1"` (27) · `default session cortensor` (24) · `session_id default` (76) | `#1028` / `#1030` | Those are about env overrides being ignored by the probe. Ours is the default value itself: an unconfigured `OpenMinionConfig()` passes the probe with a session the user never created. Filed as [#1133](https://github.com/openminion/openminion/issues/1133). |
 | **5** `APIRuntime` not a context manager | `__enter__` (3) · `APIRuntime __exit__` (5) · `APIRuntime context manager` (22) · `"with APIRuntime"` (61) · `APIRuntime close` (100) | `#902`; docs PR `#1079` (closed, refs `#1054`) | `#902` is `Agent` reopening a runtime after `close()`; `#1079` documents runtime ownership. None asks for `with APIRuntime(...)` support. Filed as [#1134](https://github.com/openminion/openminion/issues/1134). |
+| **6** reflect-model override never reaches the wire | `OPENMINION_BRAIN_REFLECT_MODEL` (0) · `ProviderRequest model` (0) · `reflect_model` (2: `#746`, `#748`) · `reflect model provider` (26, none about the model name) | `#746` / `#748` (open / closed) | `#746` / `#748` are about the automatic fact-extraction request, not about the reflect model name. None says the `reflect_model` override is dropped before the provider call. **Not filed (our bug count is closed).** Offline repro and our workaround are in Finding 6 below. |
+| **7** trailer-only reply ends in `EMPTY_PROVIDER_RESPONSE` | `EMPTY_PROVIDER_RESPONSE trailer` (0) · `EMPTY_PROVIDER_RESPONSE` (3, other causes) · `finalization_status trailer` (3: `#928`, `#1147`, `#778`) · `finalization_status empty` (5) | `#928`, `#1147` (open) | `#928` is a trailer that is not last (not parsed, not stripped). `#1147` is a native `finalization_status` tool call that is ignored. Ours is a reply that is only the trailer: it is stripped to an empty body after the empty-reply check has already passed. **Not filed (our bug count is closed).** Offline repro and our workaround are in Finding 7 below. |
 
 **One command proves the patch for Findings 2-5:** `python scripts/apply_patches.py` copies the installed `openminion==0.1.26` into a temp dir, applies [docs/patches/openminion-0.1.26-fixes.patch](docs/patches/openminion-0.1.26-fixes.patch), and prints `PASS F2` … `PASS F5` (exit 0). It is also run by `pytest -q tests/test_b_patches.py`. The unpatched bugs are shown by `pytest -q tests/test_sdk_findings.py`.
 
@@ -92,7 +94,7 @@ Every search ran read-only as `gh api -X GET search/issues -f q="repo:openminion
 
 ---
 
-## Earlier SDK Findings 2-5 (`openminion==0.1.26`): 2 confirmations, 2 filed
+## Earlier SDK Findings 2-5 (`openminion==0.1.26`): 2 confirmations, 2 filed (findings 6-7 below: not filed)
 
 Numbering keeps the original IDs. The earlier Finding 1 (the `/api/v1` → `/api/v2` base-URL rewrite) was withdrawn: the rewrite is by design, see openminion PR #971.
 
@@ -129,3 +131,21 @@ Findings 2 and 3 confirm [#967](https://github.com/openminion/openminion/issues/
 - **Expected:** `with APIRuntime.from_config_path(...) as runtime:` manages runtime lifecycle cleanly just like `with Agent(...)`.
 - **Actual:** `APIRuntime` defines `close()` without `__enter__`/`__exit__`, raising `TypeError` in `with` statements.
 - **Proposal (not authorized):** the maintainer treats a context-manager API as a scope proposal. Our diff (`issue-1134.diff`) adds `__enter__` and `__exit__` delegating to `self.close()` on `APIRuntime`, offered for the maintainer to decide.
+
+### Finding 6 — the reflect-model override never reaches the provider request (not filed)
+- **SDK Version:** `openminion==0.1.26`
+- **SDK File & Line:** `services/brain/metadata.py:60,66` resolves `OPENMINION_BRAIN_REFLECT_MODEL` into `reflect_model`; `modules/brain/execution/runtime/closure/evaluator.py:185` and `modules/brain/loop/tools/structured_llm.py:27-34,66` pass it as `model=`; `services/brain/client.py:248` (`OpenMinionLLMClient.call`) builds `ProviderRequest(...)` without it, because `modules/llm/providers/contracts.py:54-65` has no `model` field; the bridge uses its construction-time model (`modules/llm/providers/bridge.py:151,303`).
+- **Repro Command:** `pytest -q tests/test_sdk_findings.py -k test_finding_reflect_model_never_reaches_the_provider_request`
+- **Expected:** a reflect or closure call made with `model="<reflect model>"` reaches the provider under that model name.
+- **Actual:** the name is dropped; every call goes out under the one model the provider was built with.
+- **Our workaround:** `src/quorum/judge_router.py` routes the closure judge to its own server, and `src/quorum/agent.py` sets the model once on the agent and provider config (`effective_model`) instead of relying on the per-call override.
+- **Status:** not filed (our bug count is closed).
+
+### Finding 7 — a trailer-only reply ends in `EMPTY_PROVIDER_RESPONSE` (not filed)
+- **SDK Version:** `openminion==0.1.26`
+- **SDK File & Line:** `modules/prompting/finalization.py:5-17` tells the model to append the `<finalization_status>` trailer; `modules/llm/providers/normalization.py:155-160` runs first and sees non-empty text, so no empty-payload recovery; `services/agent/execution/finalization.py:29-37,93-94,99-131` then strips the trailer and leaves `""`. Raise sites seen live: `modules/brain/loop/tools/direct_tool.py:766-773` (retry once, then `ProviderError(code="EMPTY_PROVIDER_RESPONSE")`) and `services/brain/post_execution/postprocess_tools.py:76`.
+- **Repro Command:** `pytest -q tests/test_sdk_findings.py -k test_finding_trailer_only_reply_is_stripped_to_empty_after_normalization`
+- **Expected:** a reply that is only the status trailer is treated as empty before the normalization step finishes, so recovery runs.
+- **Actual:** the offline test proves the strip leaves an empty body with `empty_payload_recovered` false. The final `EMPTY_PROVIDER_RESPONSE` error was seen in live runs and is not reproduced offline.
+- **Our workaround:** `src/quorum/judge_router.py` detects a trailer-only agent reply and asks once more with a note; `src/quorum/agent.py` raises the local output budget (`max_tokens`), which removes the other cause of the same error (a reply cut at 512 tokens).
+- **Status:** not filed (our bug count is closed).

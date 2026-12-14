@@ -90,3 +90,62 @@ def test_finding_cortensor_openai_chat_url_retains_api_v2_prefix() -> None:
     chat_url = provider._resolve_openai_chat_url(default_completions)
     # Finding: emits /api/v2/chat/completions instead of /v1/chat/completions
     assert chat_url == "http://127.0.0.1:8080/api/v2/chat/completions"
+
+
+def test_finding_reflect_model_never_reaches_the_provider_request() -> None:
+    """OpenMinion 0.1.26: the reflect model chosen by OPENMINION_BRAIN_REFLECT_MODEL is dropped before the wire.
+
+    OpenMinionLLMClient.call (services/brain/client.py:248) builds a ProviderRequest that has no model field
+    (modules/llm/providers/contracts.py:54-65), and LLMCTLBridgeProvider sends its construction model
+    (modules/llm/providers/bridge.py:151, :303). Our workaround is src/quorum/judge_router.py.
+    """
+    import dataclasses
+
+    from openminion.modules.llm.providers.contracts import ProviderRequest, ProviderResponse
+    from openminion.services.brain.client import OpenMinionLLMClient
+
+    assert "model" not in {f.name for f in dataclasses.fields(ProviderRequest)}
+
+    seen: list[ProviderRequest] = []
+
+    async def invoke(req: ProviderRequest) -> ProviderResponse:
+        seen.append(req)
+        return ProviderResponse(text="ok", model="agent-model", usage=None, cost_usd=0.0, finish_reason="stop")
+
+    client = OpenMinionLLMClient(SimpleNamespace(name="stub"), invoke_provider_request=invoke)
+    req = LLMRequest(
+        provider="stub",
+        model="reflect-model-we-asked-for",
+        messages=[Message(role="user", content="judge this")],
+    )
+    client.call(req)
+    assert len(seen) == 1
+    assert not hasattr(seen[0], "model")
+    assert "reflect-model-we-asked-for" not in repr(seen[0])
+
+
+def test_finding_trailer_only_reply_is_stripped_to_empty_after_normalization() -> None:
+    """OpenMinion 0.1.26: a reply that is only the <finalization_status> trailer ends with an empty answer.
+
+    Provider normalization (modules/llm/providers/normalization.py:155-160) sees non-empty text, so no
+    empty-payload recovery runs. services/agent/execution/finalization.py:93-94 then strips the trailer
+    and leaves text "". This offline test proves that strip-to-empty step; the later
+    EMPTY_PROVIDER_RESPONSE raise (e.g. services/brain/post_execution/postprocess_tools.py:76) is what
+    the live runs showed and is not reproduced offline. Our workaround is src/quorum/judge_router.py
+    (trailer_only + one re-ask).
+    """
+    from openminion.services.agent.execution.finalization import (
+        extract_finalization_status_from_text,
+        normalize_provider_response_finalization_status,
+    )
+    from openminion.modules.llm.providers.contracts import ProviderResponse
+
+    trailer = '<finalization_status>{"status":"final_answer"}</finalization_status>'
+    body, payload = extract_finalization_status_from_text(trailer)
+    assert body == ""
+    assert payload["status"] == "final_answer"
+
+    resp = ProviderResponse(text=trailer, model="m", usage=None, cost_usd=0.0, finish_reason="stop")
+    resp = normalize_provider_response_finalization_status(resp)
+    assert resp.text == ""
+    assert getattr(resp, "empty_payload_recovered", False) is False
