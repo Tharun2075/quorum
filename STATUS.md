@@ -1,7 +1,7 @@
 # STATUS — Quorum (`v0.1.0`)
 
 Last verified: `2026-12-13` (date of the last `./scripts/verify.sh`, from `evidence/verify_run.txt`)  
-OpenMinion SDK: `openminion==0.1.26` on Python `3.11.13` · Submission target: **DoraHacks Hackathon #5 (`2418`)** (+ 6 upstream issues filed in `openminion/openminion`, all open)
+OpenMinion SDK: `openminion==0.1.26` on Python `3.11.13` · Submission target: **DoraHacks Hackathon #5 (`2418`)** (+ 9 upstream issues filed in `openminion/openminion`, all open and maintainer-confirmed; docs PR #1156 merged, docs PR #1155 accepted, not merged)
 
 ## What Runs Today (Empirically Verified)
 - **Automated Test Suite (`T1–T9`, SDK findings, 6 upstream-issue repros & Brand Check):** `.venv/bin/pytest -q` -> **177 passed** (`2026-12-13`) (`0` failures, `0` skipped), generating [evidence/brand_palette_check.json](evidence/brand_palette_check.json); regenerate it from `BRAND.lock` with `python scripts/check_project_branding.py` (also covers `video/cards/title-card-v6.html`).
@@ -39,15 +39,18 @@ OpenMinion SDK: `openminion==0.1.26` on Python `3.11.13` · Submission target: *
   - `python3.11 -m venv .venv && pip install -e ".[dev]"`: `17.49s` | `pytest -q`: `11.27s` | `replay --call 7`: `1.85s` | `probe`: `5.92s` | live 10-claim `digest`: `45.99s` (total `82.52s`).
 - **Visual Consistency & Workbench Screenshots:** Exported [evidence/workbench.html](evidence/workbench.html), [docs/index.html](docs/index.html), [docs/quorum-mark.svg](docs/quorum-mark.svg), and Light/Dark Workbench + Title/Closing Card screenshots in [docs/screenshots/](docs/screenshots/) matching [BRAND.lock](BRAND.lock) with `0` violations ([evidence/brand_palette_check.json](evidence/brand_palette_check.json)).
 
-## Upstream Issues Filed in `openminion/openminion` (6)
+## Upstream Issues Filed in `openminion/openminion` (9)
 | Issue | Building block | State |
 |---|---|---|
 | [#1131](https://github.com/openminion/openminion/issues/1131) `@tool` on an instance method never binds `self` | `@tool` decorator | open; confirmed by maintainer ([comment](https://github.com/openminion/openminion/issues/1131#issuecomment-7669316822)): missing `self` confirmed, the method contract needs a design decision |
-| [#1132](https://github.com/openminion/openminion/issues/1132) `import_bundle()` returns a summary, stores nothing, accepts any version | `MemoryBundle` | open; confirmed by maintainer ([comment](https://github.com/openminion/openminion/issues/1132#issuecomment-7669317246)): behaviour verified, framed as an API/doc clarity report, not data loss (label `documentation`) |
-| [#1133](https://github.com/openminion/openminion/issues/1133) default Cortensor `session_id=1` passes the doctor probe | Diagnostics / `doctor` | open; confirmed by maintainer ([comment](https://github.com/openminion/openminion/issues/1133#issuecomment-7669317644)): default and probe output confirmed; changing the default is a behaviour change, not approved |
+| [#1132](https://github.com/openminion/openminion/issues/1132) `import_bundle()` returns a summary, stores nothing, accepts any version | `MemoryBundle` | open; confirmed by maintainer ([comment](https://github.com/openminion/openminion/issues/1132#issuecomment-7669317246)): behaviour verified, framed as an API/doc clarity report, not data loss (label `documentation`). Our docs PR [#1155](https://github.com/openminion/openminion/pull/1155) was accepted in review as a source/doc correction ([review](https://github.com/openminion/openminion/pull/1155#pullrequestreview-6328331595)); it is **not merged** (open, mergeable, waiting for the maintainer's final checks and merge). |
+| [#1133](https://github.com/openminion/openminion/issues/1133) default Cortensor `session_id=1` passes the doctor probe | Diagnostics / `doctor` | open; confirmed by maintainer ([comment](https://github.com/openminion/openminion/issues/1133#issuecomment-7669317644)): default and probe output confirmed; changing the default is a behaviour change, not approved. Our docs PR [#1156](https://github.com/openminion/openminion/pull/1156) was **merged** into `dev` on 2026-12-14 ([maintainer note](https://github.com/openminion/openminion/issues/1133#issuecomment-7699026135)); the issue stays open with label `status:awaiting-release`. |
 | [#1134](https://github.com/openminion/openminion/issues/1134) `APIRuntime` has `close()` but no `with` support | `APIRuntime` | open; confirmed by maintainer ([comment](https://github.com/openminion/openminion/issues/1134#issuecomment-7669317998)): treated as an additive lifecycle proposal (label `enhancement`) |
 | [#1137](https://github.com/openminion/openminion/issues/1137) ToolSpec execution: (A) watch-target denial raises out of `execute_calls`, the sibling call never runs; (B) a failed `ToolExecutionResult` is reported as ok | `ToolRegistry` | open; confirmed by maintainer ([comment](https://github.com/openminion/openminion/issues/1137#issuecomment-7669316424)): both confirmed; A is not an authorization bypass (the denial holds); B passthrough not approved |
 | [#1138](https://github.com/openminion/openminion/issues/1138) (A) supersede import leaves both versions active; (B) full export with `scopes=[]` drops candidates | `MemoryBundle` / memory portability | open; confirmed by maintainer ([comment](https://github.com/openminion/openminion/issues/1138#issuecomment-7669316031)): both cases confirmed, given priority; our patch and tests welcome as proposal evidence |
+| [#1150](https://github.com/openminion/openminion/issues/1150) ToolSpec handler that raises is run a second time with (ctx, args) swapped | ToolSpec execution | open; confirmed by maintainer ([comment](https://github.com/openminion/openminion/issues/1150#issuecomment-7686223007)) |
+| [#1151](https://github.com/openminion/openminion/issues/1151) `subagent(deadline_iso=...)` is checked once at build time; later runs ignore the deadline | `subagent` deadline | open; confirmed by maintainer ([comment](https://github.com/openminion/openminion/issues/1151#issuecomment-7686279912)) |
+| [#1152](https://github.com/openminion/openminion/issues/1152) judge phase hint filter drops `available_memory_refs`, so a cited memory ref can never validate | `brain(closure)` judge phase | open; confirmed by maintainer ([comment](https://github.com/openminion/openminion/issues/1152#issuecomment-7690941770)) |
 
 One row per anchor; `file:line`, fix status and test for every issue come only from this generated table:
 
@@ -73,12 +76,12 @@ Generated by `scripts/gen_docs.py` from the hunk headers of `docs/patches/upstre
 
 <!-- /gen:anchors -->
 
-**6/6 issues independently reproduced by an openminion maintainer at dev 8744a8a (2026-12-13); fixes are proposals, not merged.** All six are still open with label `status:maintainer-investigation`; none is accepted for merge.
+**9/9 public issues independently confirmed by an openminion maintainer (6 at dev 8744a8a on 2026-12-13, then #1150, #1151, #1152).** All nine are still open. One docs PR is merged ([#1156](https://github.com/openminion/openminion/pull/1156), for #1133, now `status:awaiting-release`); docs PR [#1155](https://github.com/openminion/openminion/pull/1155) (for #1132) is accepted in review but not merged. The code fixes stay proposals: the fix plans were revised after maintainer review and none is approved or merged. One more finding went to the maintainer as a private security report (count only).
 
 - Two older findings are confirmations, not new filings: Finding 2 (same function as [#967](https://github.com/openminion/openminion/issues/967)) and Finding 3 (confirms [#872](https://github.com/openminion/openminion/issues/872)). Finding 1 is withdrawn (fixed upstream by PR #971).
 - `https://dorahacks.io/hackathon/2418/detail` is gated behind an AWS WAF human verification challenge (not bypassed).
 
 ## Waiting On
-1. Maintainer decisions on the 6 issues above (confirmed, not merged).
+1. Maintainer decisions on the code fixes for the 9 issues above (all confirmed, none merged); #1133 waits on the docs release of merged PR #1156; PR #1155 waits on merge.
 2. Portal `oss-120b` / `qwen` capacity, for a run with 3 Portal models (the earlier hosted Portal run `quorum-cce24d766e` used Portal `gemma4` plus 3 local models).
 3. Done: the local parent now calls `delegate_cluster_summary` itself (`6` `handoff.dispatched` in `quorum-9b8d221339`). Next: the same on Cortensor-hosted models.
