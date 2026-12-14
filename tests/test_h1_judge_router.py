@@ -7,7 +7,8 @@ import json
 
 from quorum.agent import _build_claim_tasks
 from quorum.github_issues import cluster_issues, fetch_issues
-from quorum.judge_router import constrain_request, forced_tool_name, is_closure_judgment, wrap_reply
+from quorum.judge_router import (constrain_request, forced_tool_name, is_closure_judgment, trailer_only,
+                                 with_answer_note, wrap_reply)
 
 _PARAMS = {
     "type": "object",
@@ -84,3 +85,36 @@ def test_retry_offering_the_judge_tool_unforced_is_still_routed():
     extra = {"type": "function", "function": {"name": "other", "parameters": {"type": "object"}}}
     assert not is_closure_judgment({**_judge_body(), "tool_choice": "auto", "tools": [*_judge_body()["tools"], extra]})
     assert not is_closure_judgment({**_judge_body(), "tool_choice": "none"})
+
+
+_TRAILER = '<finalization_status>{"status":"final_answer","reason":"done"}</finalization_status>'
+
+
+def _reply(content, tool_calls=None):
+    return {"choices": [{"message": {"role": "assistant", "content": content, "tool_calls": tool_calls}}]}
+
+
+def test_trailer_only_reply_is_spotted():
+    # The coordinator reply seen 18 times in the HOLES-RUN2 capture: the trailer and nothing else.
+    assert trailer_only(_reply(_TRAILER))
+    assert trailer_only(_reply("\n  " + _TRAILER + "\n"))
+
+
+def test_reply_with_text_or_tool_call_is_left_alone():
+    assert not trailer_only(_reply("Cluster cli_and_doctor: 4 issues, doctor fails on a missing key.\n" + _TRAILER))
+    assert not trailer_only(_reply("plain answer"))
+    assert not trailer_only(_reply(_TRAILER, [{"id": "c1", "type": "function",
+                                               "function": {"name": "x", "arguments": "{}"}}]))
+    assert not trailer_only(_reply(""))
+    assert not trailer_only({"choices": []})
+
+
+def test_answer_note_appends_the_reply_and_keeps_the_request():
+    body = {"model": "m", "tools": [{"type": "function", "function": {"name": "t"}}], "tool_choice": "auto",
+            "messages": [{"role": "user", "content": "go"}]}
+    out = with_answer_note(body, _reply(_TRAILER))
+    assert out["tools"] == body["tools"] and out["tool_choice"] == "auto" and out["model"] == "m"
+    assert [m["role"] for m in out["messages"]] == ["user", "assistant", "user"]
+    assert out["messages"][1]["content"] == _TRAILER
+    assert "answer text first" in out["messages"][2]["content"]
+    assert len(body["messages"]) == 1  # the caller's request is not changed in place

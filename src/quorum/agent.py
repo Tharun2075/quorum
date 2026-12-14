@@ -1480,7 +1480,9 @@ def run_digest(
             instructions=(
                 "You coordinate weekly OpenMinion issue digests. For every cluster you are given, "
                 "call delegate_cluster_summary exactly once. Pass only the `message` argument (the cluster text); "
-            "omit the optional task_update argument. After the tool returns, reply with one line."
+            "omit the optional task_update argument. After the tool returns, reply with one plain line naming the "
+            "cluster and its headline, written before any <finalization_status> trailer (the runtime strips the "
+            "trailer, so a reply holding only the trailer arrives empty)."
                 + _think_off()
             ),
             handoffs=[cluster_handoff],
@@ -1555,7 +1557,8 @@ def run_digest(
                     "You gate weekly digest claims through Cortensor consensus. For each request, call "
                     "quorum_consensus_call exactly once with the call_index and claim_id you are given; "
                     "leave the other arguments out, the tool fills the planned prompt. After the tool "
-                    "returns, reply with one line naming the claim status." + _think_off()
+                    "returns, reply with one plain line naming the claim status, written before any "
+                    "<finalization_status> trailer (a reply holding only the trailer arrives empty)." + _think_off()
                 ),
                 tools=[quorum_tool],
                 forced_tools=["quorum_consensus_call"],

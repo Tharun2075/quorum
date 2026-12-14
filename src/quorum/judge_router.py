@@ -12,7 +12,13 @@ parameters hold `satisfied` and `next_action`. Every other call goes unchanged t
 JSON (`response_format: json_schema`) built from the forced tool's own parameter schema, with
 `memory_use_refs` limited to an empty list (the judge prompt never lists the memory ids it may cite,
 so any cited id fails OpenMinion's check). The JSON comes back as the `submit_output` tool call the
-caller asked for. Standard library only; no OpenMinion code is changed.
+caller asked for.
+
+Agent replies are checked too: the small agent model sometimes answers with only the
+`<finalization_status>` trailer. OpenMinion strips the trailer, sees an empty reply and resends the
+same prompt until EMPTY_PROVIDER_RESPONSE. The router asks once more with a note to write the answer
+text before the trailer, so the reply OpenMinion gets is still the model's own.
+Standard library only; no OpenMinion code is changed.
 
     python -m quorum.judge_router --port 8094 --agent-upstream http://127.0.0.1:8092/v1 \
         --judge-upstream http://127.0.0.1:8093/v1 --judge-model quorum-judge
@@ -23,6 +29,7 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import re
 import uuid
 import urllib.error
 import urllib.request
@@ -31,6 +38,10 @@ from typing import Any
 
 # Optional ClosureJudgment fields the router leaves out of the grammar: shorter replies, same verdict.
 _DROPPED_OPTIONAL = ("post_completion_critique",)
+
+_TRAILER = re.compile(r"<finalization_status>.*?</finalization_status>", re.S)
+_ANSWER_NOTE = ("Your last reply held only the <finalization_status> trailer. The runtime strips it, so your "
+                "answer arrived empty. Write the answer text first (one plain line is enough), then the trailer.")
 
 
 def forced_tool_name(body: dict[str, Any]) -> str | None:
@@ -100,6 +111,21 @@ def wrap_reply(resp: dict[str, Any], tool_name: str) -> dict[str, Any]:
     return resp
 
 
+def trailer_only(resp: dict[str, Any]) -> bool:
+    """True when an agent reply has no tool call and no text outside the finalization_status trailer."""
+    choices = resp.get("choices") or []
+    msg = (choices[0].get("message") or {}) if choices else {}
+    content = msg.get("content") or ""
+    return not msg.get("tool_calls") and "<finalization_status>" in content and not _TRAILER.sub("", content).strip()
+
+
+def with_answer_note(body: dict[str, Any], resp: dict[str, Any]) -> dict[str, Any]:
+    """The same request with the trailer-only reply and a note asking for the answer text appended."""
+    reply = (resp["choices"][0].get("message") or {}).get("content") or ""
+    return {**body, "messages": [*(body.get("messages") or []), {"role": "assistant", "content": reply},
+                                 {"role": "user", "content": _ANSWER_NOTE}]}
+
+
 class _Handler(BaseHTTPRequestHandler):
     server_version = "QuorumJudgeRouter/1"
     agent_upstream = ""
@@ -134,6 +160,36 @@ class _Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         self._relay(self.agent_upstream + self._target(self.path), None, "GET")
 
+    def _post(self, url: str, data: bytes) -> tuple[int, bytes]:
+        req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json",
+                                                              "Authorization": self.headers.get("Authorization", "")})
+        try:
+            return 200, urllib.request.urlopen(req, timeout=900).read()
+        except urllib.error.HTTPError as exc:
+            return exc.code, exc.read()
+
+    def _send(self, status: int, out: bytes) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(out)))
+        self.end_headers()
+        self.wfile.write(out)
+
+    def _agent_call(self, body: dict[str, Any], raw: bytes) -> None:
+        """A non-streamed agent call; a trailer-only reply is asked once more for its answer text."""
+        url = self.agent_upstream + self._target(self.path)
+        status, out = self._post(url, raw)
+        try:
+            resp = json.loads(out) if status == 200 else None
+        except ValueError:
+            resp = None
+        if isinstance(resp, dict) and trailer_only(resp):
+            self.log_message("trailer-only agent reply: asking once more for the answer text")
+            status2, out2 = self._post(url, json.dumps(with_answer_note(body, resp)).encode())
+            if status2 == 200:
+                status, out = status2, out2
+        self._send(status, out)
+
     def do_POST(self) -> None:
         raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         try:
@@ -144,7 +200,10 @@ class _Handler(BaseHTTPRequestHandler):
             if b'"next_action"' in raw:  # a judge-like call that still goes to the agent server
                 self.log_message("judge-like call to agent: tools=%s tool_choice=%s", len(body.get("tools") or []),
                                  json.dumps(body.get("tool_choice"))[:80] if isinstance(body, dict) else "?")
-            self._relay(self.agent_upstream + self._target(self.path), raw, "POST")
+            if isinstance(body, dict) and not body.get("stream") and self.path.endswith("/chat/completions"):
+                self._agent_call(body, raw)
+            else:
+                self._relay(self.agent_upstream + self._target(self.path), raw, "POST")
             return
         self.log_message("judge call: tool_choice=%s stream=%s max_tokens=%s", json.dumps(body.get("tool_choice"))[:80],
                          body.get("stream"), body.get("max_tokens"))
@@ -152,18 +211,10 @@ class _Handler(BaseHTTPRequestHandler):
         if tool_name is None or new_body.get("stream"):
             self._relay(self.judge_upstream + self._target(self.path), json.dumps(new_body).encode(), "POST")
             return
-        req = urllib.request.Request(self.judge_upstream + self._target(self.path), data=json.dumps(new_body).encode(),
-                                     headers={"Content-Type": "application/json"})
-        try:
-            resp = json.loads(urllib.request.urlopen(req, timeout=900).read())
-            out, status = json.dumps(wrap_reply(resp, tool_name)).encode(), 200
-        except urllib.error.HTTPError as exc:
-            out, status = exc.read(), exc.code
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(out)))
-        self.end_headers()
-        self.wfile.write(out)
+        status, out = self._post(self.judge_upstream + self._target(self.path), json.dumps(new_body).encode())
+        if status == 200:
+            out = json.dumps(wrap_reply(json.loads(out), tool_name)).encode()
+        self._send(status, out)
 
 
 def main(argv: list[str] | None = None) -> None:
