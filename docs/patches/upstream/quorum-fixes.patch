@@ -1,3 +1,23 @@
+diff --git a/src/openminion/api/agent.py b/src/openminion/api/agent.py
+index a6d21d2..205e125 100644
+--- a/src/openminion/api/agent.py
++++ b/src/openminion/api/agent.py
+@@ -118,6 +118,7 @@ class Agent(Generic[InputT, OutputT]):
+         self.session_id = (session_id or "").strip() or uuid4().hex
+         self.subagent_context = subagent_context
+         self.delegated_memory_request = delegated_memory_request
++        self._subagent_deadline = None
+         self._runtime: APIRuntime | None = runtime
+         self._config_path = config_path
+         self._owns_runtime = runtime is None
+@@ -354,6 +355,7 @@ class Agent(Generic[InputT, OutputT]):
+                         self.subagent_context,
+                         self.delegated_memory_request,
+                         action_policy=getattr(runtime, "action_policy", None),
++                        deadline=self._subagent_deadline,
+                     )
+                     self.subagent_context = run_context
+                     delegated_grant_id = run_context.memory_grant_id
 diff --git a/src/openminion/api/core/bootstrap.py b/src/openminion/api/core/bootstrap.py
 index c749706..cd14f3f 100644
 --- a/src/openminion/api/core/bootstrap.py
@@ -24,6 +44,59 @@ index c749706..cd14f3f 100644
      @classmethod
      def from_config_path(
          cls,
+diff --git a/src/openminion/api/handoff.py b/src/openminion/api/handoff.py
+index e2dcac6..5e7ca58 100644
+--- a/src/openminion/api/handoff.py
++++ b/src/openminion/api/handoff.py
+@@ -318,6 +318,7 @@ def subagent(
+         memory_grant_id=memory_grant_id,
+         delegated_memory_ancestor=has_delegated_ancestor,
+     )
++    child._subagent_deadline = _deadline_utc(deadline_iso)
+     return child
+ 
+ 
+@@ -326,6 +327,7 @@ def materialize_subagent_run_context(
+     request: DelegatedMemoryReadRequest | None,
+     *,
+     action_policy: Any,
++    deadline: datetime | None = None,
+ ) -> SubagentRunContext:
+     """Create one fresh child-run context and optional authoritative grant."""
+ 
+@@ -337,10 +339,13 @@ def materialize_subagent_run_context(
+         if action_policy is None:
+             raise RuntimeError("delegated memory requires the runtime policy service")
+         posture = "read_only_bounded"
+-        expires_at = (
+-            datetime.now(timezone.utc)
+-            + timedelta(seconds=template.timeout_seconds or 900)
+-        ).isoformat()
++        expires = datetime.now(timezone.utc) + timedelta(
++            seconds=template.timeout_seconds or 900
++        )
++        if deadline is not None:
++            # The absolute deadline is never extended by timeout rounding.
++            expires = min(expires, deadline)
++        expires_at = expires.isoformat()
+         target = {
+             "resource": "sophiagraph",
+             "delegated_memory": {
+@@ -394,6 +399,14 @@ def materialize_subagent_run_context(
+     )
+ 
+ 
++def _deadline_utc(deadline_iso: str) -> datetime | None:
++    deadline = str(deadline_iso or "").strip()
++    if not deadline:
++        return None
++    parsed = datetime.fromisoformat(deadline.replace("Z", "+00:00"))
++    return parsed.astimezone(timezone.utc)
++
++
+ def _bounded_timeout_seconds(
+     timeout_seconds: int | None,
+     deadline_iso: str,
 diff --git a/src/openminion/base/config/parser/providers.py b/src/openminion/base/config/parser/providers.py
 index e31b2af..8b893ce 100644
 --- a/src/openminion/base/config/parser/providers.py
@@ -50,6 +123,18 @@ index cc7de69..c884cab 100644
      session_ids: list[int] = field(default_factory=list)
      session_pool: str = "auto"
      dedicated_session_ids: list[int] = field(default_factory=list)
+diff --git a/src/openminion/modules/brain/runtime/context.py b/src/openminion/modules/brain/runtime/context.py
+index defca6c..fcc5146 100644
+--- a/src/openminion/modules/brain/runtime/context.py
++++ b/src/openminion/modules/brain/runtime/context.py
+@@ -102,6 +102,7 @@ _PHASE_HINT_KEYS: dict[str, set[str]] = {
+     },
+     "judge": {
+         "applied_turn_steering",
++        "available_memory_refs",
+         "closure_candidate_reason",
+         "closure_action_summary",
+         "closure_action_outputs",
 diff --git a/src/openminion/modules/llm/providers/cortensor/adapter.py b/src/openminion/modules/llm/providers/cortensor/adapter.py
 index 35638f9..df15670 100644
 --- a/src/openminion/modules/llm/providers/cortensor/adapter.py
@@ -207,7 +292,7 @@ index 6b63a6e..3df01ba 100644
          for scope in normalized_scopes:
              candidates.extend(
 diff --git a/src/openminion/modules/tool/runtime/registry_toolspec.py b/src/openminion/modules/tool/runtime/registry_toolspec.py
-index 2108005..2caab03 100644
+index 2108005..979cbf4 100644
 --- a/src/openminion/modules/tool/runtime/registry_toolspec.py
 +++ b/src/openminion/modules/tool/runtime/registry_toolspec.py
 @@ -190,6 +190,20 @@ def _json_safe_tool_value(value: Any) -> Any:
@@ -277,6 +362,21 @@ index 2108005..2caab03 100644
          except Exception as exc:
              return ToolExecutionResult(
                  tool_name=tool_name,
+@@ -377,13 +398,7 @@ def invoke_tool_spec_handler(
+         if second_is_ctx and not first_is_ctx:
+             return handler(arguments, runtime_ctx)
+ 
+-    try:
+-        return handler(arguments, runtime_ctx)
+-    except Exception as first_error:
+-        try:
+-            return handler(runtime_ctx, arguments)
+-        except Exception:
+-            raise first_error
++    return handler(arguments, runtime_ctx)
+ 
+ 
+ def resolve_workspace(*, context: ToolExecutionContext) -> Path:
 diff --git a/src/openminion/services/health/probes.py b/src/openminion/services/health/probes.py
 index 5f4b7e3..89d9a9d 100644
 --- a/src/openminion/services/health/probes.py

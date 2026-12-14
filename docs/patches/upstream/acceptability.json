@@ -63,5 +63,20 @@
     "issue": "diff:1137b",
     "acceptable_as_is": "yes",
     "why": "The proposal shape matches the maintainer's request (wireindevice, 2026-12-13: \"distinguish rejecting unsupported returns from deliberately supporting this type\"; \"retain mapping success/error neighbors and coordinate the separate #887 serialization issue\"): this is the reject option. Proposal review only, not merged."
+  },
+  {
+    "issue": "#1150",
+    "acceptable_as_is": "no",
+    "why": "Proposal only (not merged, not approved): the issue is labelled status:maintainer-investigation, with implementation approval and delivery ETA held under the standing core decision. The diff covers the swapped-argument retry only."
+  },
+  {
+    "issue": "#1151",
+    "acceptable_as_is": "no",
+    "why": "Proposal only (not merged, not approved): the issue is labelled status:maintainer-investigation, with implementation approval and delivery ETA held under the standing core decision. The diff covers the grant expiry only."
+  },
+  {
+    "issue": "#1152",
+    "acceptable_as_is": "no",
+    "why": "Proposal only (not merged, not approved): the issue is labelled status:maintainer-investigation, with implementation approval and delivery ETA held under the standing core decision. The diff covers the judge phase hint only."
   }
 ]

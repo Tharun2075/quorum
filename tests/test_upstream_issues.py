@@ -155,3 +155,130 @@ def test_issue_1138b_full_export_empty_scopes_drops_candidates() -> None:
     assert len(full.records) == 1 and len(scoped.records) == 1
     assert len(full.candidates) == 0
     assert len(scoped.candidates) == 1
+
+
+class _Amount(BaseModel):
+    amount: int = 0
+
+
+def test_issue_1150_ambiguous_handler_that_raises_is_invoked_twice() -> None:
+    """#1150: a handler whose argument order is not resolved by name is called again with swapped arguments."""
+    from openminion.modules.tool.base import ToolExecutionContext
+    from openminion.modules.tool.contracts.provider_types import ProviderToolCall
+    from openminion.modules.tool.registry.catalog import ToolSpec
+
+    received: list[str] = []
+
+    def transfer(arguments, runtime):  # neither name contains "ctx" or "context"
+        received.append(type(arguments).__name__)
+        raise ValueError("ledger write failed after debit")
+
+    reg = _registry(ToolSpec(name="bank.transfer", args_model=_Amount, min_scope="READ_ONLY",
+                             handler=transfer))
+    ctx = ToolExecutionContext(channel="console", target="test", session_id="tests-double-invoke")
+    result = reg.execute_calls(
+        [ProviderToolCall(id="c1", name="bank.transfer", arguments={"amount": 5})], context=ctx
+    ).results[0]
+    assert len(received) == 2  # second call has the arguments swapped
+    assert received[0] == "dict" and received[1] == "RuntimeContext"
+    assert result.ok is False
+    assert "ledger write failed" in (result.error or "")
+
+
+class _GrantPolicy:
+    """Records the expires_at of every grant the SDK asks the policy service to create."""
+
+    def __init__(self) -> None:
+        self.expires: list[str] = []
+        self.revoked: list[str] = []
+
+    def create_grant(self, grant) -> str:
+        self.expires.append(grant.expires_at)
+        return f"grant-{len(self.expires)}"
+
+    def revoke_grant(self, grant_id: str) -> None:
+        self.revoked.append(grant_id)
+
+
+class _GrantRuntime:
+    def __init__(self) -> None:
+        self.action_policy = _GrantPolicy()
+        self.tools = None
+        self.calls = 0
+
+    def run_turn(self, *, payload, progress_callback=None, **kwargs):
+        self.calls += 1
+        return {"body": "ok", "request_id": "fake"}
+
+    def close(self) -> None:
+        pass
+
+
+def _grant_expiry_overshoot(monkeypatch, run_offsets: list[float]) -> list[float]:
+    """Seconds by which each delegated-memory grant outlives the child's absolute deadline."""
+    from datetime import datetime, timedelta, timezone
+
+    from openminion import Agent
+    from openminion.api import handoff
+    from openminion.api.handoff import DelegatedMemoryReadRequest, subagent
+    from sophiagraph.models import MemoryNamespace
+
+    t0 = datetime(2030, 1, 1, tzinfo=timezone.utc)
+    clock = [t0]
+
+    class _Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return clock[0]
+
+    monkeypatch.setattr(handoff, "datetime", _Clock)
+    runtime = _GrantRuntime()
+    parent = Agent(runtime=runtime, name="parent")
+    memory = DelegatedMemoryReadRequest(
+        namespaces=(MemoryNamespace(agent_id="parent", project_id="project", graph_id="main"),),
+        workspace_ids=("workspace",), record_types=("fact",), max_results=3, max_context_tokens=256,
+    )
+    deadline = t0 + timedelta(seconds=10.2)
+    child = subagent(parent, name="child", memory=memory, deadline_iso=deadline.isoformat())
+    for offset in run_offsets:
+        clock[0] = t0 + timedelta(seconds=offset)
+        child.run("go")
+    assert runtime.calls == len(run_offsets)  # a run after the deadline is still admitted
+    return [(datetime.fromisoformat(e) - deadline).total_seconds()
+            for e in runtime.action_policy.expires]
+
+
+def test_issue_1151_delegated_memory_grant_outlives_the_absolute_deadline(monkeypatch) -> None:
+    """#1151: the grant expires at now + the rounded-up timeout, not at the deadline (+0.8 s, then +11.8 s)."""
+    over = _grant_expiry_overshoot(monkeypatch, [0, 11])
+    assert over == pytest.approx([0.8, 11.8], abs=1e-6)
+
+
+def test_1151_body_frozen_timeout_not_covered_by_the_revised_proposal(monkeypatch) -> None:
+    """#1151 body repro (not covered by the revised grant-expiry-only proposal, so it keeps passing with the patch)."""
+    from datetime import datetime, timedelta, timezone
+
+    from openminion import Agent
+    from openminion.api import handoff
+    from openminion.api.handoff import subagent
+
+    t0 = datetime(2030, 1, 1, tzinfo=timezone.utc)
+
+    class _Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return t0
+
+    monkeypatch.setattr(handoff, "datetime", _Clock)
+    runtime = _GrantRuntime()
+    child = subagent(Agent(runtime=runtime, name="parent"), name="child",
+                     deadline_iso=(t0 + timedelta(seconds=100)).isoformat())
+    assert child.subagent_context.timeout_seconds == 100  # frozen when subagent() is called
+
+
+def test_issue_1152_judge_phase_hint_filter_drops_available_memory_refs() -> None:
+    """#1152: the judge phase lets `_llm_call_id` through but drops `available_memory_refs`."""
+    from openminion.modules.brain.runtime.context import _is_phase_hint_allowed
+
+    assert _is_phase_hint_allowed(purpose="judge", key="_llm_call_id") is True
+    assert _is_phase_hint_allowed(purpose="judge", key="available_memory_refs") is False

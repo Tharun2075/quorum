@@ -46,7 +46,7 @@ def test_bundle_applies_clean_to_pinned_sdk_and_fixes_every_filed_bug(tmp_path: 
                            env=env, capture_output=True, text=True, check=True).stdout
     assert where.startswith(str(src)), where
     run = subprocess.run(
-        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-k", "test_issue_",
          str(ROOT / "tests" / "test_upstream_issues.py")],
         cwd=ROOT, env=env, capture_output=True, text=True)
     tail = run.stdout.strip().splitlines()[-1]
@@ -58,9 +58,10 @@ def test_bundle_covers_every_filed_issue() -> None:
     text = BUNDLE.read_text()
     for path in ("tools/decorator.py", "portability/bundle.py", "config/providers.py",
                  "api/core/bootstrap.py", "registry_toolspec.py", "portability/merger.py",
-                 "portability/service.py"):
+                 "portability/service.py", "api/agent.py", "api/handoff.py",
+                 "brain/runtime/context.py"):
         assert f"+++ b/src/openminion/{path}" in text or path in text, path
     readme = (BUNDLE.parent / "README.md").read_text()
-    for issue in (1131, 1132, 1133, 1134, 1137, 1138):
+    for issue in (1131, 1132, 1133, 1134, 1137, 1138, 1150, 1151, 1152):
         assert f"#{issue}" in readme
     assert "git apply" in readme

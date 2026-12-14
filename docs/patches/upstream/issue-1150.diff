@@ -1,0 +1,39 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 13c167e..a934ebd 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -7,6 +7,15 @@ This file tracks package-facing release notes for `openminion`.
+ 
+ ## Unreleased
+ 
++- Tool handlers whose argument order cannot be resolved from their first two
++  parameter names are now called once as `handler(arguments, runtime_ctx)`. A
++  handler that raises on that call is no longer retried with the arguments
++  swapped. Handlers where exactly one of the first two parameter names
++  contains `ctx` or `context` keep their current order. An external handler
++  written context-first without that, for example `(runtime, payload)`, should
++  give exactly one of its first two parameters such a name, or take arguments
++  first (Refs #1150).
++
+ - Documented how `runtime.mcp_publish` selects tools: an omitted or empty
+   `include_tools` behaves like `["*"]` and publishes every eligible runtime
+   tool, `exclude_tools` wins over `include_tools`, and nothing is published
+diff --git a/src/openminion/modules/tool/runtime/registry_toolspec.py b/src/openminion/modules/tool/runtime/registry_toolspec.py
+index 21080054..a16594ac 100644
+--- a/src/openminion/modules/tool/runtime/registry_toolspec.py
++++ b/src/openminion/modules/tool/runtime/registry_toolspec.py
+@@ -377,13 +377,7 @@ def invoke_tool_spec_handler(
+         if second_is_ctx and not first_is_ctx:
+             return handler(arguments, runtime_ctx)
+ 
+-    try:
+-        return handler(arguments, runtime_ctx)
+-    except Exception as first_error:
+-        try:
+-            return handler(runtime_ctx, arguments)
+-        except Exception:
+-            raise first_error
++    return handler(arguments, runtime_ctx)
+ 
+ 
+ def resolve_workspace(*, context: ToolExecutionContext) -> Path:

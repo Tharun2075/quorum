@@ -1,0 +1,73 @@
+diff --git a/src/openminion/api/agent.py b/src/openminion/api/agent.py
+index a6d21d29..205e1259 100644
+--- a/src/openminion/api/agent.py
++++ b/src/openminion/api/agent.py
+@@ -118,6 +118,7 @@ class Agent(Generic[InputT, OutputT]):
+         self.session_id = (session_id or "").strip() or uuid4().hex
+         self.subagent_context = subagent_context
+         self.delegated_memory_request = delegated_memory_request
++        self._subagent_deadline = None
+         self._runtime: APIRuntime | None = runtime
+         self._config_path = config_path
+         self._owns_runtime = runtime is None
+@@ -354,6 +355,7 @@ class Agent(Generic[InputT, OutputT]):
+                         self.subagent_context,
+                         self.delegated_memory_request,
+                         action_policy=getattr(runtime, "action_policy", None),
++                        deadline=self._subagent_deadline,
+                     )
+                     self.subagent_context = run_context
+                     delegated_grant_id = run_context.memory_grant_id
+diff --git a/src/openminion/api/handoff.py b/src/openminion/api/handoff.py
+index e2dcac67..5e7ca58b 100644
+--- a/src/openminion/api/handoff.py
++++ b/src/openminion/api/handoff.py
+@@ -318,6 +318,7 @@ def subagent(
+         memory_grant_id=memory_grant_id,
+         delegated_memory_ancestor=has_delegated_ancestor,
+     )
++    child._subagent_deadline = _deadline_utc(deadline_iso)
+     return child
+ 
+ 
+@@ -326,6 +327,7 @@ def materialize_subagent_run_context(
+     request: DelegatedMemoryReadRequest | None,
+     *,
+     action_policy: Any,
++    deadline: datetime | None = None,
+ ) -> SubagentRunContext:
+     """Create one fresh child-run context and optional authoritative grant."""
+ 
+@@ -337,10 +339,13 @@ def materialize_subagent_run_context(
+         if action_policy is None:
+             raise RuntimeError("delegated memory requires the runtime policy service")
+         posture = "read_only_bounded"
+-        expires_at = (
+-            datetime.now(timezone.utc)
+-            + timedelta(seconds=template.timeout_seconds or 900)
+-        ).isoformat()
++        expires = datetime.now(timezone.utc) + timedelta(
++            seconds=template.timeout_seconds or 900
++        )
++        if deadline is not None:
++            # The absolute deadline is never extended by timeout rounding.
++            expires = min(expires, deadline)
++        expires_at = expires.isoformat()
+         target = {
+             "resource": "sophiagraph",
+             "delegated_memory": {
+@@ -394,6 +399,14 @@ def materialize_subagent_run_context(
+     )
+ 
+ 
++def _deadline_utc(deadline_iso: str) -> datetime | None:
++    deadline = str(deadline_iso or "").strip()
++    if not deadline:
++        return None
++    parsed = datetime.fromisoformat(deadline.replace("Z", "+00:00"))
++    return parsed.astimezone(timezone.utc)
++
++
+ def _bounded_timeout_seconds(
+     timeout_seconds: int | None,
+     deadline_iso: str,
