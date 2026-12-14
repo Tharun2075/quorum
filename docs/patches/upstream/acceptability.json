@@ -67,16 +67,16 @@
   {
     "issue": "#1150",
     "acceptable_as_is": "no",
-    "why": "Proposal only (not merged, not approved): the issue is labelled status:maintainer-investigation, with implementation approval and delivery ETA held under the standing core decision. The diff covers the swapped-argument retry only."
+    "why": "Proposal only (not merged, not approved): the issue is labelled status:maintainer-investigation. The diff covers the swapped-argument retry only."
   },
   {
     "issue": "#1151",
     "acceptable_as_is": "no",
-    "why": "Proposal only (not merged, not approved): the issue is labelled status:maintainer-investigation, with implementation approval and delivery ETA held under the standing core decision. The diff covers the grant expiry only."
+    "why": "Proposal only (not merged, not approved): the issue is labelled status:maintainer-investigation. The diff covers the grant expiry only."
   },
   {
     "issue": "#1152",
     "acceptable_as_is": "no",
-    "why": "Proposal only (not merged, not approved): the issue is labelled status:maintainer-investigation, with implementation approval and delivery ETA held under the standing core decision. The diff covers the judge phase hint only."
+    "why": "Proposal only (not merged, not approved): the issue is labelled status:maintainer-investigation. The diff covers the judge phase hint only."
   }
 ]
