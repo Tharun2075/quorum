@@ -16,14 +16,21 @@
         "tool_name": "write_issue_digest",
         "initial_policy_decision": "REQUIRE_CONFIRM",
         "decision": "rejected",
-        "callback_decisions": [],
+        "callback_decisions": [
+          {
+            "tool_name": "write_issue_digest",
+            "approval_id": "ec046f01-d18c-4a3e-970f-b261348f6ed9",
+            "policy_decision": "REQUIRE_CONFIRM",
+            "approved": true
+          }
+        ],
         "file_written": false
       },
       {
         "tool_name": "write_issue_digest",
         "initial_policy_decision": "REQUIRE_CONFIRM",
         "final_policy_decision": "ALLOW",
-        "grant_id": "01722e43-cbd4-4747-9236-dd62e0553cd3",
+        "grant_id": "20c92e77-f71e-4cad-b81a-316b9e46fad7",
         "decision": "allow_once",
         "file_written": true
       },
@@ -32,7 +39,7 @@
         "filename": "digest.md",
         "initial_policy_decision": "REQUIRE_CONFIRM",
         "decision": "allow_once",
-        "grant_id": "b157063f-6a3e-4818-a5e8-5239e478958e",
+        "grant_id": "ffcafdee-3d5d-4b40-bf85-7f2a2546a96b",
         "tool_ok": true,
         "blocked_error": null,
         "file_written": true
@@ -42,7 +49,7 @@
         "filename": "digest.json",
         "initial_policy_decision": "REQUIRE_CONFIRM",
         "decision": "allow_once",
-        "grant_id": "2a80b334-11e9-487a-b21d-fa9e7850c3b5",
+        "grant_id": "7fd50ee5-c079-476f-8299-e9966e71c477",
         "tool_ok": true,
         "blocked_error": null,
         "file_written": true
@@ -52,95 +59,72 @@
         "filename": "workbench.html",
         "initial_policy_decision": "REQUIRE_CONFIRM",
         "decision": "allow_once",
-        "grant_id": "01579dc6-54c5-4d49-84a7-604869394f0d",
+        "grant_id": "cc22eb95-be2d-4cf3-8313-f8e97df60196",
+        "tool_ok": true,
+        "blocked_error": null,
+        "file_written": true
+      },
+      {
+        "tool_name": "write_issue_digest",
+        "filename": "action_retries.json",
+        "initial_policy_decision": "REQUIRE_CONFIRM",
+        "decision": "allow_once",
+        "grant_id": "969660da-4485-4ae6-88f7-7c7c6a7b2d4b",
         "tool_ok": true,
         "blocked_error": null,
         "file_written": true
       }
     ],
     "parent_turns": 6,
-    "handoffs_dispatched": 6,
-    "clusters_summarised": 6,
+    "handoffs_dispatched": 4,
+    "clusters_summarised": 4,
     "clusters_total": 6,
     "session_resumed": false,
     "subagent_output": {
       "providers_and_llm": {
         "cluster_name": "providers_and_llm",
         "issue_numbers": [
+          1171,
+          1170,
+          1157,
+          1148,
           1141,
           1133
         ],
-        "headline": "Issues with Gemma 4 text tool calls and Cortensor provider session_id default",
-        "key_theme": "Tool behavior and configuration issues",
-        "recommended_action": "Investigate and adjust the handling of Gemma 4 text tool calls and the default session_id for Cortensor provider to ensure proper configuration and behavior.",
+        "headline": "Issues related to providers and LLM interactions",
+        "key_theme": "Provider and LLM integration issues",
+        "recommended_action": "Review and address each issue individually, focusing on tool validation, JSON output handling, connection management, timeout configurations, and session ID handling.",
         "via": "handoff"
       },
       "cli_and_doctor": {
         "cluster_name": "cli_and_doctor",
         "issue_numbers": [
-          1121,
-          1103,
-          1098,
-          1097,
-          1089
+          1121
         ],
-        "headline": "Various CLI and database-related issues in openminion",
-        "key_theme": "Command-line interface improvements and database schema consistency",
-        "recommended_action": "Address each issue by reviewing the respective CLI commands and database schema to ensure consistency and correct error handling.",
+        "headline": "cli: add an openminion import claude-code dry-run planner",
+        "key_theme": "Command-line interface enhancement for dry-run planning",
+        "recommended_action": "Implement a dry-run planner for importing Claude code using OpenMinion",
         "via": "handoff"
       },
       "config_and_storage": {
         "cluster_name": "config_and_storage",
         "issue_numbers": [
+          1168,
           1125
         ],
-        "headline": "Storage: Every Agent run snapshots policy.db and authored_tools/store.sqlite even at schema head, leading to unbounded .bak/ growth",
-        "key_theme": "Storage management and snapshot policy",
-        "recommended_action": "Implement a mechanism to limit the number of snapshots or introduce a retention policy to prevent unbounded growth of .bak/ directory",
-        "via": "handoff"
-      },
-      "tools_and_security": {
-        "cluster_name": "tools_and_security",
-        "issue_numbers": [
-          1137,
-          1131,
-          1124,
-          1116,
-          1105,
-          1104
-        ],
-        "headline": "Multiple tool execution and security issues in the tools_and_security cluster",
-        "key_theme": "Tool execution failures, security misconfigurations, and type coercion issues",
-        "recommended_action": "Investigate and address the reported issues, including failure path handling, instance method binding, scope validation, JSON coercion, and typo handling in tool configurations.",
-        "via": "handoff"
-      },
-      "memory_and_runtime": {
-        "cluster_name": "memory_and_runtime",
-        "issue_numbers": [
-          1147,
-          1145,
-          1143,
-          1138,
-          1134,
-          1132
-        ],
-        "headline": "Memory and runtime issues related to finalization status, model metadata, bundle import/export, and APIRuntime support",
-        "key_theme": "Memory management, runtime behavior, and API consistency",
-        "recommended_action": "Investigate and address each issue individually, focusing on finalization status handling, model metadata reporting, bundle import conflicts, and APIRuntime compatibility.",
+        "headline": "Agent output_type=BaseModel fails with JSON/prose conflicts; storage issues cause .bak/ bloat",
+        "key_theme": "Configuration and storage management",
+        "recommended_action": "Investigate JSON/prose conflict resolution in BaseModel output and implement storage optimization to prevent .bak/ directory bloat",
         "via": "handoff"
       },
       "docs_and_dx": {
         "cluster_name": "docs_and_dx",
         "issue_numbers": [
-          1113,
-          1111,
-          1109,
-          1107,
-          1095
+          1159
         ],
-        "headline": "Documentation and DX issues in openminion and related tools",
-        "key_theme": "Documentation inaccuracies and missing information",
-        "recommended_action": "Review and update the documentation to correct the mentioned issues, including command syntax, subcommand availability, and missing dependencies.",
+        "headline": "skill.ingest prints an admit command that admission rejects for skills without verification",
+        "key_theme": "Skill ingestion and admission control",
+        "recommended_action": "Investigate the skill.ingest process to ensure that skills are properly verified before attempting to admit them, and adjust the admission logic to handle unverified skills gracefully.",
         "via": "handoff"
       }
     },
@@ -150,12 +134,14 @@
       "write_issue_digest"
     ],
     "consensus_calls_via_agent_turn": 10,
-    "gated_rows_written": 6,
-    "gated_rows_held": 4,
+    "gated_rows_written": 9,
+    "gated_rows_held": 1,
+    "digest_written_by": "orchestrator_fallback",
     "digest_written": {
       "digest.md": true,
       "digest.json": true,
-      "workbench.html": true
+      "workbench.html": true,
+      "action_retries.json": true
     }
   },
   "events": [
@@ -167,11 +153,11 @@
       "details": {
         "tools": 106
       },
-      "timestamp": "2026-12-13T17:53:28.370706+00:00"
+      "timestamp": "2026-12-14T19:24:58.186492+00:00"
     },
     {
       "event": "apiruntime.booted",
-      "timestamp": "2026-12-13T17:53:28.370709+00:00"
+      "timestamp": "2026-12-14T19:24:58.186496+00:00"
     },
     {
       "event": "subagent.configured",
@@ -183,15 +169,15 @@
     {
       "event": "handoff.approval",
       "tool": "delegate_cluster_summary",
-      "approval_id": "62163c5f-22e9-409e-b6de-2630265afd38",
+      "approval_id": "da8be675-bb40-4c90-a76b-d176859c32bd",
       "decision": "allow_once"
     },
     {
       "event": "session.turn",
       "cluster": "providers_and_llm",
-      "run_id": "e9c4cbf4b55b4f44936b00203836afb4",
-      "session_id": "quorum-4e73c8f891",
-      "thread_id": "quorum-4e73c8f891:5c906727b99b42f19aa5bd06795310a4",
+      "run_id": "2757c6525af34a3fbb7db5f5d4f62e67",
+      "session_id": "quorum-708e2f73cc",
+      "thread_id": "quorum-708e2f73cc:3af02af9291041e6a7b0de213cb9aca4",
       "run_state": "completed",
       "resume": false
     },
@@ -199,32 +185,36 @@
       "event": "handoff.dispatched",
       "handoff": "delegate_cluster_summary",
       "cluster": "providers_and_llm",
-      "parent_run_id": "e9c4cbf4b55b4f44936b00203836afb4",
-      "child_run_id": "a270bd2ed057489f8f01e02120ff4fec",
+      "parent_run_id": "2757c6525af34a3fbb7db5f5d4f62e67",
+      "child_run_id": "460731311f114bd2bf643d494d7a8d9b",
       "output": {
         "cluster_name": "providers_and_llm",
         "issue_numbers": [
+          1171,
+          1170,
+          1157,
+          1148,
           1141,
           1133
         ],
-        "headline": "Issues with Gemma 4 text tool calls and Cortensor provider session_id default",
-        "key_theme": "Tool behavior and configuration issues",
-        "recommended_action": "Investigate and adjust the handling of Gemma 4 text tool calls and the default session_id for Cortensor provider to ensure proper configuration and behavior.",
+        "headline": "Issues related to providers and LLM interactions",
+        "key_theme": "Provider and LLM integration issues",
+        "recommended_action": "Review and address each issue individually, focusing on tool validation, JSON output handling, connection management, timeout configurations, and session ID handling.",
         "via": "handoff"
       }
     },
     {
       "event": "handoff.approval",
       "tool": "delegate_cluster_summary",
-      "approval_id": "cc428f9b-8f93-4ab8-b61c-1cdf2da9ad36",
+      "approval_id": "9bef0557-5347-4307-a320-a025bf58235d",
       "decision": "allow_once"
     },
     {
       "event": "session.turn",
       "cluster": "cli_and_doctor",
-      "run_id": "c500e8fecd8345fdbbc46729d70c9ef7",
-      "session_id": "quorum-4e73c8f891",
-      "thread_id": "quorum-4e73c8f891:d482c24fbeeb4515b447acd565569e22",
+      "run_id": "e6c28a853fc34849bbf7698864b1e1a9",
+      "session_id": "quorum-708e2f73cc",
+      "thread_id": "quorum-708e2f73cc:6bdd308cae5a4af9a7cd2c51308cd88b",
       "run_state": "completed",
       "resume": false
     },
@@ -232,35 +222,31 @@
       "event": "handoff.dispatched",
       "handoff": "delegate_cluster_summary",
       "cluster": "cli_and_doctor",
-      "parent_run_id": "c500e8fecd8345fdbbc46729d70c9ef7",
-      "child_run_id": "21c2726893724b2f972bc5244e6d454a",
+      "parent_run_id": "e6c28a853fc34849bbf7698864b1e1a9",
+      "child_run_id": "3172844d302b4c92bb8cf1f19ac027c3",
       "output": {
         "cluster_name": "cli_and_doctor",
         "issue_numbers": [
-          1121,
-          1103,
-          1098,
-          1097,
-          1089
+          1121
         ],
-        "headline": "Various CLI and database-related issues in openminion",
-        "key_theme": "Command-line interface improvements and database schema consistency",
-        "recommended_action": "Address each issue by reviewing the respective CLI commands and database schema to ensure consistency and correct error handling.",
+        "headline": "cli: add an openminion import claude-code dry-run planner",
+        "key_theme": "Command-line interface enhancement for dry-run planning",
+        "recommended_action": "Implement a dry-run planner for importing Claude code using OpenMinion",
         "via": "handoff"
       }
     },
     {
       "event": "handoff.approval",
       "tool": "delegate_cluster_summary",
-      "approval_id": "42dff8f6-d65c-4a28-bd2d-15748b78b3c6",
+      "approval_id": "a1837066-a55a-4373-896b-84f8853b6dd2",
       "decision": "allow_once"
     },
     {
       "event": "session.turn",
       "cluster": "config_and_storage",
-      "run_id": "a028df7a09d94387857443e8f2a2dc62",
-      "session_id": "quorum-4e73c8f891",
-      "thread_id": "quorum-4e73c8f891:6b563443c2c1471dbf616ece9deaee28",
+      "run_id": "8a63477c662a4b6fac3319076ba907e2",
+      "session_id": "quorum-708e2f73cc",
+      "thread_id": "quorum-708e2f73cc:e713a6d05d1e4c7faa5a523bc8c2d26a",
       "run_state": "completed",
       "resume": false
     },
@@ -268,105 +254,82 @@
       "event": "handoff.dispatched",
       "handoff": "delegate_cluster_summary",
       "cluster": "config_and_storage",
-      "parent_run_id": "a028df7a09d94387857443e8f2a2dc62",
-      "child_run_id": "cdff08e1500c469981b579ddae9ad6cc",
+      "parent_run_id": "8a63477c662a4b6fac3319076ba907e2",
+      "child_run_id": "e39286e5198a476fbfe189730b024383",
       "output": {
         "cluster_name": "config_and_storage",
         "issue_numbers": [
+          1168,
           1125
         ],
-        "headline": "Storage: Every Agent run snapshots policy.db and authored_tools/store.sqlite even at schema head, leading to unbounded .bak/ growth",
-        "key_theme": "Storage management and snapshot policy",
-        "recommended_action": "Implement a mechanism to limit the number of snapshots or introduce a retention policy to prevent unbounded growth of .bak/ directory",
+        "headline": "Agent output_type=BaseModel fails with JSON/prose conflicts; storage issues cause .bak/ bloat",
+        "key_theme": "Configuration and storage management",
+        "recommended_action": "Investigate JSON/prose conflict resolution in BaseModel output and implement storage optimization to prevent .bak/ directory bloat",
         "via": "handoff"
       }
     },
     {
       "event": "handoff.approval",
       "tool": "delegate_cluster_summary",
-      "approval_id": "4d1311c3-7d8c-4f27-8f14-8a9ba95b7d03",
+      "approval_id": "261f42ac-161c-41c7-967b-22daeb2709b1",
       "decision": "allow_once"
     },
     {
       "event": "session.turn",
       "cluster": "tools_and_security",
-      "run_id": "f701e87091984e8bbfbf496167ddfbc6",
-      "session_id": "quorum-4e73c8f891",
-      "thread_id": "quorum-4e73c8f891:eba1caff582e4f45b249844d4fd3eed6",
+      "run_id": "2c8e708930c2452ab665c9ebcaa411fa",
+      "session_id": "quorum-708e2f73cc",
+      "thread_id": "quorum-708e2f73cc:0001606b87414b17a0ad1dd6972f676c",
       "run_state": "completed",
       "resume": false
     },
     {
-      "event": "handoff.dispatched",
-      "handoff": "delegate_cluster_summary",
+      "event": "handoff.parent_direct",
       "cluster": "tools_and_security",
-      "parent_run_id": "f701e87091984e8bbfbf496167ddfbc6",
-      "child_run_id": "bc202fff1a574d0f8ae83ef1bc2638d0",
-      "output": {
-        "cluster_name": "tools_and_security",
-        "issue_numbers": [
-          1137,
-          1131,
-          1124,
-          1116,
-          1105,
-          1104
-        ],
-        "headline": "Multiple tool execution and security issues in the tools_and_security cluster",
-        "key_theme": "Tool execution failures, security misconfigurations, and type coercion issues",
-        "recommended_action": "Investigate and address the reported issues, including failure path handling, instance method binding, scope validation, JSON coercion, and typo handling in tool configurations.",
-        "via": "handoff"
-      }
+      "reason": "parent turn ended without calling delegate_cluster_summary"
+    },
+    {
+      "event": "subagent.bounded_error",
+      "cluster": "tools_and_security",
+      "error": "AgentOutputValidationError: Reply did not validate against IssueClusterSummary: 1 validation error for IssueClusterSummary\n  Invalid JSON: expected value at line 1 column 1 [type=json_invalid, input_value='quorum: [act] closure ju...side effects may exist.', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/json_invalid"
     },
     {
       "event": "handoff.approval",
       "tool": "delegate_cluster_summary",
-      "approval_id": "02318d85-7aee-4a6f-8498-28df1162635c",
+      "approval_id": "bee64cf7-d912-4876-962e-9509b0ba3806",
       "decision": "allow_once"
     },
     {
       "event": "session.turn",
       "cluster": "memory_and_runtime",
-      "run_id": "6aebbfa7eea340a6913378d03cf4e444",
-      "session_id": "quorum-4e73c8f891",
-      "thread_id": "quorum-4e73c8f891:ef9b9659aacf4abcb7c85ee2ba416f0c",
+      "run_id": "5f21b9c11d144a19af18e792b03c5bc3",
+      "session_id": "quorum-708e2f73cc",
+      "thread_id": "quorum-708e2f73cc:6cd51b910f2843e985832b686ec8ea2d",
       "run_state": "completed",
       "resume": false
     },
     {
-      "event": "handoff.dispatched",
-      "handoff": "delegate_cluster_summary",
+      "event": "handoff.parent_direct",
       "cluster": "memory_and_runtime",
-      "parent_run_id": "6aebbfa7eea340a6913378d03cf4e444",
-      "child_run_id": "6fb0f01ca1634a3294e9996bdfb935b7",
-      "output": {
-        "cluster_name": "memory_and_runtime",
-        "issue_numbers": [
-          1147,
-          1145,
-          1143,
-          1138,
-          1134,
-          1132
-        ],
-        "headline": "Memory and runtime issues related to finalization status, model metadata, bundle import/export, and APIRuntime support",
-        "key_theme": "Memory management, runtime behavior, and API consistency",
-        "recommended_action": "Investigate and address each issue individually, focusing on finalization status handling, model metadata reporting, bundle import conflicts, and APIRuntime compatibility.",
-        "via": "handoff"
-      }
+      "reason": "parent turn ended without calling delegate_cluster_summary"
+    },
+    {
+      "event": "subagent.bounded_error",
+      "cluster": "memory_and_runtime",
+      "error": "AgentOutputValidationError: Reply did not validate against IssueClusterSummary: 1 validation error for IssueClusterSummary\n  Invalid JSON: expected value at line 1 column 1 [type=json_invalid, input_value='quorum: [act] closure ju...side effects may exist.', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/json_invalid"
     },
     {
       "event": "handoff.approval",
       "tool": "delegate_cluster_summary",
-      "approval_id": "58dd92a5-1ddc-4702-a78a-941b1ca245c3",
+      "approval_id": "0973e347-1792-480b-a0f5-eba072fd34f6",
       "decision": "allow_once"
     },
     {
       "event": "session.turn",
       "cluster": "docs_and_dx",
-      "run_id": "ac8589bc44e64a23b9a27814db7283ec",
-      "session_id": "quorum-4e73c8f891",
-      "thread_id": "quorum-4e73c8f891:3c47b4d0d2fc4d2489362d2e269aabeb",
+      "run_id": "1eee019e9cf94ac49d85cba860ff6e72",
+      "session_id": "quorum-708e2f73cc",
+      "thread_id": "quorum-708e2f73cc:e408ebd4db88487f8439407fd548aeea",
       "run_state": "completed",
       "resume": false
     },
@@ -374,20 +337,16 @@
       "event": "handoff.dispatched",
       "handoff": "delegate_cluster_summary",
       "cluster": "docs_and_dx",
-      "parent_run_id": "ac8589bc44e64a23b9a27814db7283ec",
-      "child_run_id": "8cff1ba380394e28acddd505d70672a6",
+      "parent_run_id": "1eee019e9cf94ac49d85cba860ff6e72",
+      "child_run_id": "1dd30fd36a544d6a8011d89cd23b5408",
       "output": {
         "cluster_name": "docs_and_dx",
         "issue_numbers": [
-          1113,
-          1111,
-          1109,
-          1107,
-          1095
+          1159
         ],
-        "headline": "Documentation and DX issues in openminion and related tools",
-        "key_theme": "Documentation inaccuracies and missing information",
-        "recommended_action": "Review and update the documentation to correct the mentioned issues, including command syntax, subcommand availability, and missing dependencies.",
+        "headline": "skill.ingest prints an admit command that admission rejects for skills without verification",
+        "key_theme": "Skill ingestion and admission control",
+        "recommended_action": "Investigate the skill.ingest process to ensure that skills are properly verified before attempting to admit them, and adjust the admission logic to handle unverified skills gracefully.",
         "via": "handoff"
       }
     },
@@ -395,16 +354,16 @@
       "event": "tool.executed",
       "tool_name": "fetch_openminion_issues",
       "scope": "READ_ONLY",
-      "call_id": "call-fetch-quorum-4e73c8f891",
+      "call_id": "call-fetch-quorum-708e2f73cc",
       "ok": true
     },
     {
       "event": "session.turn",
       "agent": "quorum_gate",
       "claim_id": "cluster-providers_and_llm",
-      "run_id": "274698f6338648d38195ecccd17008f8",
-      "session_id": "quorum-4e73c8f891-gate",
-      "thread_id": "quorum-4e73c8f891-gate:474050347801400ea4fe850662123b0f",
+      "run_id": "8e5345ad6aac418d8f0ea87dcfcedddd",
+      "session_id": "quorum-708e2f73cc-gate",
+      "thread_id": "quorum-708e2f73cc-gate:3e501c79cbfb4c988ba04a6625f54b30",
       "run_state": "completed"
     },
     {
@@ -413,20 +372,42 @@
       "scope": "READ_ONLY",
       "via": "agent_turn",
       "agent": "quorum_gate",
-      "run_id": "274698f6338648d38195ecccd17008f8",
-      "call_id": "274698f6338648d38195ecccd17008f8:quorum_consensus_call:1",
+      "run_id": "8e5345ad6aac418d8f0ea87dcfcedddd",
+      "call_id": "8e5345ad6aac418d8f0ea87dcfcedddd:quorum_consensus_call:1",
       "claim_id": "cluster-providers_and_llm",
       "status": "VERIFIED",
-      "score": 0.7856,
+      "score": 0.7903,
+      "ok": true
+    },
+    {
+      "event": "session.turn",
+      "agent": "quorum_gate",
+      "claim_id": "cluster-providers_and_llm-2",
+      "run_id": "c5eabdd133254533bacf75fd11b9d839",
+      "session_id": "quorum-708e2f73cc-gate",
+      "thread_id": "quorum-708e2f73cc-gate:337568bd4b5a445c917ad977001aeabb",
+      "run_state": "completed"
+    },
+    {
+      "event": "tool.executed",
+      "tool_name": "quorum_consensus_call",
+      "scope": "READ_ONLY",
+      "via": "agent_turn",
+      "agent": "quorum_gate",
+      "run_id": "c5eabdd133254533bacf75fd11b9d839",
+      "call_id": "c5eabdd133254533bacf75fd11b9d839:quorum_consensus_call:2",
+      "claim_id": "cluster-providers_and_llm-2",
+      "status": "VERIFIED",
+      "score": 0.997,
       "ok": true
     },
     {
       "event": "session.turn",
       "agent": "quorum_gate",
       "claim_id": "cluster-cli_and_doctor",
-      "run_id": "7b0585bfc68d46b7a28ebb750b11b7c2",
-      "session_id": "quorum-4e73c8f891-gate",
-      "thread_id": "quorum-4e73c8f891-gate:81fbbf0183d14db1aacfb414e4a491a5",
+      "run_id": "e5c4912e184a484db186aaafd1247e4a",
+      "session_id": "quorum-708e2f73cc-gate",
+      "thread_id": "quorum-708e2f73cc-gate:60e9a9a1509a4e05b622dfc8d649c3c7",
       "run_state": "completed"
     },
     {
@@ -435,20 +416,20 @@
       "scope": "READ_ONLY",
       "via": "agent_turn",
       "agent": "quorum_gate",
-      "run_id": "7b0585bfc68d46b7a28ebb750b11b7c2",
-      "call_id": "7b0585bfc68d46b7a28ebb750b11b7c2:quorum_consensus_call:2",
+      "run_id": "e5c4912e184a484db186aaafd1247e4a",
+      "call_id": "e5c4912e184a484db186aaafd1247e4a:quorum_consensus_call:3",
       "claim_id": "cluster-cli_and_doctor",
-      "status": "UNVERIFIED",
-      "score": 0.6576,
+      "status": "VERIFIED",
+      "score": 0.9837,
       "ok": true
     },
     {
       "event": "session.turn",
       "agent": "quorum_gate",
       "claim_id": "cluster-config_and_storage",
-      "run_id": "88a7563f0a6648e4803580feed75d34b",
-      "session_id": "quorum-4e73c8f891-gate",
-      "thread_id": "quorum-4e73c8f891-gate:6111eca03b1c4e5694f10e4c7ca9d747",
+      "run_id": "f103cd2d14ad49ff84f5aa1dfda175bc",
+      "session_id": "quorum-708e2f73cc-gate",
+      "thread_id": "quorum-708e2f73cc-gate:a647cfa1e03d42c1b751b0f894971d4e",
       "run_state": "completed"
     },
     {
@@ -457,20 +438,20 @@
       "scope": "READ_ONLY",
       "via": "agent_turn",
       "agent": "quorum_gate",
-      "run_id": "88a7563f0a6648e4803580feed75d34b",
-      "call_id": "88a7563f0a6648e4803580feed75d34b:quorum_consensus_call:3",
+      "run_id": "f103cd2d14ad49ff84f5aa1dfda175bc",
+      "call_id": "f103cd2d14ad49ff84f5aa1dfda175bc:quorum_consensus_call:4",
       "claim_id": "cluster-config_and_storage",
       "status": "VERIFIED",
-      "score": 0.9632,
+      "score": 0.9653,
       "ok": true
     },
     {
       "event": "session.turn",
       "agent": "quorum_gate",
       "claim_id": "cluster-tools_and_security",
-      "run_id": "17befbeb26c04e55be9ac4212e1a6402",
-      "session_id": "quorum-4e73c8f891-gate",
-      "thread_id": "quorum-4e73c8f891-gate:b97926cedb394fb69a08186e514cb8e1",
+      "run_id": "9e71c89c2dfc4d7481d8054a58c1d8f2",
+      "session_id": "quorum-708e2f73cc-gate",
+      "thread_id": "quorum-708e2f73cc-gate:c487232bf1b2441dae0fc1425252f185",
       "run_state": "completed"
     },
     {
@@ -479,20 +460,20 @@
       "scope": "READ_ONLY",
       "via": "agent_turn",
       "agent": "quorum_gate",
-      "run_id": "17befbeb26c04e55be9ac4212e1a6402",
-      "call_id": "17befbeb26c04e55be9ac4212e1a6402:quorum_consensus_call:4",
+      "run_id": "9e71c89c2dfc4d7481d8054a58c1d8f2",
+      "call_id": "9e71c89c2dfc4d7481d8054a58c1d8f2:quorum_consensus_call:5",
       "claim_id": "cluster-tools_and_security",
       "status": "VERIFIED",
-      "score": 0.967,
+      "score": 0.9575,
       "ok": true
     },
     {
       "event": "session.turn",
       "agent": "quorum_gate",
       "claim_id": "cluster-memory_and_runtime",
-      "run_id": "313c9f385a6245aebf2e98a2f733f8cf",
-      "session_id": "quorum-4e73c8f891-gate",
-      "thread_id": "quorum-4e73c8f891-gate:4d2fe0723b8f48048061ddf256506ebc",
+      "run_id": "5c3100d174dd49f49b4a566b370015bc",
+      "session_id": "quorum-708e2f73cc-gate",
+      "thread_id": "quorum-708e2f73cc-gate:e1b0ac933ca643a5a47c9af4e4497063",
       "run_state": "completed"
     },
     {
@@ -501,42 +482,20 @@
       "scope": "READ_ONLY",
       "via": "agent_turn",
       "agent": "quorum_gate",
-      "run_id": "313c9f385a6245aebf2e98a2f733f8cf",
-      "call_id": "313c9f385a6245aebf2e98a2f733f8cf:quorum_consensus_call:5",
+      "run_id": "5c3100d174dd49f49b4a566b370015bc",
+      "call_id": "5c3100d174dd49f49b4a566b370015bc:quorum_consensus_call:6",
       "claim_id": "cluster-memory_and_runtime",
-      "status": "UNVERIFIED",
-      "score": 0.8471,
-      "ok": true
-    },
-    {
-      "event": "session.turn",
-      "agent": "quorum_gate",
-      "claim_id": "cluster-docs_and_dx",
-      "run_id": "3b2f3ca319284f05b5cc0af94ae614f6",
-      "session_id": "quorum-4e73c8f891-gate",
-      "thread_id": "quorum-4e73c8f891-gate:8c7c88bfa07d43369e22e04f1e03235f",
-      "run_state": "completed"
-    },
-    {
-      "event": "tool.executed",
-      "tool_name": "quorum_consensus_call",
-      "scope": "READ_ONLY",
-      "via": "agent_turn",
-      "agent": "quorum_gate",
-      "run_id": "3b2f3ca319284f05b5cc0af94ae614f6",
-      "call_id": "3b2f3ca319284f05b5cc0af94ae614f6:quorum_consensus_call:6",
-      "claim_id": "cluster-docs_and_dx",
       "status": "VERIFIED",
-      "score": 0.9657,
+      "score": 0.9636,
       "ok": true
     },
     {
       "event": "session.turn",
       "agent": "quorum_gate",
-      "claim_id": "issue-1141",
-      "run_id": "2fc63222be254436a8d055ede315f121",
-      "session_id": "quorum-4e73c8f891-gate",
-      "thread_id": "quorum-4e73c8f891-gate:d09fa4b0decd462881017d8b61ec9585",
+      "claim_id": "cluster-memory_and_runtime-2",
+      "run_id": "0ba87f1b47d74200a44bf909963e9163",
+      "session_id": "quorum-708e2f73cc-gate",
+      "thread_id": "quorum-708e2f73cc-gate:2038478d36f84d8c8540878cb9fff529",
       "run_state": "completed"
     },
     {
@@ -545,9 +504,9 @@
       "scope": "READ_ONLY",
       "via": "agent_turn",
       "agent": "quorum_gate",
-      "run_id": "2fc63222be254436a8d055ede315f121",
-      "call_id": "2fc63222be254436a8d055ede315f121:quorum_consensus_call:7",
-      "claim_id": "issue-1141",
+      "run_id": "0ba87f1b47d74200a44bf909963e9163",
+      "call_id": "0ba87f1b47d74200a44bf909963e9163:quorum_consensus_call:7",
+      "claim_id": "cluster-memory_and_runtime-2",
       "status": "UNVERIFIED",
       "score": 0.2,
       "ok": true
@@ -555,10 +514,10 @@
     {
       "event": "session.turn",
       "agent": "quorum_gate",
-      "claim_id": "issue-1133",
-      "run_id": "190e07c400934f8b974bc722a8c57f1e",
-      "session_id": "quorum-4e73c8f891-gate",
-      "thread_id": "quorum-4e73c8f891-gate:c8201402770c4251b313e5d249d26f9b",
+      "claim_id": "cluster-memory_and_runtime-3",
+      "run_id": "9455758c5c074379b3f9e58ac7776c4c",
+      "session_id": "quorum-708e2f73cc-gate",
+      "thread_id": "quorum-708e2f73cc-gate:28d95b13c2284131900f149366515f72",
       "run_state": "completed"
     },
     {
@@ -567,20 +526,20 @@
       "scope": "READ_ONLY",
       "via": "agent_turn",
       "agent": "quorum_gate",
-      "run_id": "190e07c400934f8b974bc722a8c57f1e",
-      "call_id": "190e07c400934f8b974bc722a8c57f1e:quorum_consensus_call:8",
-      "claim_id": "issue-1133",
+      "run_id": "9455758c5c074379b3f9e58ac7776c4c",
+      "call_id": "9455758c5c074379b3f9e58ac7776c4c:quorum_consensus_call:8",
+      "claim_id": "cluster-memory_and_runtime-3",
       "status": "VERIFIED",
-      "score": 0.9701,
+      "score": 0.9773,
       "ok": true
     },
     {
       "event": "session.turn",
       "agent": "quorum_gate",
-      "claim_id": "issue-1121",
-      "run_id": "6ea2ed76dd744263a8f8354bb6ddc9fd",
-      "session_id": "quorum-4e73c8f891-gate",
-      "thread_id": "quorum-4e73c8f891-gate:67d4436e07f34e3385ec8d0fbec4ef4a",
+      "claim_id": "cluster-memory_and_runtime-4",
+      "run_id": "453970e6c4444973b2c43de673720177",
+      "session_id": "quorum-708e2f73cc-gate",
+      "thread_id": "quorum-708e2f73cc-gate:b6af3dee4a654b90869d90c5c5f54cfe",
       "run_state": "completed"
     },
     {
@@ -589,20 +548,20 @@
       "scope": "READ_ONLY",
       "via": "agent_turn",
       "agent": "quorum_gate",
-      "run_id": "6ea2ed76dd744263a8f8354bb6ddc9fd",
-      "call_id": "6ea2ed76dd744263a8f8354bb6ddc9fd:quorum_consensus_call:9",
-      "claim_id": "issue-1121",
+      "run_id": "453970e6c4444973b2c43de673720177",
+      "call_id": "453970e6c4444973b2c43de673720177:quorum_consensus_call:9",
+      "claim_id": "cluster-memory_and_runtime-4",
       "status": "VERIFIED",
-      "score": 0.992,
+      "score": 0.9861,
       "ok": true
     },
     {
       "event": "session.turn",
       "agent": "quorum_gate",
-      "claim_id": "issue-1103",
-      "run_id": "8f0a2f2db657470fad3af573866c7c46",
-      "session_id": "quorum-4e73c8f891-gate",
-      "thread_id": "quorum-4e73c8f891-gate:87f7f7658dc14c699bb61f5de234f633",
+      "claim_id": "cluster-docs_and_dx",
+      "run_id": "03deabad566f4528a4342702a3b549e8",
+      "session_id": "quorum-708e2f73cc-gate",
+      "thread_id": "quorum-708e2f73cc-gate:6f4d7f7fe2b8458189fefeb2c8488355",
       "run_state": "completed"
     },
     {
@@ -611,11 +570,11 @@
       "scope": "READ_ONLY",
       "via": "agent_turn",
       "agent": "quorum_gate",
-      "run_id": "8f0a2f2db657470fad3af573866c7c46",
-      "call_id": "8f0a2f2db657470fad3af573866c7c46:quorum_consensus_call:10",
-      "claim_id": "issue-1103",
-      "status": "UNVERIFIED",
-      "score": 0.6,
+      "run_id": "03deabad566f4528a4342702a3b549e8",
+      "call_id": "03deabad566f4528a4342702a3b549e8:quorum_consensus_call:10",
+      "claim_id": "cluster-docs_and_dx",
+      "status": "VERIFIED",
+      "score": 0.9827,
       "ok": true
     },
     {
@@ -623,19 +582,7 @@
       "held_path": "evidence/held_claims.md",
       "claims": [
         {
-          "claim_id": "cluster-cli_and_doctor",
-          "status": "UNVERIFIED"
-        },
-        {
-          "claim_id": "cluster-memory_and_runtime",
-          "status": "UNVERIFIED"
-        },
-        {
-          "claim_id": "issue-1141",
-          "status": "UNVERIFIED"
-        },
-        {
-          "claim_id": "issue-1103",
+          "claim_id": "cluster-memory_and_runtime-2",
           "status": "UNVERIFIED"
         }
       ]
@@ -643,22 +590,33 @@
     {
       "event": "claim_summary.turn",
       "agent": "claim_summary",
-      "session_id": "quorum-4e73c8f891"
+      "session_id": "quorum-708e2f73cc"
+    },
+    {
+      "event": "claim_summary.retry_after_provider_error",
+      "reason": "ProviderError: EMPTY_PROVIDER_RESPONSE: Provider returned no usable entry response after configured retries",
+      "raw_reply_head": ""
     },
     {
       "event": "claim_summary.rejected",
       "agent": "claim_summary",
-      "reason": "ProviderError: EMPTY_PROVIDER_RESPONSE: Provider returned no usable entry response after configured retries",
+      "reason": "output_validation: Reply did not validate against IssueClusterSummary: 1 validation error for IssueClusterSummary\n  Invalid JSON: expected value at line 1 column 1 [type=json_inva",
+      "raw_reply_head": "quorum: [act] closure judgment unavailable; turn marked unverified and stopped. Inspect the closure judge before retrying; earlier tool side effects may exist.",
       "file_written": false
     },
     {
       "event": "claim_summary.direct_gate_after_summary_failure",
-      "reason": "ProviderError: EMPTY_PROVIDER_RESPONSE: Provider returned no usable entry response after configured retries"
+      "reason": "output_validation: Reply did not validate against IssueClusterSummary: 1 validation error for IssueClusterSummary\n  Invalid JSON: expected value at line 1 column 1 [type=json_inva"
+    },
+    {
+      "event": "claim_summary.fallback_write",
+      "written_by": "orchestrator_fallback",
+      "reason": "output_validation: Reply did not validate against IssueClusterSummary: 1 validation error for IssueClusterSummary\n  Invalid JSON: expected value at line 1 column 1 [type=json_inva"
     },
     {
       "event": "tool.approval_allowed_and_written",
       "tool_name": "write_issue_digest",
-      "grant_id": "01722e43-cbd4-4747-9236-dd62e0553cd3",
+      "grant_id": "20c92e77-f71e-4cad-b81a-316b9e46fad7",
       "written_path": "evidence/gated_verified_digest.md"
     },
     {
@@ -667,7 +625,7 @@
       "filename": "digest.md",
       "initial_policy_decision": "REQUIRE_CONFIRM",
       "decision": "allow_once",
-      "grant_id": "b157063f-6a3e-4818-a5e8-5239e478958e",
+      "grant_id": "ffcafdee-3d5d-4b40-bf85-7f2a2546a96b",
       "tool_ok": true,
       "blocked_error": null,
       "file_written": true
@@ -678,7 +636,7 @@
       "filename": "digest.json",
       "initial_policy_decision": "REQUIRE_CONFIRM",
       "decision": "allow_once",
-      "grant_id": "2a80b334-11e9-487a-b21d-fa9e7850c3b5",
+      "grant_id": "7fd50ee5-c079-476f-8299-e9966e71c477",
       "tool_ok": true,
       "blocked_error": null,
       "file_written": true
@@ -689,7 +647,18 @@
       "filename": "workbench.html",
       "initial_policy_decision": "REQUIRE_CONFIRM",
       "decision": "allow_once",
-      "grant_id": "01579dc6-54c5-4d49-84a7-604869394f0d",
+      "grant_id": "cc22eb95-be2d-4cf3-8313-f8e97df60196",
+      "tool_ok": true,
+      "blocked_error": null,
+      "file_written": true
+    },
+    {
+      "event": "digest.write_allowed",
+      "tool_name": "write_issue_digest",
+      "filename": "action_retries.json",
+      "initial_policy_decision": "REQUIRE_CONFIRM",
+      "decision": "allow_once",
+      "grant_id": "969660da-4485-4ae6-88f7-7c7c6a7b2d4b",
       "tool_ok": true,
       "blocked_error": null,
       "file_written": true
@@ -699,7 +668,7 @@
       "bundle": "memory_bundle.json",
       "item_count": 1,
       "claim_statuses": 10,
-      "timestamp": "2026-12-13T18:05:31.762823+00:00"
+      "timestamp": "2026-12-14T19:35:00.188884+00:00"
     }
   ]
 }

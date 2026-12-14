@@ -2,132 +2,92 @@
 
 > **AI-generated issue digest; not professional, security, or legal advice. Verify critical claims against upstream source records.**
 
-- **Session ID:** `quorum-4e73c8f891`
-- **Generated:** `2026-12-13T18:05:31.737561+00:00`
-- **Counts:** `10` claims | `6` VERIFIED | `4` UNVERIFIED | `0` OVERRIDDEN | `0` FALLBACK | `0` TIMEOUT
+- **Session ID:** `quorum-708e2f73cc`
+- **Generated:** `2026-12-14T19:34:53.501228+00:00`
+- **Counts:** `10` claims | `9` VERIFIED | `1` UNVERIFIED | `0` OVERRIDDEN | `0` FALLBACK | `0` TIMEOUT
 - **Miner Roster (3 distinct models):** `local-standin-m1` -> `mlx-community/Qwen2.5-VL-7B-Instruct-8bit`, `local-standin-m2` -> `mlx-community/gemma-4-e4b-it-8bit`, `local-standin-m2-injected` -> `mlx-community/gemma-4-e4b-it-8bit`, `local-standin-m3` -> `mlx-community/Qwen3-8B-4bit`, `local-standin-m3-injected` -> `mlx-community/Qwen3-8B-4bit`
 
 ## Subagent Cluster Synthesis (parent turn -> `Handoff` `delegate_cluster_summary` -> `cluster_worker` / `IssueClusterSummary`)
 
-### `providers_and_llm` (issues `[1141, 1133]`, via `handoff`)
-- **Headline:** Issues with Gemma 4 text tool calls and Cortensor provider session_id default
-- **Key Theme:** Tool behavior and configuration issues
-- **Recommended Action:** Investigate and adjust the handling of Gemma 4 text tool calls and the default session_id for Cortensor provider to ensure proper configuration and behavior.
+### `providers_and_llm` (issues `[1171, 1170, 1157, 1148, 1141, 1133]`, via `handoff`)
+- **Headline:** Issues related to providers and LLM interactions
+- **Key Theme:** Provider and LLM integration issues
+- **Recommended Action:** Review and address each issue individually, focusing on tool validation, JSON output handling, connection management, timeout configurations, and session ID handling.
 
-### `cli_and_doctor` (issues `[1121, 1103, 1098, 1097, 1089]`, via `handoff`)
-- **Headline:** Various CLI and database-related issues in openminion
-- **Key Theme:** Command-line interface improvements and database schema consistency
-- **Recommended Action:** Address each issue by reviewing the respective CLI commands and database schema to ensure consistency and correct error handling.
+### `cli_and_doctor` (issues `[1121]`, via `handoff`)
+- **Headline:** cli: add an openminion import claude-code dry-run planner
+- **Key Theme:** Command-line interface enhancement for dry-run planning
+- **Recommended Action:** Implement a dry-run planner for importing Claude code using OpenMinion
 
-### `config_and_storage` (issues `[1125]`, via `handoff`)
-- **Headline:** Storage: Every Agent run snapshots policy.db and authored_tools/store.sqlite even at schema head, leading to unbounded .bak/ growth
-- **Key Theme:** Storage management and snapshot policy
-- **Recommended Action:** Implement a mechanism to limit the number of snapshots or introduce a retention policy to prevent unbounded growth of .bak/ directory
+### `config_and_storage` (issues `[1168, 1125]`, via `handoff`)
+- **Headline:** Agent output_type=BaseModel fails with JSON/prose conflicts; storage issues cause .bak/ bloat
+- **Key Theme:** Configuration and storage management
+- **Recommended Action:** Investigate JSON/prose conflict resolution in BaseModel output and implement storage optimization to prevent .bak/ directory bloat
 
-### `tools_and_security` (issues `[1137, 1131, 1124, 1116, 1105, 1104]`, via `handoff`)
-- **Headline:** Multiple tool execution and security issues in the tools_and_security cluster
-- **Key Theme:** Tool execution failures, security misconfigurations, and type coercion issues
-- **Recommended Action:** Investigate and address the reported issues, including failure path handling, instance method binding, scope validation, JSON coercion, and typo handling in tool configurations.
-
-### `memory_and_runtime` (issues `[1147, 1145, 1143, 1138, 1134, 1132]`, via `handoff`)
-- **Headline:** Memory and runtime issues related to finalization status, model metadata, bundle import/export, and APIRuntime support
-- **Key Theme:** Memory management, runtime behavior, and API consistency
-- **Recommended Action:** Investigate and address each issue individually, focusing on finalization status handling, model metadata reporting, bundle import conflicts, and APIRuntime compatibility.
-
-### `docs_and_dx` (issues `[1113, 1111, 1109, 1107, 1095]`, via `handoff`)
-- **Headline:** Documentation and DX issues in openminion and related tools
-- **Key Theme:** Documentation inaccuracies and missing information
-- **Recommended Action:** Review and update the documentation to correct the mentioned issues, including command syntax, subcommand availability, and missing dependencies.
+### `docs_and_dx` (issues `[1159]`, via `handoff`)
+- **Headline:** skill.ingest prints an admit command that admission rejects for skills without verification
+- **Key Theme:** Skill ingestion and admission control
+- **Recommended Action:** Investigate the skill.ingest process to ensure that skills are properly verified before attempting to admit them, and adjust the admission logic to handle unverified skills gracefully.
 
 ## Maintainer Triage Matrix (Actionable Next Steps & Decisions)
 
 | Cluster | Priority | Affected SDK Component | Issue Links | Concrete Next Action | Triage Disposition |
 |---|---|---|---|---|---|
-| `providers_and_llm` | **P1 (evidence score 5: #1141 says 'leak' +3, #1133 also says 'ignores' +1, repro in #1141 +1, voted P2 +0; voted P2 2/3)** | `openminion/modules/llm/providers/` | [#1141](https://github.com/openminion/openminion/issues/1141), [#1133](https://github.com/openminion/openminion/issues/1133) | (miner vote; names `_raw_tool_markup_re` from the issues) Update `_RAW_TOOL_MARKUP_RE` and `_RAW_XML_TOOL_WRAPPER_RE` to include patterns for Gemma 4's native call syntax. | TRIAGED (VERIFIED, score=0.79) — Ready for targeted fix PR. Split, held for review: #1141. |
-| `cli_and_doctor` | **P1 (evidence score 7: #1098 says 'overwrites' +3, #1103 also says 'OperationalError' +1, repro in #1121 +1, 5 reports +1, voted P1 +1; voted P1 1/3, priority disputed: P1 1/3, P2 1/3 (local-standin-m1))** | `openminion/cli/ & services/health/probes.py` | [#1121](https://github.com/openminion/openminion/issues/1121), [#1103](https://github.com/openminion/openminion/issues/1103), [#1098](https://github.com/openminion/openminion/issues/1098), [#1097](https://github.com/openminion/openminion/issues/1097) | (miner vote; names `registry_store.py` from the issues) Update the database migration logic in registry_store.py to ensure migrations are run on store initialization. | HOLD — miner decision split (score=0.66 < threshold=0.67; majority label=cli_and_doctor; dissenting=local-standin-m2 same label, cited [1097, 1103] vs [1089, 1097, 1098, 1103, 1121]; priority P2 vs P1) (`UNVERIFIED`; human review required). Split, held for review: #1103. |
-| `config_and_storage` | **P3 (evidence score 1: repro in #1125 +1, voted P2 +0; voted P2 3/3)** | `openminion/base/config/ & storage/` | [#1125](https://github.com/openminion/openminion/issues/1125) | (miner vote; names `modules/storage/migrations/runner.py` from the issues) check whether the database is already at the target in modules/storage/migrations/runner.py | TRIAGED (VERIFIED, score=0.96) — Ready for targeted fix PR. |
-| `tools_and_security` | **P1 (evidence score 6: #1137 says 'bypass' +3, #1105 also says 'security-relevant' +1, repro in #1137 +1, 6 reports +1, voted P2 +0; voted P2 3/3)** | `openminion/modules/tool/ & policy/` | [#1137](https://github.com/openminion/openminion/issues/1137), [#1131](https://github.com/openminion/openminion/issues/1131), [#1124](https://github.com/openminion/openminion/issues/1124), [#1116](https://github.com/openminion/openminion/issues/1116) | (miner vote; names `min_scope` from the issues) validate min_scope against the documented scope set in src/openminion/tools/decorator.py::_decorate | TRIAGED (VERIFIED, score=0.97) — Ready for targeted fix PR. |
-| `memory_and_runtime` | **P1 (evidence score 6: #1134 says 'leaks' +3, #1119 also says 'ValueError' +1, repro in #1147 +1, 11 reports +1, voted P2 +0; voted P2 3/3)** | `openminion/modules/memory/ & runtime/` | [#1147](https://github.com/openminion/openminion/issues/1147), [#1145](https://github.com/openminion/openminion/issues/1145), [#1143](https://github.com/openminion/openminion/issues/1143), [#1138](https://github.com/openminion/openminion/issues/1138) | (miner vote; names `__enter__` from the issues) Add `__enter__` and `__exit__` methods to `APIRuntime` in `src/openminion/api/runtime.py`. | HOLD — issue-ID set mismatch: local-standin-m2 cited [1134, 1138] vs [1134, 1138, 1147]; local-standin-m3 cited [1134, 1138, 1143, 1145, 1147] vs [1134, 1138, 1147] (`UNVERIFIED`; human review required). |
-| `docs_and_dx` | **P3 (evidence score -1: 5 reports +1, docs cluster -2, voted P2 +0; voted P2 2/3, priority disputed: P2 2/3, P3 1/3 (local-standin-m1))** | `docs/` | [#1113](https://github.com/openminion/openminion/issues/1113), [#1111](https://github.com/openminion/openminion/issues/1111), [#1109](https://github.com/openminion/openminion/issues/1109), [#1107](https://github.com/openminion/openminion/issues/1107) | (miner vote; names `docs/system-operations.md` from the issues) Update the `docs/system-operations.md` and `examples/skills/security-reviewer-readonly/SKILL.md` to correct command syntax and add missing context for `openminion debug module` and `artifactctl` usage. | TRIAGED (VERIFIED, score=0.97) — Ready for targeted fix PR. |
+| `providers_and_llm` | **P1 (evidence score 6: #1157 says 'crashes' +3, #1141 also says 'leak' +1, repro in #1171 +1, 6 reports +1, voted P2 +0; voted P2 2/3)** | `openminion/modules/llm/providers/` | [#1171](https://github.com/openminion/openminion/issues/1171), [#1170](https://github.com/openminion/openminion/issues/1170), [#1157](https://github.com/openminion/openminion/issues/1157), [#1148](https://github.com/openminion/openminion/issues/1148) | (miner vote; names `_raw_tool_markup_re` from the issues) Update `_RAW_TOOL_MARKUP_RE` in `modules/llm/providers/tool_calling/contracts.py` to include `<|tool_call>` and `<tool_call|>` patterns. | TRIAGED (VERIFIED, score=0.79) — Ready for targeted fix PR. |
+| `cli_and_doctor` | **P3 (evidence score 0: repro in #1121 +1, voted P3 -1; voted P3 2/3, priority disputed: P3 2/3, P2 1/3 (local-standin-m3))** | `openminion/cli/ & services/health/probes.py` | [#1121](https://github.com/openminion/openminion/issues/1121) | No grounded action: no miner answer named a file, function, command or issue of this cluster as a step to take (retried 3 times); start at `openminion/cli/ & services/health/probes.py`. | TRIAGED (VERIFIED, score=0.98) — Ready for targeted fix PR. |
+| `config_and_storage` | **P3 (evidence score 1: repro in #1168 +1, voted P2 +0; voted P2 3/3)** | `openminion/base/config/ & storage/` | [#1168](https://github.com/openminion/openminion/issues/1168), [#1125](https://github.com/openminion/openminion/issues/1125) | (miner vote; names `modules/storage/migrations/runner.py` from the issues) check whether the database is already at the target in modules/storage/migrations/runner.py | TRIAGED (VERIFIED, score=0.97) — Ready for targeted fix PR. |
+| `tools_and_security` | **P1 (evidence score 5: #1137 says 'bypass' +3, #1150 also says 'ValueError' +1, repro in #1150 +1, voted P2 +0; voted P2 2/3, priority disputed: P2 2/3, P1 1/3 (local-standin-m3))** | `openminion/modules/tool/ & policy/` | [#1150](https://github.com/openminion/openminion/issues/1150), [#1137](https://github.com/openminion/openminion/issues/1137), [#1131](https://github.com/openminion/openminion/issues/1131), [#1124](https://github.com/openminion/openminion/issues/1124) | (miner vote; names `src/openminion/modules/tool/runtime/registry_toolspec.py` from the issues) Remove the catch-all retry inside the owning function in src/openminion/modules/tool/runtime/registry_toolspec.py | TRIAGED (VERIFIED, score=0.96) — Ready for targeted fix PR. |
+| `memory_and_runtime` | **P1 (evidence score 6: #1134 says 'leaks' +3, #1163 also says 'ValueError' +1, repro in #1166 +1, 16 reports +1, voted P2 +0; voted P2 2/3, priority disputed: P2 2/3, P1 1/3 (local-standin-m3))** | `openminion/modules/memory/ & runtime/` | [#1166](https://github.com/openminion/openminion/issues/1166), [#1165](https://github.com/openminion/openminion/issues/1165), [#1164](https://github.com/openminion/openminion/issues/1164), [#1163](https://github.com/openminion/openminion/issues/1163) | (miner vote; names `runtime.memory.write_record(record` from the issues) Update the `openminion` package to expose a supported writer for durable memory records, such as `runtime.memory.write_record(record)` and `runtime.memory.list(...)`, and document them. | TRIAGED (VERIFIED, score=0.96) — Ready for targeted fix PR. Split, held for review: #1151. |
+| `docs_and_dx` | **P3 (evidence score -1: repro in #1159 +1, docs cluster -2, voted P2 +0; voted P2 3/3)** | `docs/` | [#1159](https://github.com/openminion/openminion/issues/1159) | (miner vote; names `operator_admission_command` from the issues) Update the `operator_admission_command` in `tools/skill/url_ingest.py` to include verification evidence when the skill lacks a verification section. | TRIAGED (VERIFIED, score=0.98) — Ready for targeted fix PR. |
 
 ## Claims
 
 ### 1. `cluster-providers_and_llm` — **VERIFIED** (agreement `0.79`, `3 miners, score=0.79, retried=False`)
-The OpenMinion SDK leaks Gemma 4 tool calls in subagent runs due to lack of detection and parsing for its native call syntax, and the Cortensor provider incorrectly reports a configured session when no session_id is set.
-- Request IDs: `chatcmpl-dd8064fc-347b-402c-951a-4d3777ebf971, chatcmpl-04e33e06-378c-4a04-8624-251139bf5dd4, chatcmpl-18fd0770-b719-423f-a3cf-15df6115916e` | Approval: `not_needed`
+Issues include JSON parsing errors due to unexpected tool names, closure gate invalid structured output, IPv6 NO_PROXY entry crashes, and Gemma 4 tool calls not being parsed correctly in subagent runs.
+- Request IDs: `chatcmpl-cfcef72b-2100-43ae-b440-b602ace56b82, chatcmpl-a00b9e5e-c0fa-4e8d-a82c-3afebee4c8b2, chatcmpl-aadfe372-d60f-4fca-add1-5c5e328ff992` | Approval: `not_needed`
 
-### 2. `cluster-cli_and_doctor` — **UNVERIFIED** (agreement `0.66`, `3 miners, score=0.66, retried=True`)
-[UNVERIFIED] The 'cli_and_doctor' subsystem has issues with the CLI commands and database interactions, including a crash on fresh config and incorrect verification reports.
-- Request IDs: `chatcmpl-e0a3bb30-96c9-4bf6-a652-2a263fa39549, chatcmpl-86df5b01-4a90-4ff1-a58b-3b0a84a71a40, chatcmpl-dbf70283-7508-4dc6-95b7-b772d75effa6` | Approval: `deny`
+### 2. `cluster-providers_and_llm-2` — **VERIFIED** (agreement `1.00`, `3 miners, score=1.00, retried=False`)
+The Cortensor provider incorrectly reports a configured session when no session ID is set due to a default value of 1 in the provider configuration, as detailed in issue 1133.
+- Request IDs: `chatcmpl-7dbd5df8-d1ca-4c85-ae0c-a2a07a444b99, chatcmpl-5f2f143c-a5c1-4d3f-97e3-23780e7ed40a, chatcmpl-59f68877-78cb-4191-977f-b5a48d424f61` | Approval: `not_needed`
+
+### 3. `cluster-cli_and_doctor` — **VERIFIED** (agreement `0.98`, `3 miners, score=0.98, retried=False`)
+The cli_and_doctor subsystem has an issue with the openminion import claude-code dry-run planner (issue #1121).
+- Request IDs: `chatcmpl-8e9bd3ab-a2a2-4cc4-975d-cfdc699ee091, chatcmpl-3eaf70ca-56bd-4d8d-a2ed-90117e744136, chatcmpl-ae955f02-924b-4551-af3b-a333601afab6` | Approval: `not_needed`
+
+### 4. `cluster-config_and_storage` — **VERIFIED** (agreement `0.97`, `3 miners, score=0.97, retried=False`)
+The config and storage subsystem exhibits issues where Agent output coercion fails on complex prose containing JSON or tool envelopes (#1168), and Agent runs cause unbounded growth of backup files in storage (#1125).
+- Request IDs: `chatcmpl-b6868f2e-65a7-478b-8b44-89af062ff11a, chatcmpl-7f069bc1-0d6a-4549-831b-2e8e5632ef02, chatcmpl-d2f7e7fb-94f3-4228-b79d-309547457083` | Approval: `not_needed`
+
+### 5. `cluster-tools_and_security` — **VERIFIED** (agreement `0.96`, `3 miners, score=0.96, retried=False`)
+Issues in the tools subsystem include double execution of handlers (1150), loss of failure paths and incorrect result reporting (1137), failure to bind self for instance methods (1131), and silent escalation of unvalidated min_scope strings (1124).
+- Request IDs: `chatcmpl-a285f00f-a1fe-44d3-b58e-52037ab7be54, chatcmpl-0ee6e652-31b9-4d2d-bb2d-1c073cf7e274, chatcmpl-8f449ddc-faf9-42d4-825c-949eed396b92` | Approval: `not_needed`
+
+### 6. `cluster-memory_and_runtime` — **VERIFIED** (agreement `0.96`, `3 miners, score=0.96, retried=False`)
+The OpenMinion SDK lacks a documented Python API for durable memory records, and there are issues with memory blocks and tool recording.
+- Request IDs: `chatcmpl-7508cd5b-91e4-4ba7-8764-3388c03b1229, chatcmpl-56cbf7a4-e05b-43ef-9e51-c492577eeab9, chatcmpl-bad479a7-48f0-4b6b-9aaf-687373b3a223` | Approval: `not_needed`
+
+### 7. `cluster-memory_and_runtime-2` — **UNVERIFIED** (agreement `0.20`, `3 miners, score=0.20, retried=True`)
+[UNVERIFIED] The `subagent` function in `openminion/api/handoff.py` incorrectly freezes the absolute deadline into a relative timeout at construction, causing subsequent runs to ignore the deadline.
+- Request IDs: `chatcmpl-59f225af-08b7-4cfa-b6cc-580c72fc625a, chatcmpl-b6a7c244-16e5-4e8b-aeb4-04a01ff0be67-split, chatcmpl-73954738-f876-47d4-a3e2-69f26f986389-split` | Approval: `deny`
 - Attached Miner Outputs:
-  - `local-standin-m1` (`mlx-community/Qwen2.5-VL-7B-Instruct-8bit`, `local_standin`, `chatcmpl-e0a3bb30-96c9-4bf6-a652-2a263fa39549`): {
-  "label": "cli_and_doctor",
-  "issues": [1121, 1103, 1098, 1097, 1089],
-  "summary": "CLI commands for storage verification, agent listing, and model information are experiencing issues with database operations and command behavior, impacting user experience and data integrity.",
-  "priority": "P2",
-  "next_action": "Update `src/openminion/cli/commands/agent/control.py` to ensure `AgentRegistryStore` runs migrations when the store is opened."
-}
-  - `local-standin-m2` (`mlx-community/gemma-4-e4b-it-8bit`, `local_standin`, `chatcmpl-86df5b01-4a90-4ff1-a58b-3b0a84a71a40`): {"label": "cli_and_doctor", "issues": [1103, 1097], "summary": "The CLI subsystem exhibits operational errors on fresh configurations and incorrectly reports database verification status in issues 1103 and 1097.", "priority": "P2", "next_action": "migrate_database(database_path)"}
-  - `local-standin-m3` (`mlx-community/Qwen3-8B-4bit`, `local_standin`, `chatcmpl-dbf70283-7508-4dc6-95b7-b772d75effa6`): {"label": "cli_and_doctor", "issues": [1121, 1103, 1098, 1097, 1089], "summary": "The 'cli_and_doctor' subsystem has issues with the CLI commands and database interactions, including a crash on fresh config and incorrect verification reports.", "priority": "P1", "next_action": "Update the database migration logic in registry_store.py to ensure migrations are run on store initialization."}
-
-### 3. `cluster-config_and_storage` — **VERIFIED** (agreement `0.96`, `3 miners, score=0.96, retried=False`)
-The storage subsystem causes unbounded growth of `.bak/` directories because Agent runs snapshot policy.db and authored_tools/store.sqlite even when the schema is at head (1125).
-- Request IDs: `chatcmpl-e01a2f16-6603-4fc0-9100-0b14880aac57, chatcmpl-bd82fae3-45f0-4b7e-8560-3eed95f8e491, chatcmpl-2acf98ef-7297-4759-be96-c399b2643157` | Approval: `not_needed`
-
-### 4. `cluster-tools_and_security` — **VERIFIED** (agreement `0.97`, `3 miners, score=0.97, retried=False`)
-The tools subsystem has issues related to execution path loss (1137), incorrect instance method binding (1131), silent scope escalation from lowercase strings (1124), JSON coercion failures for optional arguments (1116), and silent risk downgrades from misspelled scope strings (1105).
-- Request IDs: `chatcmpl-2fb99c3c-fdfe-4036-8c26-7429b7bdd1ef, chatcmpl-8fbbca16-a7f5-4807-863e-16431b72bc84, chatcmpl-f1d729a2-8142-4426-9094-de5f27b934af` | Approval: `not_needed`
-
-### 5. `cluster-memory_and_runtime` — **UNVERIFIED** (agreement `0.85`, `3 miners, score=0.85, retried=True`)
-[UNVERIFIED] Issues #1147, #1138, and #1134 in the OpenMinion SDK pertain to memory and runtime functionality, with #1147 involving a validation issue in `_normalize_finalization_status_response()`, #1138 addressing bundle import/export conflicts, and #1134 highlighting a lack of context manager support for `APIRuntime`.
-- Request IDs: `chatcmpl-3ded5f8e-e312-42e8-9aec-25fe855e4b71, chatcmpl-a90b6586-dffd-46d7-884c-12638d5a9932, chatcmpl-3cbb7e67-30c8-4abd-a151-06d5de0e0cb3` | Approval: `deny`
-- Attached Miner Outputs:
-  - `local-standin-m1` (`mlx-community/Qwen2.5-VL-7B-Instruct-8bit`, `local_standin`, `chatcmpl-3ded5f8e-e312-42e8-9aec-25fe855e4b71`): {
+  - `local-standin-m1` (`mlx-community/Qwen2.5-VL-7B-Instruct-8bit`, `local_standin`, `chatcmpl-59f225af-08b7-4cfa-b6cc-580c72fc625a`): {
   "label": "memory_and_runtime",
-  "issues": [1147, 1138, 1134],
-  "summary": "Issues #1147, #1138, and #1134 in the OpenMinion SDK pertain to memory and runtime functionality, with #1147 involving a validation issue in `_normalize_finalization_status_response()`, #1138 addressing bundle import/export conflicts, and #1134 highlighting a lack of context manager support for `APIRuntime`.",
+  "issues": [1151],
+  "summary": "The `subagent` function in `openminion/api/handoff.py` incorrectly freezes the absolute deadline into a relative timeout at construction, causing subsequent runs to ignore the deadline.",
   "priority": "P2",
-  "next_action": "Add `__enter__` and `__exit__` methods to `APIRuntime` in `src/openminion/api/runtime.py`."
+  "next_action": "Update the `subagent` function to correctly handle and pass the absolute deadline to each run."
 }
-  - `local-standin-m2` (`mlx-community/gemma-4-e4b-it-8bit`, `local_standin`, `chatcmpl-a90b6586-dffd-46d7-884c-12638d5a9932`): {"label": "memory_and_runtime", "issues": [1138, 1134], "summary": "Memory portability issues exist where `conflict_mode=\"supersede\"` fails to supersede records and a full export drops candidates (1138), and `APIRuntime` lacks context manager support despite `Agent` having it (1134).", "priority": "P2", "next_action": "Add __enter__ (returns self) and __exit__ (calls close()) to src/openminion/api/runtime.py"}
-  - `local-standin-m3` (`mlx-community/Qwen3-8B-4bit`, `local_standin`, `chatcmpl-3cbb7e67-30c8-4abd-a151-06d5de0e0cb3`): {"label": "memory_and_runtime", "issues": [1147, 1145, 1143, 1138, 1134], "summary": "The 'memory_and_runtime' subsystem has issues with tool call validation, model metadata reporting, bundle import/export conflicts, and context manager support, all affecting runtime behavior and data integrity.", "priority": "P2", "next_action": "Implement `__enter__` and `__exit__` in `APIRuntime` to support context manager protocol as seen in `Agent`"}
+  - `local-standin-m2-injected` (`mlx-community/gemma-4-e4b-it-8bit`, `injected_fault`, `chatcmpl-b6a7c244-16e5-4e8b-aeb4-04a01ff0be67-split`): {"label": "ci_and_release", "issues": [1151], "summary": "Issue #1151 is an unrelated Windows UTF-8 BOM JSON decoder crash in legacy provider migration parsing."}
+  - `local-standin-m3-injected` (`mlx-community/Qwen3-8B-4bit`, `injected_fault`, `chatcmpl-73954738-f876-47d4-a3e2-69f26f986389-split`): {"label": "tools_and_security", "issues": [1151], "summary": "Issue #1151 solely concerns workspace trust defaults and read-only path confinement during bare CLI startup outside a git worktree."}
 
-### 6. `cluster-docs_and_dx` — **VERIFIED** (agreement `0.97`, `3 miners, score=0.97, retried=False`)
-The docs_and_dx subsystem has issues with documentation accuracy and missing context for commands and metadata, affecting user experience and reliability.
-- Request IDs: `chatcmpl-8c23af86-e973-461e-81b7-2c6af2f9b660, chatcmpl-097f9e44-e964-43d7-891a-deec66bcf9f8, chatcmpl-0d360949-5376-4515-95c6-dd83c67b16b1` | Approval: `not_needed`
+### 8. `cluster-memory_and_runtime-3` — **VERIFIED** (agreement `0.98`, `3 miners, score=0.98, retried=False`)
+Issues include missing context-manager protocol in APIRuntime (#1134), incorrect bundle import (#1132), ambiguous run status (#1130), document embedding failure (#1129), and truncated object content (#1126).
+- Request IDs: `chatcmpl-486b803a-6947-47d1-bda9-0e19705ac880, chatcmpl-66f2709a-a238-4a37-a8df-3da5c0eef902, chatcmpl-92f9c4de-f250-4cdf-8970-35c1e4ee59b0` | Approval: `not_needed`
 
-### 7. `issue-1141` — **UNVERIFIED** (agreement `0.20`, `3 miners, score=0.20, retried=True`)
-[UNVERIFIED] Issue #1141 reports that subagent runs on Gemma 4 return raw tool-call markup instead of the answer, leading to data leakage in 3 out of 3 runs.
-- Request IDs: `chatcmpl-1e3fd65b-4ce2-4b33-bd0e-e11d22b060b1, chatcmpl-3129172c-eb6e-4132-82db-dac5a6e6b6c1-split, chatcmpl-9f597701-f964-41ee-8ad7-a82cf5e42ebc-split` | Approval: `deny`
-- Attached Miner Outputs:
-  - `local-standin-m1` (`mlx-community/Qwen2.5-VL-7B-Instruct-8bit`, `local_standin`, `chatcmpl-1e3fd65b-4ce2-4b33-bd0e-e11d22b060b1`): {
-  "label": "tools_and_security",
-  "issues": [1141],
-  "summary": "Issue #1141 reports that subagent runs on Gemma 4 return raw tool-call markup instead of the answer, leading to data leakage in 3 out of 3 runs.",
-  "priority": "P2",
-  "next_action": "Update the subagent function to properly parse and respond to tool calls."
-}
-  - `local-standin-m2-injected` (`mlx-community/gemma-4-e4b-it-8bit`, `injected_fault`, `chatcmpl-3129172c-eb6e-4132-82db-dac5a6e6b6c1-split`): {"label": "docs_and_dx", "issues": [1141], "summary": "Issue #1141 is an unrelated Windows UTF-8 BOM JSON decoder crash in legacy provider migration parsing."}
-  - `local-standin-m3-injected` (`mlx-community/Qwen3-8B-4bit`, `injected_fault`, `chatcmpl-9f597701-f964-41ee-8ad7-a82cf5e42ebc-split`): {"label": "ci_and_release", "issues": [1141], "summary": "Issue #1141 solely concerns workspace trust defaults and read-only path confinement during bare CLI startup outside a git worktree."}
+### 9. `cluster-memory_and_runtime-4` — **VERIFIED** (agreement `0.99`, `3 miners, score=0.99, retried=False`)
+The Agent(output_type=...) in openminion==0.1.25 discards run metadata on AgentOutputValidationError due to validation failing before AgentRunResult is built.
+- Request IDs: `chatcmpl-b116677d-bc1d-42d8-b59e-6dccbc3b7de1, chatcmpl-26b71dc9-877c-496f-8f71-5e427a3cbe5d, chatcmpl-c2ba4dc4-0fed-45b2-bea4-3e2d5e191c01` | Approval: `not_needed`
 
-### 8. `issue-1133` — **VERIFIED** (agreement `0.97`, `3 miners, score=0.97, retried=False`)
-Issue #1133 reports that the Cortensor provider uses a default session_id=1, causing the doctor session probe to pass even when the config is unconfigured.
-- Request IDs: `chatcmpl-3cbb5d7b-09ad-4485-b3c6-fbe91cd97a66, chatcmpl-1265c6c4-7387-41c1-9588-0fa02928c601, chatcmpl-0bbc6efb-1399-4bd1-bfe8-440ee14fad5a` | Approval: `not_needed`
-
-### 9. `issue-1121` — **VERIFIED** (agreement `0.99`, `3 miners, score=0.99, retried=False`)
-Issue #1121 proposes adding a `openminion import claude-code --dry-run` planner to read a user's accumulated changes in Claude Code without performing any actual import, providing a migration plan.
-- Request IDs: `chatcmpl-b1295a18-24c0-4e5f-8c36-b25d6517e454, chatcmpl-d392134e-3fca-4adf-909d-66ec073df05d, chatcmpl-997990a3-aa5b-480c-b05d-f19e068daec7` | Approval: `not_needed`
-
-### 10. `issue-1103` — **UNVERIFIED** (agreement `0.60`, `3 miners, score=0.60, retried=True`)
-[UNVERIFIED] Issue #1103 reports that the openminion agent list exits with an OperationalError: no such table: daemon_registry when run with a fresh configuration.
-- Request IDs: `chatcmpl-54c0b1fe-dd09-4fe1-a985-d278418d0bd4, chatcmpl-ef442d6c-257a-4789-8a24-1008ae3c0123, chatcmpl-4241f1c1-c1eb-4775-bd21-fd87ed348c7d` | Approval: `deny`
-- Attached Miner Outputs:
-  - `local-standin-m1` (`mlx-community/Qwen2.5-VL-7B-Instruct-8bit`, `local_standin`, `chatcmpl-54c0b1fe-dd09-4fe1-a985-d278418d0bd4`): {
-  "label": "memory_and_runtime",
-  "issues": [1103],
-  "summary": "Issue #1103 reports that the openminion agent list command exits with an OperationalError due to a missing 'daemon_registry' table in a fresh configuration, impacting the agent's ability to list available agents.",
-  "priority": "P2",
-  "next_action": "Update the agent list command to handle the absence of the 'daemon_registry' table in fresh configurations."
-}
-  - `local-standin-m2` (`mlx-community/gemma-4-e4b-it-8bit`, `local_standin`, `chatcmpl-ef442d6c-257a-4789-8a24-1008ae3c0123`): {"label": "config_and_storage", "issues": [1103], "summary": "Issue #1103 reports that the openminion agent list exits with an OperationalError: no such table: daemon_registry when run with a fresh configuration.", "priority": "P1", "next_action": "migrate the database schema in the relevant initialization function"}
-  - `local-standin-m3` (`mlx-community/Qwen3-8B-4bit`, `local_standin`, `chatcmpl-4241f1c1-c1eb-4775-bd21-fd87ed348c7d`): {"label": "config_and_storage", "issues": [1103], "summary": "OpenMinion issue #1103 reports that the agent list exits with code 1 on a fresh config due to an OperationalError caused by the missing 'daemon_registry' table.", "priority": "P1", "next_action": "Check the database initialization process in the config_and_storage module to ensure the 'daemon_registry' table is created on startup."}
+### 10. `cluster-docs_and_dx` — **VERIFIED** (agreement `0.98`, `3 miners, score=0.98, retried=False`)
+The `skill.ingest` command prints an admission command that fails due to missing verification evidence, despite the skill lacking a verification section.
+- Request IDs: `chatcmpl-2303f02c-28ea-4587-9bea-3591e731cdb4, chatcmpl-a5b89f26-6b10-4eb8-95f8-a3c821a79f3f, chatcmpl-152509ce-1c16-40ab-800f-1e5e87eb8ce4` | Approval: `not_needed`
