@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fill every number in the docs from the evidence files and the code.
 
-    python scripts/gen_docs.py           # rewrite README, STATUS, BUILDING_BLOCKS_TESTED, the patch docs, docs/index.html
+    python scripts/gen_docs.py           # rewrite README, STATUS, BUILDING_BLOCKS_TESTED, the patch docs, docs/index.html, the tworun README
     python scripts/gen_docs.py --check   # exit 1 if any doc drifted from the evidence
 
 Sources: evidence/run.jsonl, evidence/sdk_events.json, evidence/digest.json, the live-local-* run
@@ -293,14 +293,87 @@ def block_split(main) -> str:
 
 # ---------------------------------------------------------------- render
 
+def _events(folder: Path) -> list[dict]:
+    return json.loads((folder / "sdk_events.json").read_text())["events"]
+
+
+def _first(events: list[dict], name: str) -> dict:
+    return next(e for e in events if e.get("event", e.get("type")) == name)
+
+
+def _tworun() -> dict:
+    """Facts for the two-run memory test, read from run1 (digest.md, sdk_events.json) and run2 (full output)."""
+    r1, r2 = EV / "live-local-tworun" / "run1", EV / "live-local-tworun" / "run2"
+    d1, d2 = (r1 / "digest.md").read_text(), (r2 / "digest.md").read_text()
+    dj2 = json.loads((r2 / "digest.json").read_text())
+    ev1, ev2 = _events(r1), _events(r2)
+    counts = re.search(r"\*\*Counts:\*\* `(\d+)` claims \| `(\d+)` VERIFIED \| `(\d+)` UNVERIFIED", d1)
+    changed = re.search(r"\*\*Changed since last run \(`(%s)`\):\*\* (.*)$" % SID, d2, re.M)
+    models = list(dict.fromkeys(re.findall(r"-> `([^`]+)`", d2.split("\n\n")[0] + "\n" + next(
+        (ln for ln in d2.splitlines() if "Miner Roster" in ln), ""))))
+    plan = json.loads(next((r2 / "sessions" / dj2["session_id"]).glob("plan.json")).read_text())
+
+    def fail(events):
+        e = next((x for x in events if str(x.get("event", "")).startswith("claim_summary.retry_after_")), None)
+        kind = "provider error" if e and e["event"].endswith("provider_error") else "output-validation error"
+        code = re.search(r"ProviderError: (\w+)", e["reason"]) if e else None
+        return kind + (f" (`{code.group(1)}`)" if code else "")
+
+    return {
+        "date": re.search(r"\*\*Generated:\*\* `(%s)" % DATE, d1).group(1),
+        "sid1": re.search(r"\*\*Session ID:\*\* `(%s)`" % SID, d1).group(1), "sid2": dj2["session_id"],
+        "n1": int(counts.group(1)), "v1": int(counts.group(2)), "u1": int(counts.group(3)),
+        "held1": len(_first(ev1, "claims.held_for_review")["claims"]),
+        "models": models, "source": plan["issue_source"],
+        "loaded": _first(ev2, "memory.loaded"), "saved1": _first(ev1, "memory.saved"),
+        "overridden": [c["claim_id"] for c in dj2["claims"] if c["status"] == "OVERRIDDEN"],
+        "v2": dj2["verified_count"], "n2": dj2["total_claims"],
+        "changed_ids": changed.group(2).count("->") if changed else 0,
+        "changed_sid": changed.group(1) if changed else "", "fail1": fail(ev1), "fail2": fail(ev2),
+        "probe": all(_first(ev, "diagnostics.probe").get("status") == "ok" for ev in (ev1, ev2)),
+    }
+
+
+def tworun_readme(t: dict) -> str:
+    ov = ", ".join(f"`{c}`" for c in t["overridden"])
+    return f"""# Two back-to-back local runs ({t['date']})
+
+Local run on our own machine with three different local open models (`--backend local`), not the live Cortensor router.
+Issues come from the live read-only GitHub API (`source: {t['source']}` in each session's plan).
+Each miner slot is its own server and model: {", ".join(f"`{m}`" for m in t['models'])}.
+Before each run the harness checked three distinct served models, a real load time on each, and that no call had identical outputs in all three slots.
+
+Run 1 (`{t['sid1']}`) starts with no memory bundle and answers the per-claim gate with `deny`:
+`gated_verified_digest.md` gets the {t['v1']} VERIFIED claims, and the {t['held1']} split claim(s) go to `held_claims.md` (`claims.held_for_review`), never shown as VERIFIED. It saves a bundle (`memory.saved`, {t['saved1']['claim_statuses']} claim statuses).
+Run 2 (`{t['sid2']}`) loads it (`memory.loaded`, prior session `{t['loaded']['prior_session']}`) and answers with `allow_once`.
+Its {t['n2']} rows are all written; its {len(t['overridden'])} split claim(s) ({ov}) are stamped
+`OVERRIDDEN: operator allow_once, not consensus-verified`, never `VERIFIED`.
+Its digest.md lists the claims whose status changed since run 1 ("Changed since last run", {t['changed_ids']} cluster(s)).
+In run 1 the claim-summary step failed on an {t['fail1']} and the gate ran directly (`claim_summary.direct_gate_after_summary_failure`); in run 2 the first summary try failed on a {t['fail2']}, then the same direct gate ran.
+`diagnostics.probe` reports `ok` in {"both runs" if t['probe'] else "NOT ALL runs"}.
+Run 1 keeps its sdk_events.json, digest.md and the two gate files; run 2 keeps the full output.
+The only edit after the runs: the absolute output path was rewritten to the repo-relative path. Model text is untouched.
+
+Generated by `scripts/gen_docs.py` from the files in `run1/` and `run2/`; `--check` fails if this file drifts from them.
+"""
+
+
 def facts() -> dict:
     main = _run(EV)
     return {"main": main, "write": _run(EV / "live-local-gated-write"),
-            "resume": _run(EV / "live-local-resume"), "tests": _tests()}
+            "resume": _run(EV / "live-local-resume"), "tests": _tests(), "tworun": _tworun(),
+            "clean": _clean_clone()}
+
+
+def _clean_clone() -> dict:
+    text = (EV / "clean-clone-timing.txt").read_text()
+    pick = lambda pat: re.search(pat, text, re.M).group(1)  # noqa: E731
+    return {"date": pick(r"^# .*\((%s)\)" % DATE), "python": pick(r"^python_selected: Python (\S+)"),
+            "wall": pick(r"^wall_time: ([\d.]+)s"), "exit": pick(r"^exit_code: (\d+)"), "passed": pick(r"(\d+) passed")}
 
 
 def _subs(f) -> dict[str, list[tuple[str, str]]]:
-    m, w, r, t = f["main"], f["write"], f["resume"], f["tests"]
+    m, w, r, t, cc = f["main"], f["write"], f["resume"], f["tests"], f["clean"]
     disp, fb = m["events"]["handoff.dispatched"], m["events"]["handoff.parent_direct"]
     first = next(e for e in m["sdk"]["events"] if e.get("event", e.get("type")) == "handoff.dispatched")
     grant = next(e["grant_id"] for e in w["sdk"]["events"]
@@ -341,6 +414,12 @@ def _subs(f) -> dict[str, list[tuple[str, str]]]:
             (r"^Last verified: `[^`]+`(?: \(date of the last `\./scripts/verify\.sh`, from `evidence/verify_run\.txt`\))?", f"Last verified: `{t['date']}` (date of the last `./scripts/verify.sh`, from `evidence/verify_run.txt`)"),
             (rf"headline local run `{SID}`", f"headline local run `{m['sid']}`"),
             (rf"`handoff\.dispatched` in run `{SID}`", f"`handoff.dispatched` in run `{m['sid']}`"),
+            (rf"`handoff\.dispatched` in `{SID}`", f"`handoff.dispatched` in `{m['sid']}`"),
+            (r"^- \*\*Clean-Clone README Test.*\n  - .*$",
+             f"- **Clean-Clone README Test (`./scripts/verify.sh` on a fresh clone, {cc['date']}):**\n"
+             f"  - Python {cc['python']}, `{cc['passed']} passed`, exit `{cc['exit']}`, wall time `{cc['wall']}s` "
+             "([evidence/clean-clone-timing.txt](evidence/clean-clone-timing.txt)); offline router/local path, "
+             "`--backend portal` not timed on a clean clone."),
         ],
         "BUILDING_BLOCKS_TESTED.md": common + [
             (r"all `\d+` claims with `\d+` duplicate `claim_id`s \(`\d+` VERIFIED, `\d+` UNVERIFIED\)",
@@ -501,6 +580,22 @@ def _fill_block(text: str, name: str, body: str) -> tuple[str, bool]:
     return pat.sub(lambda _mo: filled, text, count=1), True
 
 
+def index_header(html: str, m: dict) -> tuple[str, list[str]]:
+    """Subtitle session id and the five metric tiles of docs/index.html, from the headline run."""
+    problems = []
+    html, n = re.subn(rf'(OpenMinion 0\.1\.26 agent · Session <span class="mono">){SID}(</span>)',
+                      lambda mo: mo.group(1) + m["sid"] + mo.group(2), html, count=1)
+    if n == 0:
+        problems.append("docs/index.html: no subtitle with the session id. Fix: restore the 'Session <span class=\"mono\">' line")
+    for label, key in (("Claims Processed", "n"), ("Verified", "V"), ("Unverified \\(Split\\)", "U"),
+                       ("Fallback", "F"), ("Timeout", "T")):
+        html, n = re.subn(rf'(<div class="metric-label">{label}</div>\s*<div class="metric-val"[^>]*>)\d+(</div>)',
+                          lambda mo, key=key: mo.group(1) + str(m[key]) + mo.group(2), html, count=1)
+        if n == 0:
+            problems.append(f"docs/index.html: no metric tile '{label}'. Fix: restore the tile")
+    return html, problems
+
+
 def render() -> tuple[dict[str, str], list[str]]:
     f = facts()
     out, problems = {}, []
@@ -521,8 +616,11 @@ def render() -> tuple[dict[str, str], list[str]]:
     html = (ROOT / "docs" / "index.html").read_text()
     data = _miner_ids(re.search(r'<script id="quorum-data" type="application/json">(.*?)</script>',
                                 (EV / "workbench.html").read_text(), re.S).group(1))
-    out["docs/index.html"] = re.sub(r'(<script id="quorum-data" type="application/json">).*?(</script>)',
-                                    lambda mo: mo.group(1) + data + mo.group(2), html, count=1, flags=re.S)
+    html = re.sub(r'(<script id="quorum-data" type="application/json">).*?(</script>)',
+                  lambda mo: mo.group(1) + data + mo.group(2), html, count=1, flags=re.S)
+    out["docs/index.html"], bad = index_header(html, f["main"])
+    problems += bad
+    out["evidence/live-local-tworun/README.md"] = tworun_readme(f["tworun"])
     return out, problems
 
 

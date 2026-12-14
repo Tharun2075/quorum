@@ -43,3 +43,36 @@ def test_readme_body_cap_edit_fails_check(tmp_path: Path) -> None:
     assert cap != "600"
     readme.write_text(edited)
     assert _check(root).returncode == 1
+
+
+def _drift(tmp_path: Path, rel: str, pattern: str, repl) -> None:
+    root = _copy(tmp_path)
+    assert _check(root).returncode == 0
+    path = root / rel
+    edited, n = re.subn(pattern, repl, path.read_text(), count=1)
+    assert n == 1, f"pattern not found in {rel}"
+    path.write_text(edited)
+    r = _check(root)
+    assert r.returncode == 1 and "DRIFT" in r.stdout
+
+
+def test_index_html_session_header_edit_fails_check(tmp_path: Path) -> None:
+    _drift(tmp_path, "docs/index.html", r'(Session <span class="mono">)[^<]+', r"\1quorum-0000000000")
+
+
+def test_index_html_metric_edit_fails_check(tmp_path: Path) -> None:
+    _drift(tmp_path, "docs/index.html", r'(Claims Processed</div>\s*<div class="metric-val">)\d+',
+           lambda m: m.group(1) + "99")
+
+
+def test_status_clean_clone_line_edit_fails_check(tmp_path: Path) -> None:
+    _drift(tmp_path, "STATUS.md", r"`(\d+) passed`, exit", lambda m: f"`{int(m.group(1)) + 1} passed`, exit")
+
+
+def test_status_waiting_on_edit_fails_check(tmp_path: Path) -> None:
+    _drift(tmp_path, "STATUS.md", r"(\(`)(\d+)(` `handoff\.dispatched` in `)[^`]+", r"\g<1>\2\g<3>quorum-0000000000")
+
+
+def test_tworun_readme_edit_fails_check(tmp_path: Path) -> None:
+    _drift(tmp_path, "evidence/live-local-tworun/README.md", r"Run 1 \(`quorum-[0-9a-f]+`\)",
+           "Run 1 (`quorum-0000000000`)")
