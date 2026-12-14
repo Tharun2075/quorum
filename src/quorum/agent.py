@@ -98,6 +98,9 @@ def _build_portable_runtime_config(
     # local model whose server returns OpenAI tool_calls (e.g. Qwen3 on mlx_lm.server).
     tool_strategy = os.environ.get("QUORUM_TOOL_CALL_STRATEGY", "").strip().lower() or "fallback"
     openai_cfg["tool_call_strategy"] = tool_strategy
+    # mlx_lm.server stops every reply at 512 tokens unless the request asks for more; a cut-off tool call
+    # comes back unparsable and OpenMinion reports EMPTY_PROVIDER_RESPONSE.
+    openai_cfg["max_tokens"] = int(os.environ.get("QUORUM_LOCAL_MAX_TOKENS", "") or 2048)
 
     agents = raw.setdefault("agents", {})
     quorum_agent = agents.setdefault("quorum", {})
@@ -785,18 +788,25 @@ def _make_write_approval_callback(
     pctx: dict[str, Any],
     decisions: list[dict[str, Any]],
     expected_args: dict[str, Any],
+    prepared_digests: dict[str, str] | None = None,
 ) -> Callable[[str, dict[str, Any], str], bool]:
     """OpenMinion approval_callback(tool_name, args, approval_id) -> bool, decided by PolicyCtl and consensus status.
 
-    Approves at most once, and only the exact write the agent prepared (same filename and content).
+    Approves at most once, and only the exact write the gate prepared (same filename and content). A call
+    that names the file and leaves content empty resolves to the prepared digest, as the tool does.
     """
 
     def _approve(tool_name: str, args: dict[str, Any], approval_id: str) -> bool:
         inv = {"tool": tool_name, "method": tool_name, "args": dict(args)}
         policy = runtime.action_policy.check(inv, pctx)
+        resolved = dict(args)
+        if not resolved.get("content") and prepared_digests:
+            prepared = prepared_digests.get(Path(str(resolved.get("filename", ""))).name)
+            if prepared is not None:
+                resolved["content"] = prepared
         approved = (
             tool_name == "write_issue_digest"
-            and dict(args) == expected_args
+            and resolved == expected_args
             and policy.decision in {"REQUIRE_CONFIRM", "ALLOW"}
             and not any(d["approved"] for d in decisions)
             and bool(_gate_rows(records)[0])
@@ -824,6 +834,7 @@ def _run_claim_summary_step(
     sdk_events: list[dict[str, Any]],
     sdk_turn_summary: dict[str, Any],
     approval_records: list[dict[str, Any]],
+    prepared_digests: dict[str, str] | None = None,
 ) -> None:
     """Summarise the claims through Agent(output_type=IssueClusterSummary) with an approval_callback gate.
 
@@ -846,13 +857,19 @@ def _run_claim_summary_step(
             "claims": [{"claim_id": r.claim_id, "status": r.status} for r in held_rows],
         })
     write_args = {"filename": GATED_DIGEST_FILENAME, "content": gated_content}
+    # The agent names the file; the tool writes the digest built here from the verified rows, so a small
+    # local model never has to retype the whole digest inside its tool call.
+    prepared = prepared_digests if prepared_digests is not None else {}
+    prepared[GATED_DIGEST_FILENAME] = gated_content
     inv = {"tool": "write_issue_digest", "method": "write_issue_digest", "args": write_args}
     pctx = {"agent_id": "quorum", "session_id": sid}
     policy_decision = runtime.action_policy.check(inv, pctx)
     sdk_turn_summary["approval_gate_exercised"] = True
+    sdk_turn_summary["digest_written_by"] = "direct_gate_no_model"
     decisions: list[dict[str, Any]] = []
     approve = _make_write_approval_callback(
-        runtime=runtime, records=records, pctx=pctx, decisions=decisions, expected_args=write_args
+        runtime=runtime, records=records, pctx=pctx, decisions=decisions, expected_args=write_args,
+        prepared_digests=prepared,
     )
     approval_id = (
         policy_decision.approval_id
@@ -867,7 +884,8 @@ def _run_claim_summary_step(
             name="claim_summary",
             session_id=sid,
             instructions=(
-                "Call write_issue_digest exactly once with the filename and content you are given. "
+                "Call write_issue_digest exactly once with only the filename you are given (leave content "
+                "out: the tool writes the digest prepared from the verified rows). "
                 "Then return ONLY a single raw JSON object matching IssueClusterSummary with keys: "
                 "cluster_name (string), issue_numbers (list of ints), headline (string), "
                 "key_theme (string), recommended_action (string)." + _think_off()
@@ -876,7 +894,7 @@ def _run_claim_summary_step(
             tools=["write_issue_digest"],
             forced_tools=["write_issue_digest"],
         )
-        message = json.dumps({"write_issue_digest": write_args, "claims": [
+        message = json.dumps({"write_issue_digest": {"filename": GATED_DIGEST_FILENAME}, "claims": [
             {"claim_id": r.claim_id, "cluster": r.cluster_name, "status": r.status,
              "issue_numbers": r.issue_numbers, "text": r.agreed_text}
             for r in records
@@ -899,12 +917,25 @@ def _run_claim_summary_step(
                     "" if isinstance(getattr(result, "output", None), IssueClusterSummary)
                     else "output is not an IssueClusterSummary"
                 )
-            if attempt == 2 or not reject_reason.startswith("output_validation"):
+            if attempt == 2 or not reject_reason:
                 break
-            # One retry that shows the model its own validation error; the write args stay ours.
-            sdk_events.append({"event": "claim_summary.retry_after_validation_error", "reason": reject_reason})
-            message = json.dumps({"previous_reply_rejected": reject_reason, **json.loads(message)},
-                                 ensure_ascii=True)
+            # One retry with a stricter instruction that shows the model why its reply failed; the write args stay ours.
+            sdk_events.append({
+                "event": "claim_summary.retry_after_validation_error" if reject_reason.startswith("output_validation")
+                else "claim_summary.retry_after_provider_error",
+                "reason": reject_reason,
+            })
+            if gated_target.exists():
+                gated_target.unlink()
+            message = json.dumps({
+                "previous_reply_rejected": reject_reason,
+                "retry_instruction": (
+                    "Make exactly one tool call: write_issue_digest with arguments "
+                    f'{{"filename": "{GATED_DIGEST_FILENAME}"}} and nothing else. After the tool result, reply '
+                    "with only the IssueClusterSummary JSON object: no prose, no code fences."
+                ),
+                **json.loads(message),
+            }, ensure_ascii=True)
         approved = bool(decisions) and all(d["approved"] for d in decisions)
         # A failed summary (malformed JSON, empty reply, timeout) is rejected and recorded, but it never
         # hides the verified rows: their write still goes through the same callback and PolicyCtl gate.
@@ -930,7 +961,25 @@ def _run_claim_summary_step(
                 return
             decisions.clear()
             sdk_events.append({"event": "claim_summary.direct_gate_after_summary_failure", "reason": reject_reason})
+            # The fallback write is stamped in the file and in the events, so it can never pass for the Agent's write.
+            safe_reason = reject_reason.replace("--", "-").replace("\n", " ")[:160]
+            write_args = {
+                "filename": GATED_DIGEST_FILENAME,
+                "content": f"<!-- written by the orchestrator fallback: the claim_summary Agent turn failed "
+                           f"({safe_reason}) -->\n" + gated_content,
+            }
+            prepared[GATED_DIGEST_FILENAME] = write_args["content"]
+            inv = {"tool": "write_issue_digest", "method": "write_issue_digest", "args": write_args}
+            approve = _make_write_approval_callback(
+                runtime=runtime, records=records, pctx=pctx, decisions=decisions, expected_args=write_args,
+                prepared_digests=prepared,
+            )
+            sdk_turn_summary["digest_written_by"] = "orchestrator_fallback"
+            sdk_events.append({
+                "event": "claim_summary.fallback_write", "written_by": "orchestrator_fallback", "reason": reject_reason,
+            })
         else:
+            sdk_turn_summary["digest_written_by"] = "agent_turn" if approved else "not_written_denied"
             _record_summary_turn(
                 result=result, summary_agent=summary_agent, approved=approved, decisions=decisions,
                 gated_target=gated_target, approval_id=approval_id, policy_decision=policy_decision,
@@ -1290,6 +1339,7 @@ def run_digest(
     client = CortensorConsensusClient(adapter_config)
     approval_handler = _make_approval_handler(approval_mode, interactive_prompt)
     consensus_sink: dict[int, ConsensusResult] = {}
+    prepared_digests: dict[str, str] = {}
     fetch_tool, quorum_tool, write_tool = build_quorum_tools(
         adapter_config=adapter_config,
         output_dir=out_dir,
@@ -1298,6 +1348,7 @@ def run_digest(
         approval_callback=approval_handler,
         planned_calls={i: t for i, t in enumerate(tasks, start=1)},
         result_sink=consensus_sink,
+        prepared_digests=prepared_digests,
     )
 
     sdk_events: list[dict[str, Any]] = []
@@ -1542,6 +1593,7 @@ def run_digest(
                 sdk_events=sdk_events,
                 sdk_turn_summary=sdk_turn_summary,
                 approval_records=approval_records,
+                prepared_digests=prepared_digests,
             )
 
             # One retry per cluster whose miner answers named nothing from its issues; every

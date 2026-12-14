@@ -21,6 +21,7 @@ def build_quorum_tools(
     approval_callback: Any | None = None,
     planned_calls: dict[int, dict[str, Any]] | None = None,
     result_sink: dict[int, Any] | None = None,
+    prepared_digests: dict[str, str] | None = None,
 ):
     """Build OpenMinion @tool functions bound to this Quorum session.
 
@@ -28,6 +29,8 @@ def build_quorum_tools(
     issue_numbers). When an Agent turn calls ``quorum_consensus_call`` the planned prompt and
     issues win over the model's arguments, so the coordinator model picks which claim to gate
     but cannot rewrite what the miners are asked. ``result_sink`` receives each result.
+    ``prepared_digests`` maps a digest filename to the text the gate built from the verified rows;
+    ``write_issue_digest`` writes it when the agent names that file and leaves ``content`` empty.
     """
 
     active_client = client or CortensorConsensusClient(adapter_config)
@@ -88,12 +91,16 @@ def build_quorum_tools(
         return result.model_dump_json()
 
     @tool(min_scope="WRITE_SAFE", dangerous=True)
-    def write_issue_digest(filename: str, content: str) -> str:
-        """Write verified digest output to disk. Gated by OpenMinion approval policy."""
+    def write_issue_digest(filename: str, content: str = "") -> str:
+        """Write verified digest output to disk. Leave content empty to write the digest the gate prepared
+        from the verified rows for this filename. Gated by OpenMinion approval policy."""
         output_dir.mkdir(parents=True, exist_ok=True)
         safe_name = Path(filename).name
+        source = "argument"
+        if not content and prepared_digests and safe_name in prepared_digests:
+            content, source = prepared_digests[safe_name], "prepared_from_verified_rows"
         target = output_dir / safe_name
         target.write_text(content, encoding="utf-8")
-        return json.dumps({"written": str(target), "bytes": len(content.encode("utf-8"))})
+        return json.dumps({"written": str(target), "bytes": len(content.encode("utf-8")), "content_source": source})
 
     return fetch_openminion_issues, quorum_consensus_call, write_issue_digest
