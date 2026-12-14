@@ -89,7 +89,7 @@ class _LocalStandinHandler(BaseHTTPRequestHandler):
         tokens = [tok for tok in user_msg.split() if tok.startswith("#")]
         tag = ", ".join(tokens[:2]) if tokens else "#0"
         payload = {
-            "id": "chatcmpl-local-standin-test",
+            "id": "chatcmpl-local-miner-test",
             "model": "local-open-model",
             "choices": [
                 {

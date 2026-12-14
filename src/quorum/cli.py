@@ -29,7 +29,7 @@ def digest(
     miners: int = typer.Option(3, min=1, max=9, help="Number of miner votes per claim."),
     router_url: Optional[str] = typer.Option(None, help="Cortensor router base URL."),
     local_url: Optional[str] = typer.Option(None, help="Local OpenAI-compatible stand-in URL."),
-    local_model: Optional[str] = typer.Option(None, help="Local stand-in model identifier."),
+    local_model: Optional[str] = typer.Option(None, help="Local miner model identifier."),
     local_miners: Optional[str] = typer.Option(
         None,
         help="Multi-model local miner spec (`url|model|label;...` or JSON list).",
