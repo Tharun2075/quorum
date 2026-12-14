@@ -292,7 +292,7 @@ class CortensorConsensusClient:
         return self._resolved_local_miners
 
     def probe_endpoints(self) -> dict[str, Any]:
-        """Probe Cortensor routers (/mcp, /delegate, /validate), Portal, and local stand-in models."""
+        """Probe Cortensor routers (/mcp, /delegate, /validate), Portal, and local miners."""
         local_roster = self.resolve_local_miners()
         results: dict[str, Any] = {
             "timestamp": _utc_now(),
@@ -656,7 +656,7 @@ class CortensorConsensusClient:
             "Content-Type": "application/json",
             "Authorization": f"Bearer {target.get('api_key', self.config.local_api_key)}",
         }
-        req_id = f"local-standin-{call_index}-m{miner_slot}-{uuid.uuid4().hex[:8]}"
+        req_id = f"local-{call_index}-m{miner_slot}-{uuid.uuid4().hex[:8]}"
         payload = {
             "model": target["model"],
             "messages": [
@@ -676,7 +676,7 @@ class CortensorConsensusClient:
                 resp = client.post(url, json=payload, headers=headers)
         except httpx.TimeoutException as exc:
             raise TurnTimeoutError(
-                f"Local stand-in model timed out after {timeout_s:.1f}s"
+                f"Local miner timed out after {timeout_s:.1f}s"
             ) from exc
         except httpx.HTTPError as exc:
             raise ProviderError(
@@ -698,7 +698,7 @@ class CortensorConsensusClient:
             model_used = target["display_model"]
         actual_id = str(body.get("id") or req_id)
         return MinerVote(
-            miner_id=f"local-standin-m{miner_slot}",
+            miner_id=f"local-m{miner_slot}",
             model=model_used,
             output=content,
             normalized_output=normalize_text(content),

@@ -17,7 +17,7 @@ From the recorded local run `quorum-4e73c8f891` on 2026-12-13 ([evidence/run.jso
 | Step | What happened | Evidence |
 |---|---|---|
 | 1. Ask 3 miners | `mlx-community/Qwen2.5-VL-7B-Instruct-8bit` labels the claim `tools_and_security`; `mlx-community/gemma-4-e4b-it-8bit` labels the claim `docs_and_dx`; `mlx-community/Qwen3-8B-4bit` labels the claim `ci_and_release` | `run.jsonl` call 7 `miners` |
-| 2. Split | `miner decision split (score=0.20 < threshold=0.67; majority label=tools_and_security; dissenting=local-standin-m2-injected=docs_and_dx, local-standin-m3-injected=ci_and_release)` | `disagreement_reason` |
+| 2. Split | `miner decision split (score=0.20 < threshold=0.67; majority label=tools_and_security; dissenting=local-m2-injected=docs_and_dx, local-m3-injected=ci_and_release)` | `disagreement_reason` |
 | 3. Retry once | asked all 3 miners again; still below threshold | `retried: true`, `retry_miners` |
 | 4. Deny | OpenMinion PolicyCtl says `REQUIRE_CONFIRM`; operator answer `deny`; this claim is held in [held_claims.md](evidence/held_claims.md) and kept out of `gated_verified_digest.md`, while the VERIFIED rows are still written there | `approval_decision: deny`, `approval_id: apr-issue-1141-c8f573` |
 | 5. UNVERIFIED | claim listed in `digest.md` stamped `UNVERIFIED` with all 3 miner outputs attached; never shown as settled | `status: UNVERIFIED`, [evidence/digest.md](evidence/digest.md) |
@@ -74,7 +74,7 @@ The headline run above is local. This section keeps the **earlier hosted Portal 
 
 - **Router outage ([evidence/probe-history.jsonl](evidence/probe-history.jsonl)):** across nine scheduled probes on 2026-12-12 (10:55Z-11:34Z) the public router endpoints (`router1-t0` `/api/v1/*` and `/mcp`, `router1-t1a` ping) returned `HTTP 502` in 9/9 rows (`router1-t0` `/api/v3/delegate`: 404), so the earlier hosted Portal run used the Portal API plus local stand-in.
 - **Portal votes:** in the earlier hosted Portal run, `7` final votes came from Cortensor Portal `gemma4` (each with its `gw-…` request id from `x-request-id`). Portal `oss-20b` timed out after 180 s, so its slots ran on local open models; two `gemma4` calls also timed out (Calls 1 and 4). Every stand-in vote is stamped `FALLBACK` ([evidence/portal_calls.jsonl](evidence/portal_calls.jsonl)).
-- **Local stand-in models (three distinct architectures, not repeated samples):** `mlx-qwen2.5-vl-7b-instruct-8bit`, `mlx-community/gemma-4-e4b-it-8bit`, `mlx-community/Qwen3-8B-4bit`.
+- **Local miners (three distinct models, not repeated samples):** `mlx-qwen2.5-vl-7b-instruct-8bit`, `mlx-community/gemma-4-e4b-it-8bit`, `mlx-community/Qwen3-8B-4bit`.
 - **Result:** `10` claims, `0` VERIFIED, `8` FALLBACK (all three votes agreed, but a stand-in vote means never `VERIFIED`), `2` UNVERIFIED (Call 7 injected split, Call 10 natural split; both retried once, denied at the approval gate, so the gated digest was not written; both claims are stamped `UNVERIFIED` in `digest.md`). Mean agreement `0.840`. Run files: [evidence/portal-cce24d766e/run.jsonl](evidence/portal-cce24d766e/run.jsonl) and [evidence/portal_calls.jsonl](evidence/portal_calls.jsonl) (the Portal slot log, which stays at the `evidence/` top level).
 
 ---

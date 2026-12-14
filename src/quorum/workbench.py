@@ -38,7 +38,7 @@ def render_workbench_html(
         reason = html.escape(report.standin_reason or "Portal slot unavailable")
         standin_banner = (
             '<div class="standin-banner" role="alert">'
-            f"<strong>CORTENSOR PORTAL ROUTE:</strong> miners ran on Portal models; some slots used local stand-in models ({reason}). "
+            f"<strong>CORTENSOR PORTAL ROUTE:</strong> miners ran on Portal models; some slots used local miners ({reason}). "
             "A claim with any stand-in vote is stamped <code>FALLBACK</code> and is never shown as VERIFIED."
             "</div>"
         )

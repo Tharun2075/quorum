@@ -27,6 +27,12 @@ DATE = r"\d{4}-\d\d-\d\d"
 
 # Recorded runs before 2026-12-13 named the parent's own summary event handoff.fallback_direct.
 _LEGACY_EVENT = {"handoff.fallback_direct": "handoff.parent_direct"}
+# Recorded runs before 2026-12-14 named the local miners with the retired prefix; docs show the current id.
+_LEGACY_MINER_ID = ("local-standin-m", "local-m")
+
+
+def _miner_ids(text: str) -> str:
+    return text.replace(*_LEGACY_MINER_ID)
 
 def _run(folder: Path) -> dict:
     digest = json.loads((folder / "digest.json").read_text())
@@ -278,7 +284,7 @@ def block_split(main) -> str:
         "| Step | What happened | Evidence |",
         "|---|---|---|",
         f"| 1. Ask 3 miners | {'; '.join(parts)} | `run.jsonl` call {split['call_index']} `miners` |",
-        f"| 2. Split | `{split.get('disagreement_reason')}` | `disagreement_reason` |",
+        f"| 2. Split | `{_miner_ids(split.get('disagreement_reason') or '')}` | `disagreement_reason` |",
         f"| 3. Retry once | asked all 3 miners again; still below threshold | `retried: {str(bool(split.get('retried'))).lower()}`, `retry_miners` |",
         f"| 4. Deny | OpenMinion PolicyCtl says `REQUIRE_CONFIRM`; operator answer `{split.get('approval_decision')}`; this claim is held in [held_claims.md](evidence/held_claims.md) and kept out of `gated_verified_digest.md`, while the VERIFIED rows are still written there | `approval_decision: {split.get('approval_decision')}`, `approval_id: {split.get('approval_id')}` |",
         f"| 5. UNVERIFIED | claim listed in `digest.md` stamped `UNVERIFIED` with all 3 miner outputs attached; never shown as settled | `status: {split['status']}`, [evidence/digest.md](evidence/digest.md) |",
@@ -507,8 +513,8 @@ def render() -> tuple[dict[str, str], list[str]]:
                 problems.append(f"{name}: missing <!-- gen:{bname} --> markers")
         out[name] = text
     html = (ROOT / "docs" / "index.html").read_text()
-    data = re.search(r'<script id="quorum-data" type="application/json">(.*?)</script>',
-                     (EV / "workbench.html").read_text(), re.S).group(1)
+    data = _miner_ids(re.search(r'<script id="quorum-data" type="application/json">(.*?)</script>',
+                                (EV / "workbench.html").read_text(), re.S).group(1))
     out["docs/index.html"] = re.sub(r'(<script id="quorum-data" type="application/json">).*?(</script>)',
                                     lambda mo: mo.group(1) + data + mo.group(2), html, count=1, flags=re.S)
     return out, problems

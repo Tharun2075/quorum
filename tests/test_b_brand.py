@@ -38,14 +38,14 @@ def test_index_page_uses_status_fallback_token() -> None:
 
 
 def test_stand_in_vocabulary_has_no_retired_terms() -> None:
-    """One name per concept: stand-in votes and the parent-direct handoff fallback."""
-    banned = ("FALLBACK:", "local-fb-", "handoff.fallback_direct")
+    """One name per concept: stand-in votes, the parent-direct handoff fallback, and \"miner\" (never \"stand-in model\") for local voters."""
+    banned = ("FALLBACK:", "local-fb-", "handoff.fallback_direct", "local-standin", "stand-in model")
     roots = [ROOT / "src", ROOT / "scripts", ROOT / "README.md", ROOT / "STATUS.md", ROOT / "docs" / "index.html"]
     hits = []
     for root in roots:
         files = [root] if root.is_file() else [p for p in root.rglob("*") if p.suffix in {".py", ".md", ".html"}]
         for path in files:
-            # gen_docs.py maps the retired event name of older recorded runs; that mapping is the one allowed use.
-            lines = [ln for ln in path.read_text(encoding="utf-8").splitlines() if "_LEGACY_EVENT" not in ln and "Recorded runs before" not in ln]
+            # gen_docs.py maps the retired event and miner-id names of older recorded runs; those mappings are the one allowed use.
+            lines = [ln for ln in path.read_text(encoding="utf-8").splitlines() if "_LEGACY_" not in ln and "Recorded runs before" not in ln]
             hits += [f"{path.relative_to(ROOT)}: {term}" for term in banned if any(term in ln for ln in lines)]
     assert not hits, hits
