@@ -18,11 +18,14 @@ NEW-FAILURES none after the ratchet fix: every remaining failure also fails on c
 # per-issue (each diff alone on clean dev 8744a8a, git apply OK; new tests fail on dev, pass with the diff):
 PER-ISSUE 1131-refuse  dev: 2 failed, 34 passed | with diff: 36 passed
 PER-ISSUE 1131-bind    dev: 4 failed, 34 passed | with diff: 38 passed
-PER-ISSUE 1132         dev: 5 passed | with diff: 5 passed
+PER-ISSUE 1132         dev: 1 failed, 7 passed | with diff: 8 passed
 PER-ISSUE 1133         dev: 1 failed, 25 passed | with diff: 26 passed
 PER-ISSUE 1134         dev: 4 failed, 34 passed | with diff: 38 passed
 PER-ISSUE 1137a        dev: 1 failed, 18 passed | with diff: 19 passed
 PER-ISSUE 1137b        dev: 1 failed, 18 passed | with diff: 19 passed
+PER-ISSUE 1138a        dev: 1 failed, 7 passed | with diff: 8 passed
+PER-ISSUE 1138b        dev: 1 failed, 5 passed | with diff: 6 passed
+PER-ISSUE note: 1133 and 1134 re-run after the baseline hunks: 26 passed; tests/test_api_runtime.py + tests/api/test_api_layout_validator.py 44 passed
 # ---- excerpts from the raw log (scratch path replaced by <dev>) ----
 4:FORMAT_EXIT=0
 15:WORKFLOW_EXIT=143 (timed out)
