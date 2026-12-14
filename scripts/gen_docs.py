@@ -164,8 +164,8 @@ GATE_PAT = (r"Per-claim gate, headline run \(`quorum-[0-9a-f]{10}`\): `\d+` VERI
 
 
 def issue_source(main) -> str:
-    """Where the headline run's issues came from, read from evidence/plan.json (issue_fetch)."""
-    meta = json.loads((EV / "plan.json").read_text())["issue_fetch"]
+    """Where the headline run's issues came from, read from that run's own plan.json (issue_fetch)."""
+    meta = json.loads((EV / "sessions" / main["sid"] / "plan.json").read_text())["issue_fetch"]
     where = "live from the GitHub API" if meta["source"] == "github_api" else "from the bundled fixture"
     return (f"issues fetched {where} (`{meta.get('repo')}`, {len(meta.get('issue_numbers') or [])} issues, "
             f"fetched `{meta.get('fetched_at')}`)")
@@ -219,16 +219,25 @@ def block_headline(main) -> str:
         f"{issue_source(main)}):**",
         f"  - Completed `{main['n']}/{main['n']}` claims: `{main['V']}` VERIFIED, `{main['U']}` UNVERIFIED, "
         f"`{main['F']}` FALLBACK, `{main['T']}` TIMEOUT.",
-        f"  - Priorities: {prio}. `priority` (mismatch x0.4) and `next_action` (weight 0.15) are voted fields in the miner Decision.",
+        f"  - Priorities: {prio}. `priority` and `next_action` (weight 0.15) are voted fields in the miner Decision.",
         *(f"  - {_split_line(r)}." for r in splits),
         f"  - {gate_sentence(main)}. Issue-derived **Maintainer Triage Matrix** in [evidence/digest.md](evidence/digest.md): "
         "a VERIFIED cluster is `TRIAGED` even when one issue inside it split.",
     ])
 
 
+_NUM = {1: 'one', 2: 'two', 3: 'three', 4: 'four'}
+
+
 def block_sdk(main, write, resume, ranges) -> str:
     two = _run(EV / "live-local-tworun" / "run2")
     evs = two["sdk"]["events"]
+    # Tworun facts come from the run files: models from run2's miner records, events from both runs' sdk_events.json.
+    n_models = len({m["model"] for r in two["recs"] for m in r["miners"]})
+    run1_evs = json.loads((EV / "live-local-tworun" / "run1" / "sdk_events.json").read_text())["events"]
+    run1_saved = any(e.get("event") == "memory.saved" for e in run1_evs)
+    probes = [next(e for e in x if e.get("event") == "diagnostics.probe") for x in (run1_evs, evs)]
+    probe_both = len({(e["id"], e["status"]) for e in probes}) == 1
     mem_loaded = next(e for e in evs if e.get("event") == "memory.loaded")
     probe = next(e for e in evs if e.get("event") == "diagnostics.probe")
     line = next(l for l in (EV / "live-local-tworun" / "run2" / "digest.md").read_text().splitlines() if "Changed since last run" in l)
@@ -250,8 +259,8 @@ def block_sdk(main, write, resume, ranges) -> str:
         f"| `PolicyCtl` approval gate, per claim (`WRITE_SAFE + dangerous`) | Checks `write_issue_digest`; the gated file gets only VERIFIED rows (OVERRIDDEN rows marked as operator overrides); split claims are held in `held_claims.md`, never dropped and never shown as settled; with no writable row the write is refused | {_cite(ranges['policy'])} | {gate_sentence(main)}; event `claims.held_for_review` ({main['events']['claims.held_for_review']}) |",
         f"| `PolicyCtl` approval gate, allowed | Same check with {write['V']}/{write['n']} VERIFIED claims: `REQUIRE_CONFIRM` becomes `ALLOW` and the gated file is written | same call sites | [evidence/live-local-gated-write/](evidence/live-local-gated-write/): event `tool.approval_allowed_and_written`, grant `{grant[:8]}…`, [gated_verified_digest.md](evidence/live-local-gated-write/gated_verified_digest.md), `gated_write_permitted: {str(write['summary']['gated_write_permitted']).lower()}` |",
         f"| Durable Sessions & `quorum resume` | Restores `APIRuntime`, `plan.json`, `run.jsonl`, and `MemoryBundle`, then finishes claims `k+1..N` via `ToolRegistry.execute_calls` without duplication | {_cite(ranges['resume'])} | **Live:** [evidence/live-local-resume/](evidence/live-local-resume/), session `{resume['sid']}`, paused after 5 claims then `quorum resume --sdk-turn`: `session_resumed: {str(resume['summary']['session_resumed']).lower()}`, {resume['n']} claims, `{resume['dupes']}` duplicate `claim_id`s |",
-        f"| `MemoryBundle` (`load_bundle`, `export_bundle`, `save_bundle`, `import_bundle`) | Persists weekly digest counts across sessions and recalls prior run metadata | {_cite(ranges['memory'])} | **Local run** (three distinct local open models, not the live router): [evidence/live-local-tworun/](evidence/live-local-tworun/), run 1 `memory.saved`, run 2 session `{two['sid']}` `memory.loaded` (run 1's {mem_loaded['prior_claim_statuses']} claim statuses) then `memory.saved`; its {n_over} split claims replayed with `allow_once` are `OVERRIDDEN`, and its digest lists {changed} cluster(s) whose status changed |",
-        f"| Diagnostics & Error Contracts (`ProviderError`, `TurnTimeoutError`, `doctor --check-turn --json`) | Bounds router outages (`FALLBACK`) and turn timeouts (`TIMEOUT`), backed by committed `openminion doctor` output (`27` checks) | {_cite(ranges['diag'])} · [evidence/doctor_check_turn.json](evidence/doctor_check_turn.json) | **Local run:** `diagnostics.probe` `{probe['id']}` = `{probe['status']}` in both runs of [evidence/live-local-tworun/](evidence/live-local-tworun/); doctor output: [evidence/doctor_check_turn.json](evidence/doctor_check_turn.json) |",
+        f"| `MemoryBundle` (`load_bundle`, `export_bundle`, `save_bundle`, `import_bundle`) | Persists weekly digest counts across sessions and recalls prior run metadata | {_cite(ranges['memory'])} | **Local run** ({_NUM.get(n_models, n_models)} distinct local open models, not the live router): [evidence/live-local-tworun/](evidence/live-local-tworun/), run 1 {'`memory.saved`' if run1_saved else 'no `memory.saved`'}, run 2 session `{two['sid']}` `memory.loaded` (run 1's {mem_loaded['prior_claim_statuses']} claim statuses) then `memory.saved`; its {n_over} split claims replayed with `allow_once` are `OVERRIDDEN`, and its digest lists {changed} cluster(s) whose status changed |",
+        f"| Diagnostics & Error Contracts (`ProviderError`, `TurnTimeoutError`, `doctor --check-turn --json`) | Bounds router outages (`FALLBACK`) and turn timeouts (`TIMEOUT`), backed by committed `openminion doctor` output (`27` checks) | {_cite(ranges['diag'])} · [evidence/doctor_check_turn.json](evidence/doctor_check_turn.json) | **Local run:** `diagnostics.probe` `{probe['id']}` = `{probe['status']}` in {'both runs' if probe_both else 'run 2'} of [evidence/live-local-tworun/](evidence/live-local-tworun/); doctor output: [evidence/doctor_check_turn.json](evidence/doctor_check_turn.json) |",
     ]
     return "\n".join(rows)
 

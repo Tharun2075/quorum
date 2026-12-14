@@ -23,9 +23,9 @@ OpenMinion SDK: `openminion==0.1.26` on Python `3.11.13` · Submission target: *
   - **Three distinct healthy local MLX models (`HTTP 200`):** `:8082` (`mlx-qwen2.5-vl-7b-instruct-8bit`), `:8091` (`mlx-community/gemma-4-e4b-it-8bit`), `:8092` (`mlx-community/Qwen3-8B-4bit`).
 <!-- gen:headline -->
 
-- **Full 10-Claim Multi-Model Digest (`quorum-4e73c8f891`, 3 local miners on 3 model families, 2026-12-13; issues fetched live from the GitHub API (`openminion/openminion`, 30 issues, fetched `2026-12-13T16:11:32Z`)):**
+- **Full 10-Claim Multi-Model Digest (`quorum-4e73c8f891`, 3 local miners on 3 model families, 2026-12-13; issues fetched live from the GitHub API (`openminion/openminion`, 30 issues, fetched `2026-12-13T17:53:27Z`)):**
   - Completed `10/10` claims: `6` VERIFIED, `4` UNVERIFIED, `0` FALLBACK, `0` TIMEOUT.
-  - Priorities: VERIFIED `P2` 3/3 votes: 3 claim(s) (calls 3, 4, 8); VERIFIED `P2` 2/3 votes: 2 claim(s) (calls 1, 6); VERIFIED `P3` 2/3 votes: 1 claim(s) (calls 9); UNVERIFIED `P1` 1/3 votes: 1 claim(s) (calls 2); UNVERIFIED `P2` 3/3 votes: 1 claim(s) (calls 5); UNVERIFIED `P2` 1/3 votes: 1 claim(s) (calls 7); UNVERIFIED `P1` 2/3 votes: 1 claim(s) (calls 10). `priority` (mismatch x0.4) and `next_action` (weight 0.15) are voted fields in the miner Decision.
+  - Priorities: VERIFIED `P2` 3/3 votes: 3 claim(s) (calls 3, 4, 8); VERIFIED `P2` 2/3 votes: 2 claim(s) (calls 1, 6); VERIFIED `P3` 2/3 votes: 1 claim(s) (calls 9); UNVERIFIED `P1` 1/3 votes: 1 claim(s) (calls 2); UNVERIFIED `P2` 3/3 votes: 1 claim(s) (calls 5); UNVERIFIED `P2` 1/3 votes: 1 claim(s) (calls 7); UNVERIFIED `P1` 2/3 votes: 1 claim(s) (calls 10). `priority` and `next_action` (weight 0.15) are voted fields in the miner Decision.
   - Call #2 (`cluster-cli_and_doctor`) split naturally (score `0.66 < 0.67`), was retried, approval `deny` -> **`UNVERIFIED`** (`quorum replay evidence/run.jsonl --call 2`).
   - Call #5 (`cluster-memory_and_runtime`) split naturally (score `0.85 >= 0.67` but the miners cited different issue-ID sets), was retried, approval `deny` -> **`UNVERIFIED`** (`quorum replay evidence/run.jsonl --call 5`).
   - Call #7 (`issue-1141`) is the injected split (score `0.20 < 0.67`), was retried, approval `deny` -> **`UNVERIFIED`** (`quorum replay evidence/run.jsonl --call 7`).
