@@ -1,8 +1,8 @@
 # Upstream `openminion/openminion` Issues & Fix Patches (`0.1.26`)
 
-> Six issues filed on `github.com/openminion/openminion` (#1131-#1134, #1137, #1138), plus two findings not filed, with source fixes for all of them.
+> Nine public issues filed on `github.com/openminion/openminion` (#1131-#1134, #1137, #1138, #1150-#1152) plus 1 private report (count only), plus two findings not filed. Source fixes are written for the first six issues and findings 2 and 3.
 > Verified against PyPI **`openminion==0.1.26`** and audited on **`2026-12-12`** against open issues & PRs and re-audited on **`2026-12-13`** against all open and closed issues & PRs and each finding names its nearest upstream issue.  
-> One ready-to-apply bundle with every fix (six filed issues + findings 2 and 3): [docs/patches/upstream/quorum-fixes.patch](patches/upstream/quorum-fixes.patch). `git apply --check` is clean on `openminion==0.1.26` and `tests/test_w7_patch_bundle.py` checks that on every test run; the table of issue, file:line, test and apply command is in [docs/patches/upstream/README.md](patches/upstream/README.md). The older four-finding bundle [docs/patches/openminion-0.1.26-fixes.patch](patches/openminion-0.1.26-fixes.patch) stays for `scripts/apply_patches.py`.
+> One ready-to-apply bundle with every fix (the first six of the nine filed issues + findings 2 and 3): [docs/patches/upstream/quorum-fixes.patch](patches/upstream/quorum-fixes.patch). `git apply --check` is clean on `openminion==0.1.26` and `tests/test_w7_patch_bundle.py` checks that on every test run; the table of issue, file:line, test and apply command is in [docs/patches/upstream/README.md](patches/upstream/README.md). The older four-finding bundle [docs/patches/openminion-0.1.26-fixes.patch](patches/openminion-0.1.26-fixes.patch) stays for `scripts/apply_patches.py`.
 
 ## Issues filed upstream (`openminion/openminion`, state read via `gh` on 2026-12-13)
 
