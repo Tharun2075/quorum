@@ -1,47 +1,28 @@
-# Clean-clone ./scripts/verify.sh run (2026-12-12)
+# Clean-clone ./scripts/verify.sh run (2026-12-14)
 python_selected: Python 3.11.17
-wall_time: 34.19s
+wall_time: 106.52s
 exit_code: 0
 --- output ---
 
 [notice] A new release of pip is available: 26.2.1 -> 26.3.1
-[notice] To update, run: /tmp/quorum-clean-check/.venv/bin/python -m pip install --upgrade pip
+[notice] To update, run: /private/var/folders/zf/q9mj1yl568z5bnhv2_zq0xbm0000gn/T/tmp.gBHtiOa9Zg/c/.venv/bin/python -m pip install --upgrade pip
 
 [notice] A new release of pip is available: 26.2.1 -> 26.3.1
-[notice] To update, run: /tmp/quorum-clean-check/.venv/bin/python -m pip install --upgrade pip
-......................                                                   [100%]
-22 passed in 14.38s
-                      Quorum Replay — Call #7 (issue-1089)                      
-┏━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┓
-┃ Miner         ┃ Model         ┃ Source        ┃ Request ID   ┃ Output        ┃
-┡━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━┩
-│ local-fallba… │ mlx-qwen2.5-… │ local_fallba… │ chatcmpl-86… │ Issue #1089   │
-│               │               │               │              │ in OpenMinion │
-│               │               │               │              │ reports the   │
-│               │               │               │              │ addition of a │
-│               │               │               │              │ read-only     │
-│               │               │               │              │ `openminion   │
-│               │               │               │              │ models` view  │
-│               │               │               │              │ to            │
-│ local-fallba… │ mlx-communit… │ injected_fau… │ chatcmpl-9c… │ Issue #1089   │
-│               │               │               │              │ is an         │
-│               │               │               │              │ unrelated     │
-│               │               │               │              │ Windows UTF-8 │
-│               │               │               │              │ BOM JSON      │
-│               │               │               │              │ decoder crash │
-│               │               │               │              │ in legacy     │
-│               │               │               │              │ provider      │
-│               │               │               │              │ migrat        │
-│ local-fallba… │ mlx-communit… │ injected_fau… │ chatcmpl-f2… │ Issue #1089   │
-│               │               │               │              │ solely        │
-│               │               │               │              │ concerns      │
-│               │               │               │              │ workspace     │
-│               │               │               │              │ trust         │
-│               │               │               │              │ defaults and  │
-│               │               │               │              │ read-only     │
-│               │               │               │              │ path          │
-│               │               │               │              │ confinement   │
-│               │               │               │              │ during        │
-└───────────────┴───────────────┴───────────────┴──────────────┴───────────────┘
-Status: UNVERIFIED | Score: 0.36 | Retried: True | Approval: deny
-Quorum offline verification complete. Open docs/index.html to inspect the workbench.
+[notice] To update, run: /private/var/folders/zf/q9mj1yl568z5bnhv2_zq0xbm0000gn/T/tmp.gBHtiOa9Zg/c/.venv/bin/python -m pip install --upgrade pip
+........................................................................ [ 35%]
+........................................................................ [ 70%]
+............................................................             [100%]
+204 passed in 89.31s (0:01:29)
+             Quorum Replay — Call #7 (cluster-memory_and_runtime-2)             
+┏━━━┳━━━━━━━━━━━━━━━━━━━┳┳━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ … ┃ Model             ┃┃ Request ID              ┃ Output                    ┃
+┡━━━╇━━━━━━━━━━━━━━━━━━━╇╇━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ … │ mlx-community/Qw… ││ chatcmpl-59f225af-08b7… │ {                         │
+│   │                   ││                         │   "label": "memory_and_r… │
+│   │                   ││                         │   "issues": [1151],       │
+│ … │ mlx-community/ge… ││ chatcmpl-b6a7c244-16e5… │ {"label": "ci_and_releas… │
+│ … │ mlx-community/Qw… ││ chatcmpl-73954738-f876… │ {"label": "tools_and_sec… │
+└───┴───────────────────┴┴─────────────────────────┴───────────────────────────┘
+Status: UNVERIFIED | Score: 0.20 | Retried: True | Approval: deny
+Quorum offline verification complete.
+Open docs/index.html to inspect the workbench.
