@@ -19,7 +19,7 @@ from openminion.modules.tool.base import ToolExecutionContext
 from openminion.modules.tool.contracts.provider_types import ProviderToolCall
 from quorum.agent import run_digest
 from quorum.cortensor_adapter import AdapterConfig
-from test_quorum import _CortensorContractHandler, _start_server
+from test_quorum import _CortensorContractHandler, _gated_ids, _start_server
 
 GOOD_REPLY = json.dumps({
     "cluster_name": "all",
@@ -92,7 +92,7 @@ def test_r3_deny_path_split_stays_unverified(tmp_path: Path, monkeypatch: pytest
     split = next(c for c in claims if c["call_index"] == 2)
     assert split["status"] == "UNVERIFIED"
     gated = (tmp_path / "gated_verified_digest.md").read_text(encoding="utf-8")
-    assert split["claim_id"] not in gated
+    assert split["claim_id"] not in _gated_ids(gated)
     assert f"[UNVERIFIED: held] {split['claim_id']}" in (tmp_path / "held_claims.md").read_text(encoding="utf-8")
     assert {"tool.approval_allowed_and_written", "claims.held_for_review"} <= events
     assert sdk["summary"]["gated_rows_held"] == 1
@@ -102,8 +102,9 @@ def test_r3_malformed_summary_is_rejected_but_verified_rows_still_pass_the_gate(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     seen, sdk, events = _run(tmp_path, monkeypatch, '{"headline": "missing fields"}')
-    assert [s["approved"] for s in seen] == [True, True]
-    assert {"claim_summary.retry_after_validation_error", "claim_summary.rejected",
+    # The tool call went through the gate, so the retry asks for the JSON alone; the write is not repeated.
+    assert [s["approved"] for s in seen] == [True]
+    assert {"claim_summary.retry_json_only_after_tool_call", "claim_summary.rejected",
             "claim_summary.direct_gate_after_summary_failure", "tool.approval_allowed_and_written"} <= events
     assert "claim_summary" not in sdk["summary"]
     gated = (tmp_path / "gated_verified_digest.md").read_text(encoding="utf-8")

@@ -8,7 +8,7 @@ import pytest
 
 from quorum.agent import run_digest
 from quorum.cortensor_adapter import AdapterConfig
-from test_quorum import _CortensorContractHandler, _start_server
+from test_quorum import _CortensorContractHandler, _gated_ids, _start_server
 
 
 @pytest.mark.parametrize("mode, expected", [("deny", "UNVERIFIED"), ("allow_once", "OVERRIDDEN")])
@@ -42,7 +42,7 @@ def test_sub_threshold_claim_never_triaged_or_verified(tmp_path: Path, mode: str
         if mode == "allow_once":
             assert any("OVERRIDE/HOLD" in ln for ln in rows)
     gated = (tmp_path / "gated_verified_digest.md").read_text(encoding="utf-8")
-    assert f"[VERIFIED] {split['claim_id']}" not in gated
+    assert split["claim_id"] not in _gated_ids(gated, "VERIFIED")
 
 
 @pytest.mark.parametrize("stored_status", ["VERIFIED", "FALLBACK", "OVERRIDDEN"])

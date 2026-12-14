@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -17,6 +18,12 @@ from quorum.consensus import normalize_text, pairwise_similarity, score_miner_vo
 from quorum.cortensor_adapter import AdapterConfig, CortensorConsensusClient
 from quorum.github_issues import cluster_issues, fetch_issues
 from quorum.models import MinerVote
+
+
+def _gated_ids(text: str, stamp: str | None = None) -> set[str]:
+    """Exact claim ids on gated rows (a chunk id like cluster-x-2 must not count as cluster-x)."""
+    rows = re.findall(r"^- \[([^\]]*)\] (\S+?)(?: \[priority disputed|:)", text, flags=re.M)
+    return {cid for st, cid in rows if stamp is None or st == stamp}
 
 
 class _CortensorContractHandler(BaseHTTPRequestHandler):
@@ -188,7 +195,7 @@ def test_t2_split_vote_retry_and_approval_deny_vs_allow(tmp_path: Path) -> None:
         assert "UNVERIFIED" in Path(res_deny["digest_md"]).read_text(encoding="utf-8")
         # Per-claim gate: VERIFIED rows are written, the denied split is held, never shown as settled
         gated_deny = (dir_deny / "gated_verified_digest.md").read_text(encoding="utf-8")
-        assert call2["claim_id"] not in gated_deny
+        assert call2["claim_id"] not in _gated_ids(gated_deny)
         assert "UNVERIFIED" not in gated_deny
         held_deny = (dir_deny / "held_claims.md").read_text(encoding="utf-8")
         assert f"[UNVERIFIED: held] {call2['claim_id']}" in held_deny
@@ -218,7 +225,7 @@ def test_t2_split_vote_retry_and_approval_deny_vs_allow(tmp_path: Path) -> None:
         assert call2_a["status"] == "OVERRIDDEN"
         gated_allow = (dir_allow / "gated_verified_digest.md").read_text(encoding="utf-8")
         assert f"[OVERRIDDEN: operator allow_once, not consensus-verified] {call2_a['claim_id']}" in gated_allow
-        assert f"[VERIFIED] {call2_a['claim_id']}" not in gated_allow
+        assert call2_a["claim_id"] not in _gated_ids(gated_allow, "VERIFIED")
         assert not (dir_allow / "held_claims.md").exists()
         allow_sdk = json.loads((dir_allow / "sdk_events.json").read_text(encoding="utf-8"))
         assert allow_sdk["summary"]["gated_write_permitted"] is True

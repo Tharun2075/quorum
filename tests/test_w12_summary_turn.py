@@ -110,3 +110,93 @@ def test_w12_tool_writes_prepared_content_only_when_content_is_empty(tmp_path: P
     assert (tmp_path / "gated_verified_digest.md").read_text(encoding="utf-8") == prepared["gated_verified_digest.md"]
     out = json.loads(write(filename="other.md", content="x"))
     assert out["content_source"] == "argument"
+
+
+def test_w12_prose_after_tool_call_gets_a_json_only_retry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Local model: the forced write call goes through the gate, but the closing reply is prose, not JSON.
+    seen: list[dict[str, Any]] = []
+    tool_turn = _scripted_model("The digest has been written.", seen)
+    json_turns: list[dict[str, Any]] = []
+
+    def run_turn(self: Any, payload: dict[str, Any], *a: Any, **kw: Any) -> dict[str, Any]:
+        msg = payload.get("message") or ""
+        if "write_issue_digest" not in (payload.get("forced_tools") or []) and msg.startswith('{"claims"'):
+            json_turns.append(payload)
+            return {"body": GOOD_REPLY, "metadata": {}, "stats": {}, "run_id": "run-json"}
+        return tool_turn(self, payload, *a, **kw)
+
+    monkeypatch.setattr(qagent.APIRuntime, "run_turn", run_turn)
+    srv, router_url = _start_server(_CortensorContractHandler)
+    try:
+        run_digest(repo="openminion/openminion", out_dir=tmp_path,
+                   adapter_config=AdapterConfig(router_url=router_url, miners=3, timeout_s=5.0),
+                   approval_mode="deny", min_claims=3, offline_issues=True, run_sdk_turn=True)
+    finally:
+        srv.shutdown()
+    sdk = json.loads((tmp_path / "sdk_events.json").read_text(encoding="utf-8"))
+    by_name = {e["event"]: e for e in sdk["events"]}
+    assert len(seen) == 1 and seen[0]["approved"] is True  # one gated write, never repeated
+    assert len(json_turns) == 1
+    retry = by_name["claim_summary.retry_json_only_after_tool_call"]
+    assert retry["raw_reply_head"] == "The digest has been written." and retry["file_written"] is True
+    assert {"claim_summary.validated", "tool.approval_allowed_and_written"} <= set(by_name)
+    assert not set(by_name) & FALLBACK_EVENTS
+    assert sdk["summary"]["digest_written_by"] == "agent_turn"
+    gated = (tmp_path / "gated_verified_digest.md").read_text(encoding="utf-8")
+    assert "[VERIFIED]" in gated and "orchestrator fallback" not in gated
+
+
+CANNED_UNVERIFIED = (
+    "[act] closure judgment unavailable; turn marked unverified and stopped. Inspect the closure judge before "
+    "retrying; earlier tool side effects may exist."
+)
+
+
+def test_w12b_closure_unverified_is_checked_by_gate_record(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Local model: the forced write goes through the gate, then the SDK's own closure judge fails and the
+    # reply becomes the canned act_closure_unverified text. The write is checked against the gate's record,
+    # stamped as such (judge not passed), and the summary JSON comes from a no-tool turn.
+    seen: list[dict[str, Any]] = []
+    tool_turn = _scripted_model(CANNED_UNVERIFIED, seen)
+    json_turns: list[dict[str, Any]] = []
+
+    def run_turn(self: Any, payload: dict[str, Any], *a: Any, **kw: Any) -> dict[str, Any]:
+        msg = payload.get("message") or ""
+        if "write_issue_digest" not in (payload.get("forced_tools") or []) and msg.startswith('{"claims"'):
+            json_turns.append(payload)
+            return {"body": GOOD_REPLY, "metadata": {}, "stats": {}, "run_id": "run-json"}
+        return tool_turn(self, payload, *a, **kw)
+
+    monkeypatch.setattr(qagent.APIRuntime, "run_turn", run_turn)
+    srv, router_url = _start_server(_CortensorContractHandler)
+    try:
+        run_digest(repo="openminion/openminion", out_dir=tmp_path,
+                   adapter_config=AdapterConfig(router_url=router_url, miners=3, timeout_s=5.0),
+                   approval_mode="deny", min_claims=3, offline_issues=True, run_sdk_turn=True)
+    finally:
+        srv.shutdown()
+    sdk = json.loads((tmp_path / "sdk_events.json").read_text(encoding="utf-8"))
+    names = [e["event"] for e in sdk["events"]]
+    by_name = {e["event"]: e for e in sdk["events"]}
+    stamp = by_name["claim_summary.closure_unverified_checked_by_gate_record"]
+    assert stamp["closure_judge_passed"] is False
+    assert stamp["gate_decisions"] == [True] and stamp["file_written"] is True and stamp["file_matches_gated_rows"]
+    assert names.index("claim_summary.closure_unverified_checked_by_gate_record") < names.index(
+        "claim_summary.validated")
+    assert len(seen) == 1 and len(json_turns) == 1
+    assert not set(by_name) & FALLBACK_EVENTS
+    assert sdk["summary"]["digest_written_by"] == "agent_turn"
+
+
+def test_w12b_plain_prose_gets_no_closure_stamp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[dict[str, Any]] = []
+    monkeypatch.setattr(qagent.APIRuntime, "run_turn", _scripted_model(GOOD_REPLY, seen))
+    srv, router_url = _start_server(_CortensorContractHandler)
+    try:
+        run_digest(repo="openminion/openminion", out_dir=tmp_path,
+                   adapter_config=AdapterConfig(router_url=router_url, miners=3, timeout_s=5.0),
+                   approval_mode="deny", min_claims=3, offline_issues=True, run_sdk_turn=True)
+    finally:
+        srv.shutdown()
+    sdk = json.loads((tmp_path / "sdk_events.json").read_text(encoding="utf-8"))
+    assert "claim_summary.closure_unverified_checked_by_gate_record" not in {e["event"] for e in sdk["events"]}

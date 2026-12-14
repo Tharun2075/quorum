@@ -129,14 +129,16 @@ def _build_claim_tasks(
 ) -> list[dict[str, Any]]:
     """Build >= min_claims verifiable claim prompts from real openminion issues."""
     tasks: list[dict[str, Any]] = []
-    # First: one cluster-level synthesis claim per cluster.
-    for cluster_name, items in clusters.items():
-        issue_nums = [i.number for i in items[:5]]
+    # First: cluster-level synthesis claims, one per chunk of 5 issues, so every fetched issue is in a claim.
+    # The first chunk keeps the plain `cluster-<name>` id the digest reads its disposition from.
+    chunks = [(name, items[i:i + 5], i // 5) for name, items in clusters.items() for i in range(0, len(items), 5)]
+    for cluster_name, chunk, part in chunks:
+        issue_nums = [i.number for i in chunk]
         # Title plus the full body (capped per issue), so the miners see the traceback, file or flag
         # the reporter named, however deep in the report it sits.
-        snippets = "\n".join(f"#{i.number}: {i.title}\n{issue_body_text(i.body)}" for i in items[:5])
+        snippets = "\n".join(f"#{i.number}: {i.title}\n{issue_body_text(i.body)}" for i in chunk)
         tasks.append({
-            "claim_id": f"cluster-{cluster_name}",
+            "claim_id": f"cluster-{cluster_name}" + (f"-{part + 1}" if part else ""),
             "cluster_name": cluster_name,
             "issue_numbers": issue_nums,
             "prompt": (
@@ -647,11 +649,15 @@ def _build_digest_report(
 
 
 def _register_tool_functions(runtime: APIRuntime, tool_fns: list[Any], risk_scope: ExitStack) -> list[str]:
-    """Register `@tool` functions on the runtime ToolRegistry with public OpenMinion APIs only.
+    """Register `@tool` functions on the runtime ToolRegistry for this run.
 
-    Uses each function's `tool_family_spec()`, the registry exposure service and
-    `derive_tool_specs`, then scopes the tool risks to PolicyCtl for this run.
-    Everything added here is removed again when `risk_scope` closes.
+    The public `openminion.tool` decorator gives each function's `tool_family_spec()`.
+    The rest uses OpenMinion internals, because the SDK has no public "add tool to a
+    running APIRuntime" call: `openminion.modules.tool.framework.derive_tool_specs`,
+    the registry's `exposure_service.register_profiles`/`unregister_profiles`,
+    `ToolRegistry.add`/`unregister`, and `runtime.action_policy.temporary_tool_risks`
+    (PolicyCtl) to scope the tool risks. Everything added here is removed again when
+    `risk_scope` closes.
     """
     from openminion.modules.tool.framework import derive_tool_specs
 
@@ -900,30 +906,72 @@ def _run_claim_summary_step(
             for r in records
         ]}, ensure_ascii=True)
         sdk_events.append({"event": "claim_summary.turn", "agent": summary_agent.name, "session_id": sid})
+        json_only_agent: Agent | None = None
         for attempt in (1, 2):
-            decisions.clear()
+            if json_only_agent is None:
+                decisions.clear()
+            turn_agent = json_only_agent or summary_agent
             try:
-                result = summary_agent.run(
+                result = turn_agent.run(
                     message, session_id=sid, timeout_seconds=int(timeout_s), approval_callback=approve
                 )
             except AgentOutputValidationError as exc:
                 result = None
                 reject_reason = f"output_validation: {str(exc)[:160]}"
+                raw_head = str(getattr(exc, "raw_text", "") or "")[:300]
             except (ProviderError, TurnTimeoutError, RuntimeError, OSError) as exc:
                 result = None
                 reject_reason = f"{type(exc).__name__}: {str(exc)[:160]}"
+                raw_head = ""
             else:
                 reject_reason = (
                     "" if isinstance(getattr(result, "output", None), IssueClusterSummary)
                     else "output is not an IssueClusterSummary"
                 )
+                raw_head = ""
             if attempt == 2 or not reject_reason:
                 break
+            if reject_reason.startswith("output_validation") and decisions:
+                # The turn's own write_issue_digest call already went through the approval callback (and, when
+                # approved, wrote the file); only its closing JSON failed. The retry asks the same session for the
+                # summary JSON alone, with no tools, so the gated write is neither repeated nor replaced.
+                if "closure judgment unavailable" in raw_head:
+                    # The SDK's own closure judge failed (act_closure_unverified) after the tool ran. The judge did
+                    # NOT pass; the write is checked against the gate's own record instead, and stamped as such.
+                    sdk_events.append({
+                        "event": "claim_summary.closure_unverified_checked_by_gate_record",
+                        "closure_judge_passed": False,
+                        "gate_decisions": [bool(d["approved"]) for d in decisions],
+                        "file_written": gated_target.exists(),
+                        "file_matches_gated_rows": gated_target.exists()
+                        and gated_target.read_text(encoding="utf-8") == prepared.get(GATED_DIGEST_FILENAME),
+                    })
+                sdk_events.append({
+                    "event": "claim_summary.retry_json_only_after_tool_call", "reason": reject_reason,
+                    "raw_reply_head": raw_head, "tool_call_decisions": len(decisions),
+                    "file_written": gated_target.exists(),
+                })
+                json_only_agent = Agent(
+                    agent_id="quorum",
+                    runtime=runtime,
+                    name="claim_summary",
+                    session_id=sid,
+                    instructions=(
+                        "The write_issue_digest call is done. Do not call any tool. Return ONLY a single raw JSON "
+                        "object (no prose, no code fences) matching IssueClusterSummary with keys: cluster_name "
+                        "(string), issue_numbers (list of ints), headline (string), key_theme (string), "
+                        "recommended_action (string)." + _think_off()
+                    ),
+                    output_type=IssueClusterSummary,
+                )
+                message = json.dumps({"claims": json.loads(message)["claims"]}, ensure_ascii=True)
+                continue
             # One retry with a stricter instruction that shows the model why its reply failed; the write args stay ours.
             sdk_events.append({
                 "event": "claim_summary.retry_after_validation_error" if reject_reason.startswith("output_validation")
                 else "claim_summary.retry_after_provider_error",
                 "reason": reject_reason,
+                "raw_reply_head": raw_head,
             })
             if gated_target.exists():
                 gated_target.unlink()
@@ -948,6 +996,7 @@ def _run_claim_summary_step(
                 "event": "claim_summary.rejected",
                 "agent": summary_agent.name,
                 "reason": reject_reason,
+                "raw_reply_head": raw_head,
                 "file_written": gated_target.exists(),
             })
             approval_records.append({
