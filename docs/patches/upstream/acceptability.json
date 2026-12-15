@@ -2,7 +2,7 @@
   {
     "issue": "#1131",
     "acceptable_as_is": "no",
-    "why": "The `quorum-fixes.patch` descriptor hunk is our local fix only and is not proposed upstream; the maintainer asked to compare a refusal with explicit binding, which `issue-1131-refuse.diff` and `issue-1131-bind.diff` do (see the per-issue table)."
+    "why": "The `quorum-fixes.patch` descriptor hunk is our local fix only and is not proposed upstream. The maintainer asked to compare a refusal with explicit binding; we withdrew the name-based refusal (`issue-1131-refuse.diff`, kept for the record) and `issue-1131-bind.diff` is the remaining proposal; the maintainer treats the guard as a proposal, not the agreed remedy, and holds the core (7696964889)."
   },
   {
     "issue": "#1132",
@@ -12,7 +12,7 @@
   {
     "issue": "#1133",
     "acceptable_as_is": "no",
-    "why": "The `quorum-fixes.patch` hunk is our local fix only; the upstream proposal is `issue-1133.diff`, which keeps the default 1 (see the per-issue table)."
+    "why": "The `quorum-fixes.patch` hunk is our local fix only; the upstream proposal is `issue-1133.diff`, which keeps the default 1 (see the per-issue table). Docs for #1133 landed via PR #1156 (merged, docs only); the issue stays open with `status:awaiting-release`."
   },
   {
     "issue": "#1134",
@@ -26,18 +26,18 @@
   },
   {
     "issue": "#1138a",
-    "acceptable_as_is": "yes",
-    "why": "The proposal shape matches the maintainer's request (wireindevice, 2026-12-13: \"Please provide two bounded existing-owner proposals\"; \"We have not accepted unconditional `supersede_by_contradiction` or a backend-wide query change\"): part A alone, supersede only on an exact-id conflict in preserve mode, error/skip/dry-run, identical re-import and the normalized-key path unchanged. Proposal review only, not merged."
+    "acceptable_as_is": "no",
+    "why": "Latest review (7742082961, 2026-12-15): cross-scope skip/supersede reads are covered but the proposal \"does not establish a safe complete import contract\"; open gaps: error mode, the unsupported-read fallback, the applied=True partial result, dry-run parity on a scope-rewrite collision, 2 SQLite supersede failures under --runxfail; \"No implementation or merge approval.\" Earlier shape guidance: The proposal shape matches the maintainer's request (wireindevice, 2026-12-13: \"Please provide two bounded existing-owner proposals\"; \"We have not accepted unconditional `supersede_by_contradiction` or a backend-wide query change\"): part A alone, supersede only on an exact-id conflict in preserve mode, error/skip/dry-run, identical re-import and the normalized-key path unchanged. Proposal review only, not merged."
   },
   {
     "issue": "#1138b",
-    "acceptable_as_is": "yes",
-    "why": "The proposal shape matches the maintainer's request (wireindevice, 2026-12-13: \"Please provide two bounded existing-owner proposals\"; \"We have not accepted unconditional `supersede_by_contradiction` or a backend-wide query change\"; \"preserve candidate status/scope filtering and include_candidates=False, and identify the existing all-scope store API\"): part B alone, uses the existing `candidate_list` API with no scope filter (implemented by the sqlite, memory, remote and builtin backends; the none backend returns []), no backend change, include_candidates=False still returns []. Proposal review only, not merged."
+    "acceptable_as_is": "no",
+    "why": "Latest review (7742082961, 2026-12-15): cross-scope skip/supersede reads are covered but the proposal \"does not establish a safe complete import contract\"; open gaps: error mode, the unsupported-read fallback, the applied=True partial result, dry-run parity on a scope-rewrite collision, 2 SQLite supersede failures under --runxfail; \"No implementation or merge approval.\" Earlier shape guidance: The proposal shape matches the maintainer's request (wireindevice, 2026-12-13: \"Please provide two bounded existing-owner proposals\"; \"We have not accepted unconditional `supersede_by_contradiction` or a backend-wide query change\"; \"preserve candidate status/scope filtering and include_candidates=False, and identify the existing all-scope store API\"): part B alone, uses the existing `candidate_list` API with no scope filter (implemented by the sqlite, memory, remote and builtin backends; the none backend returns []), no backend change, include_candidates=False still returns []. Proposal review only, not merged."
   },
   {
     "issue": "diff:1131-refuse",
-    "acceptable_as_is": "yes",
-    "why": "The proposal shape matches the maintainer's request (wireindevice, 2026-12-13: \"Compare a clear supported-boundary refusal with explicit instance binding in the existing owner\" and \"Preserve #500/#501 behavior and the ordinary function path\"): this is the refusal side, in the existing decorator. Proposal review only, not merged."
+    "acceptable_as_is": "no",
+    "why": "Withdrawn: we withdrew this name-based refusal on the thread and the maintainer agreed (7696964889); kept for the record only. The maintainer treats the remaining guard as a proposal, not the agreed remedy, and holds the core."
   },
   {
     "issue": "diff:1131-bind",
