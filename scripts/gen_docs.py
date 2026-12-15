@@ -417,7 +417,7 @@ def _subs(f) -> dict[str, list[tuple[str, str]]]:
             (rf"`handoff\.dispatched` in `{SID}`", f"`handoff.dispatched` in `{m['sid']}`"),
             (r"^- \*\*Clean-Clone README Test.*\n  - .*$",
              f"- **Clean-Clone README Test (`./scripts/verify.sh` on a fresh clone, {cc['date']}):**\n"
-             f"  - Python {cc['python']}, `{cc['passed']} passed`, exit `{cc['exit']}`, wall time `{cc['wall']}s` "
+             f"  - Python {cc['python']}, {cc['passed']} tests (the suite on that date) all passed, exit `{cc['exit']}`, wall time `{cc['wall']}s` "
              "([evidence/clean-clone-timing.txt](evidence/clean-clone-timing.txt)); offline router/local path, "
              "`--backend portal` not timed on a clean clone."),
         ],

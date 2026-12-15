@@ -66,7 +66,8 @@ def test_index_html_metric_edit_fails_check(tmp_path: Path) -> None:
 
 
 def test_status_clean_clone_line_edit_fails_check(tmp_path: Path) -> None:
-    _drift(tmp_path, "STATUS.md", r"`(\d+) passed`, exit", lambda m: f"`{int(m.group(1)) + 1} passed`, exit")
+    _drift(tmp_path, "STATUS.md", r"(\d+) tests \(the suite on that date\) all passed, exit",
+           lambda m: f"{int(m.group(1)) + 1} tests (the suite on that date) all passed, exit")
 
 
 def test_status_waiting_on_edit_fails_check(tmp_path: Path) -> None:

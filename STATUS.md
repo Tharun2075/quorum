@@ -33,7 +33,7 @@ OpenMinion SDK: `openminion==0.1.26` on Python `3.11.13` · Submission target: *
 - **Earlier hosted Portal run (`quorum-cce24d766e`, Cortensor Portal 2026-12-13, archived in [evidence/portal-cce24d766e/](evidence/portal-cce24d766e/)):**
   - Completed `10/10` claims across Portal `gemma4` (7 clean final votes plus the Call #7 injected split, 8 `gw-…` request ids) and 3 distinct local open models as `FALLBACK` (`mean score = 0.840`; `8` agreed `FALLBACK` claims + Call #7 injected split and Call #10 natural split, each retried -> denied -> **`UNVERIFIED`** with all 3 outputs attached); Portal slot log: [evidence/portal_calls.jsonl](evidence/portal_calls.jsonl).
 - **Clean-Clone README Test (`./scripts/verify.sh` on a fresh clone, 2026-12-14):**
-  - Python 3.11.17, `204 passed`, exit `0`, wall time `106.52s` ([evidence/clean-clone-timing.txt](evidence/clean-clone-timing.txt)); offline router/local path, `--backend portal` not timed on a clean clone.
+  - Python 3.11.17, 204 tests (the suite on that date) all passed, exit `0`, wall time `106.52s` ([evidence/clean-clone-timing.txt](evidence/clean-clone-timing.txt)); offline router/local path, `--backend portal` not timed on a clean clone.
 - **Visual Consistency & Workbench Screenshots:** Exported [evidence/workbench.html](evidence/workbench.html), [docs/index.html](docs/index.html), [docs/quorum-mark.svg](docs/quorum-mark.svg), and Light/Dark Workbench + Title/Closing Card screenshots in [docs/screenshots/](docs/screenshots/) matching [BRAND.lock](BRAND.lock) with `0` violations ([evidence/brand_palette_check.json](evidence/brand_palette_check.json)).
 
 ## Upstream Issues Filed in `openminion/openminion` (9)
