@@ -2,7 +2,7 @@
   <img src="docs/quorum-mark.svg" width="96" height="96" alt="Quorum three-circle consensus mark" />
 </p>
 
-# Quorum: consensus-gated agent, 3 models must agree or the claim ships UNVERIFIED
+# Quorum: consensus-gated agent, 3 models vote and a claim below the 0.67 agreement score ships UNVERIFIED
 
 **Film (2:43):** [youtu.be/dbUpDB7L1NA](https://youtu.be/dbUpDB7L1NA)
 
@@ -62,7 +62,7 @@ The parent `Agent` (local `Qwen3-8B-4bit`, native tool calls) called the `delega
 
 **Demo workload: weekly triage of `openminion/openminion` issues** (OpenMinion 0.1 + Cortensor).
 
-> **Three independent models must agree before the agent believes itself.**  
+> **Three models vote; the agent believes a claim only when they agree (score >= 0.67).**  
 > **Workflow replaced:** manual weekly GitHub issue triage and summary review for OpenMinion and Cortensor maintainers; Quorum produces a severity-ranked Maintainer Triage Matrix and a consensus-gated, offline-replayable digest instead ([evidence/digest.md](evidence/digest.md)). Shown on our recorded runs; no maintainer has adopted it yet.  
 > **Transparency Notice:** Outputs produced by Quorum are **AI-generated** and **not professional advice** (not legal, security, or financial advice).
 
