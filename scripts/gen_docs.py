@@ -221,7 +221,7 @@ def block_headline(main) -> str:
                      for (st, p, v), c in sorted(groups.items(), key=lambda kv: (kv[0][0] != "VERIFIED", -len(kv[1]))))
     splits = [r for r in main["recs"] if r["status"] != "VERIFIED"]
     return "\n".join([
-        f"- **Full {main['n']}-Claim Multi-Model Digest (`{main['sid']}`, 3 local miners on 3 model families, {main['date']}; "
+        f"- **Full {main['n']}-Claim Multi-Model Digest (`{main['sid']}`, 3 distinct local open models as miners, {main['date']}; "
         f"{issue_source(main)}):**",
         f"  - Completed `{main['n']}/{main['n']}` claims: `{main['V']}` VERIFIED, `{main['U']}` UNVERIFIED, "
         f"`{main['F']}` FALLBACK, `{main['T']}` TIMEOUT.",
@@ -261,11 +261,11 @@ def block_sdk(main, write, resume, ranges) -> str:
         "|---|---|---|---|",
         f"| `APIRuntime` & `runtime_posture` | Boots SQLite, `PolicyCtl`, and {s['tool_inventory_count']}-tool inventory (`runtime_mode: \"{mode}\"`) | {_cite(ranges['apiruntime'])} · {ev} | `apiruntime.booted` at {boot_ts} (no run id on this event) |",
         f"| `subagent` & `Handoff` execution | Executes `worker_subagent.run()` inside isolated `SubagentRunContext` to produce typed `IssueClusterSummary` embedded in `digest.md` | {_cite(ranges['handoff'])} · [evidence/digest.md](evidence/digest.md) | `{main['events']['handoff.dispatched']}` `handoff.dispatched` (parent + child run ids), `{main['events']['handoff.parent_direct']}` `handoff.parent_direct` |",
-        f"| `ToolRegistry.execute_calls` (`READ_ONLY`) | Drives `fetch_openminion_issues` + all {main['n']} `quorum_consensus_call` calls (`tools_executed_count: {s['tools_executed_count']}`) through OpenMinion's `ToolRegistry` | {_cite(ranges['tools'])} | `tool.executed` ({main['events']['tool.executed']} events) |",
+        f"| `ToolRegistry.execute_calls` (`READ_ONLY`) | Drives `fetch_openminion_issues` + all {main['n']} `quorum_consensus_call` calls (`tools_executed_count: {s['tools_executed_count']}` = every tool call plus the approved digest write) through OpenMinion's `ToolRegistry` | {_cite(ranges['tools'])} | `tool.executed` ({main['events']['tool.executed']} events) |",
         f"| `PolicyCtl` approval gate, per claim (`WRITE_SAFE + dangerous`) | Checks `write_issue_digest`; the gated file gets only VERIFIED rows (OVERRIDDEN rows marked as operator overrides); split claims are held in `held_claims.md`, never dropped and never shown as settled; with no writable row the write is refused | {_cite(ranges['policy'])} | {gate_sentence(main)}; event `claims.held_for_review` ({main['events']['claims.held_for_review']}) |",
         f"| `PolicyCtl` approval gate, allowed | Same check with {write['V']}/{write['n']} VERIFIED claims: `REQUIRE_CONFIRM` becomes `ALLOW` and the gated file is written | same call sites | [evidence/live-local-gated-write/](evidence/live-local-gated-write/): event `tool.approval_allowed_and_written`, grant `{grant[:8]}…`, [gated_verified_digest.md](evidence/live-local-gated-write/gated_verified_digest.md), `gated_write_permitted: {str(write['summary']['gated_write_permitted']).lower()}` |",
         f"| Durable Sessions & `quorum resume` | Restores `APIRuntime`, `plan.json`, `run.jsonl`, and `MemoryBundle`, then finishes claims `k+1..N` via `ToolRegistry.execute_calls` without duplication | {_cite(ranges['resume'])} | **Live:** [evidence/live-local-resume/](evidence/live-local-resume/), session `{resume['sid']}`, paused after 5 claims then `quorum resume --sdk-turn`: `session_resumed: {str(resume['summary']['session_resumed']).lower()}`, {resume['n']} claims, `{resume['dupes']}` duplicate `claim_id`s |",
-        f"| `MemoryBundle` (`load_bundle`, `export_bundle`, `save_bundle`, `import_bundle`) | Persists weekly digest counts across sessions and recalls prior run metadata | {_cite(ranges['memory'])} | **Local run** ({_NUM.get(n_models, n_models)} distinct local open models, not the live router): [evidence/live-local-tworun/](evidence/live-local-tworun/), run 1 {'`memory.saved`' if run1_saved else 'no `memory.saved`'}, run 2 session `{two['sid']}` `memory.loaded` (run 1's {mem_loaded['prior_claim_statuses']} claim statuses) then `memory.saved`; its {n_over} split claims replayed with `allow_once` are `OVERRIDDEN`, and its digest lists {changed} cluster(s) whose status changed |",
+        f"| `MemoryBundle` (`load_bundle`, `export_bundle`, `save_bundle`, `import_bundle`) | Persists weekly digest counts across sessions and recalls prior run metadata (`import_bundle` only reports the item count, see #1132; the data is read with `load_bundle`) | {_cite(ranges['memory'])} | **Local run** ({_NUM.get(n_models, n_models)} distinct local open models, not the live router): [evidence/live-local-tworun/](evidence/live-local-tworun/), run 1 {'`memory.saved`' if run1_saved else 'no `memory.saved`'}, run 2 session `{two['sid']}` `memory.loaded` (run 1's {mem_loaded['prior_claim_statuses']} claim statuses) then `memory.saved`; its {n_over} split claims replayed with `allow_once` are `OVERRIDDEN`, and its digest lists {changed} cluster(s) whose status changed |",
         f"| Diagnostics & Error Contracts (`ProviderError`, `TurnTimeoutError`, `doctor --check-turn --json`) | Bounds router outages (`FALLBACK`) and turn timeouts (`TIMEOUT`), backed by committed `openminion doctor` output (`27` checks) | {_cite(ranges['diag'])} · [evidence/doctor_check_turn.json](evidence/doctor_check_turn.json) | **Local run:** `diagnostics.probe` `{probe['id']}` = `{probe['status']}` in {'both runs' if probe_both else 'run 2'} of [evidence/live-local-tworun/](evidence/live-local-tworun/); doctor output: [evidence/doctor_check_turn.json](evidence/doctor_check_turn.json) |",
     ]
     return "\n".join(rows)
@@ -523,7 +523,7 @@ UPSTREAM_ROWS = [
 def block_upstream() -> str:
     """Per-issue diff table with the maintainer-acceptable column from docs/patches/upstream/acceptability.json."""
     acc = {a["issue"]: a for a in json.loads((PATCH.parent / "acceptability.json").read_text())}
-    out = ["| Diff | Issue | What it changes | Test result | Maintainer-acceptable as is |", "|---|---|---|---|---|"]
+    out = ["| Diff | Issue | What it changes | Test result | Ready to apply as is (our view, not maintainer approval) |", "|---|---|---|---|---|"]
     for n, diff, issue, what, result in UPSTREAM_ROWS:
         a = acc.get(f"diff:{n}") or acc[f"#{n}"]
         out.append(f"| {diff} | {issue} | {what} | {result} | {a['acceptable_as_is']}: {a['why']} |")
@@ -534,7 +534,7 @@ def block_upstream() -> str:
 def block_anchors(rows) -> str:
     acc_file = PATCH.parent / "acceptability.json"
     acc = {a["issue"]: a for a in json.loads(acc_file.read_text())} if acc_file.exists() else {}
-    out = ["| Issue | Symbol | `file:line` in openminion 0.1.26 | Fix status | Maintainer-acceptable as is | Test that pins the bug |",
+    out = ["| Issue | Symbol | `file:line` in openminion 0.1.26 | Fix status | Ready to apply as is (our view, not maintainer approval) | Test that pins the bug |",
            "|---|---|---|---|---|---|"]
     for r in rows:
         n = r["issue"].lstrip("#")
@@ -544,7 +544,7 @@ def block_anchors(rows) -> str:
         per = (", ".join(f"`{p.name}`" for p in sorted(PATCH.parent.glob(f"issue-{n}*.diff")))
                or "no per-issue diff")
         state = "open upstream, proposal only (not merged, not approved)" if r["issue"].startswith("#") else "not filed"
-        fix = (f"fixed in `quorum-fixes.patch` hunk `{r['hunk']}`: {r['what']}; "
+        fix = (f"local patch proposal in `quorum-fixes.patch` hunk `{r['hunk']}`: {r['what']}; "
                f"{per}; {state}")
         a = acc.get(r["issue"])
         ok = f"{a['acceptable_as_is']}: {a['why']}" if a else "n/a (not filed upstream)"
