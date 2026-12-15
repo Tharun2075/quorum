@@ -4,7 +4,7 @@
 
 # Quorum: consensus-gated agent, 3 models vote and a claim below the 0.67 agreement score ships UNVERIFIED
 
-**Film (2:43):** [youtu.be/dbUpDB7L1NA](https://youtu.be/dbUpDB7L1NA)
+**Film (2:43):** [youtu.be/RZGtozOtnEk](https://youtu.be/RZGtozOtnEk)
 
 **Bugs found in OpenMinion: ten.** 9 public issues, all confirmed by the maintainer and still open, and 1 private security report. Docs PR [#1156](https://github.com/openminion/openminion/pull/1156) is merged; docs PR [#1155](https://github.com/openminion/openminion/pull/1155) is open, in review, not merged. The code fixes are proposals. [All 10 in one table, with repro commands](BUILDING_BLOCKS_TESTED.md#upstream-bugs-at-a-glance-read-in-60-s).
 
