@@ -20,7 +20,7 @@ Tested on **Python 3.11.13** with **`openminion==0.1.26`** (PyPI release install
 | 10 | private | 1 private report | count only | n/a | n/a |
 
 - **Merged:** docs PR [#1156](https://github.com/openminion/openminion/pull/1156) (for #1133) was merged into `dev` and approved by the maintainer: "Approved only this documentation correction."
-- **In review:** docs PR [#1155](https://github.com/openminion/openminion/pull/1155) (for #1132) is open, not merged; the latest review says "Reconciliation is satisfied" and asks us to refresh two lines of the description.
+- **In review:** docs PR [#1155](https://github.com/openminion/openminion/pull/1155) (for #1132) is open, not merged; the latest review says "Reconciliation is satisfied"; we refreshed the description to the current head as asked.
 - **#1138, reviewed over 7 rounds:** the maintainer first confirmed both cases at dev 8744a8a ([comment](https://github.com/openminion/openminion/issues/1138#issuecomment-7669316031)), then ran our tests: "all 36 export/import controls pass; the same test changes on unchanged dev produce 15 failures / 21 passes" ([comment](https://github.com/openminion/openminion/issues/1138#issuecomment-7737357946)). The latest round lists the gaps still open; there is no implementation or merge approval.
 - **No code PRs:** each code fix is a diff file plus a test in [docs/patches/upstream](docs/patches/upstream/), offered on its issue (the #1152 diff is in this repo only). None is approved or merged.
 
