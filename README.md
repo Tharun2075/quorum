@@ -6,7 +6,7 @@
 
 **Film (2:43):** [youtu.be/dbUpDB7L1NA](https://youtu.be/dbUpDB7L1NA)
 
-**Bugs found in OpenMinion: ten.** 9 public issues, all confirmed by the maintainer and still open, and 1 private security report. One docs PR is merged ([#1156](https://github.com/openminion/openminion/pull/1156)); docs PR [#1155](https://github.com/openminion/openminion/pull/1155) is accepted in review, not merged. The code fix plans were revised after review and are still proposals.
+**Bugs found in OpenMinion: ten.** 9 public issues, all confirmed by the maintainer and still open, and 1 private security report. Docs PR [#1156](https://github.com/openminion/openminion/pull/1156) is merged; docs PR [#1155](https://github.com/openminion/openminion/pull/1155) is open, in review, not merged. The code fixes are proposals. [All 10 in one table, with repro commands](BUILDING_BLOCKS_TESTED.md#upstream-bugs-at-a-glance-read-in-60-s).
 
 ## Call 7: split -> retry -> deny -> UNVERIFIED
 
@@ -133,19 +133,9 @@ Quorum executes 7+ OpenMinion `0.1.26` building blocks directly in its runtime p
 
 ---
 
-## Upstream issues filed in openminion/openminion (9)
+## Upstream issues filed in openminion/openminion
 
-| Issue | Building block | State |
-|---|---|---|
-| [#1131](https://github.com/openminion/openminion/issues/1131) `@tool` on an instance method never binds `self` | `@tool` decorator | open; confirmed by maintainer ([comment](https://github.com/openminion/openminion/issues/1131#issuecomment-7669316822)): missing `self` confirmed, the method contract needs a design decision. The maintainer asked for a comparison of refusing against explicit binding, so we offer both as proposals (`issue-1131-refuse.diff`, `issue-1131-bind.diff`); our revised proposal awaits the maintainer, the name-based refusal is withdrawn and nothing is accepted |
-| [#1132](https://github.com/openminion/openminion/issues/1132) `import_bundle()` returns a summary, stores nothing, accepts any version | `MemoryBundle` | open; confirmed by maintainer ([comment](https://github.com/openminion/openminion/issues/1132#issuecomment-7669317246)): behaviour verified, framed as an API/doc clarity report, not data loss (label `documentation`). Our docs PR [#1155](https://github.com/openminion/openminion/pull/1155) was accepted in review as a source/doc correction ([review](https://github.com/openminion/openminion/pull/1155#pullrequestreview-6328331595)); it is **not merged** (open, mergeable, waiting for the maintainer's final checks and merge). |
-| [#1133](https://github.com/openminion/openminion/issues/1133) default Cortensor `session_id=1` passes the doctor probe | Diagnostics / `doctor` | open; confirmed by maintainer ([comment](https://github.com/openminion/openminion/issues/1133#issuecomment-7669317644)): default and probe output confirmed; changing the default is a behaviour change, not approved, so our code proposal keeps the default and only records whether it was set. Our docs PR [#1156](https://github.com/openminion/openminion/pull/1156) was **merged** into `dev` on 2026-12-14 ([maintainer note](https://github.com/openminion/openminion/issues/1133#issuecomment-7699026135)); the issue stays open with label `status:awaiting-release`. |
-| [#1134](https://github.com/openminion/openminion/issues/1134) `APIRuntime` has `close()` but no `with` support | `APIRuntime` | open; confirmed by maintainer ([comment](https://github.com/openminion/openminion/issues/1134#issuecomment-7669317998)): treated as an additive lifecycle proposal (label `enhancement`); the context-manager API is a scope proposal, not authorized. Our diff is offered in that proposal-first shape (`issue-1134.diff`), awaiting the maintainer |
-| [#1137](https://github.com/openminion/openminion/issues/1137) ToolSpec execution: (A) watch-target denial raises out of `execute_calls`, the sibling call never runs; (B) a failed `ToolExecutionResult` is reported as ok | `ToolRegistry` | open; confirmed by maintainer ([comment](https://github.com/openminion/openminion/issues/1137#issuecomment-7669316424)): both confirmed; A is not an authorization bypass (the denial holds); B passthrough not approved. The maintainer asked for two behaviour decisions, not a cleanup, so the proposal is split into `issue-1137a.diff` and `issue-1137b.diff`, awaiting the maintainer |
-| [#1138](https://github.com/openminion/openminion/issues/1138) (A) supersede import leaves both versions active; (B) full export with `scopes=[]` drops candidates | `MemoryBundle` / memory portability | open; confirmed by maintainer ([comment](https://github.com/openminion/openminion/issues/1138#issuecomment-7669316031)): both cases confirmed, given priority; our patch and tests welcome as proposal evidence. Our revised proposals (`issue-1138a.diff`, `issue-1138b.diff`; the maintainer asked for two bounded proposals) are posted and await the maintainer; nothing is merged |
-| [#1150](https://github.com/openminion/openminion/issues/1150) ToolSpec handler that raises is run a second time with (ctx, args) swapped | ToolSpec execution | open; confirmed by maintainer ([comment](https://github.com/openminion/openminion/issues/1150#issuecomment-7686223007)); the corrected caller map was found useful, our revised proposal awaits the maintainer |
-| [#1151](https://github.com/openminion/openminion/issues/1151) `subagent(deadline_iso=...)` is checked once at build time; later runs ignore the deadline | `subagent` deadline | open; confirmed by maintainer ([comment](https://github.com/openminion/openminion/issues/1151#issuecomment-7686279912)); the revised table that separates grant expiry from timeout awaits the maintainer |
-| [#1152](https://github.com/openminion/openminion/issues/1152) judge phase hint filter drops `available_memory_refs`, so a cited memory ref can never validate | `brain(closure)` judge phase | open; confirmed by maintainer ([comment](https://github.com/openminion/openminion/issues/1152#issuecomment-7690941770)) |
+All 10 OpenMinion bugs (9 public issues + 1 private report), each with its GitHub status, our fix proposal and a one-line repro: [BUILDING_BLOCKS_TESTED.md: Upstream bugs at a glance](BUILDING_BLOCKS_TESTED.md#upstream-bugs-at-a-glance-read-in-60-s).
 
 One row per anchor; `file:line`, fix status and test for every issue come only from this generated table:
 
@@ -174,13 +164,13 @@ Generated by `scripts/gen_docs.py` from the hunk headers of `docs/patches/upstre
 
 <!-- /gen:anchors -->
 
-**9/9 public issues independently confirmed by an openminion maintainer (6 at dev 8744a8a on 2026-12-13, then #1150, #1151, #1152).** All nine are still open. One docs PR is merged ([#1156](https://github.com/openminion/openminion/pull/1156), for #1133, now `status:awaiting-release`); docs PR [#1155](https://github.com/openminion/openminion/pull/1155) (for #1132) is accepted in review but not merged. The code fixes stay proposals: the fix plans were revised after maintainer review and none is approved or merged. One more finding went to the maintainer as a private security report (count only).
+**Status on GitHub:** 9/9 public issues confirmed by an openminion maintainer, all open. Docs PR [#1156](https://github.com/openminion/openminion/pull/1156) (for #1133) is merged; docs PR [#1155](https://github.com/openminion/openminion/pull/1155) (for #1132) is open, in review, not merged. The code fixes are proposals; none is approved or merged.
 
 **One bundle:** [docs/patches/upstream/quorum-fixes.patch](docs/patches/upstream/quorum-fixes.patch) holds every fix above plus findings 2 and 3; `git apply --check` is clean on `openminion==0.1.26` (`tests/test_w7_patch_bundle.py` checks it every run). Apply from an openminion 0.1.26 source checkout: `git apply --check quorum-fixes.patch && git apply quorum-fixes.patch`. Table of issue, file:line and test: [docs/patches/upstream/README.md](docs/patches/upstream/README.md).
 
 Two older findings are confirmations of existing issues, not new filings: the `/api/v2` URL prefix (same function as [#967](https://github.com/openminion/openminion/issues/967), `pytest -k test_finding_cortensor_openai_chat_url_retains_api_v2_prefix`) and `RuntimeTurnHandle.stream()` ignoring `timeout_s` (confirms [#872](https://github.com/openminion/openminion/issues/872), `pytest -k test_finding_runtime_turn_handle_stream_ignores_default_timeout_s`). Our old finding 1 is withdrawn: the behaviour is by design ([PR #971](https://github.com/openminion/openminion/pull/971)). Details and the dedup search: [BUILDING_BLOCKS_TESTED.md](BUILDING_BLOCKS_TESTED.md); diffs: [docs/patches/upstream/](docs/patches/upstream/README.md).
 
-The film says ten bugs: nine public issues (all in the table above) and one private security report. The anchor table lists the first six, which our patch covers.
+The film says ten bugs: nine public issues (all in the table linked above) and one private security report. The anchor table above lists all nine, each with its `file:line` and test.
 
 ---
 

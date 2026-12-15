@@ -30,7 +30,7 @@ Running the 3 miners on **three genuinely distinct local models** (`mlx-qwen2.5-
 
 ## 3. Nine Upstream Issues Filed in `openminion==0.1.26`
 
-We filed 9 issues in `openminion/openminion`; the first six each have an offline repro in [tests/test_upstream_issues.py](tests/test_upstream_issues.py) or [tests/test_sdk_findings.py](tests/test_sdk_findings.py):
+We filed 9 issues in `openminion/openminion`; each has an offline repro in [tests/test_upstream_issues.py](tests/test_upstream_issues.py) or [tests/test_sdk_findings.py](tests/test_sdk_findings.py):
 - [#1131](https://github.com/openminion/openminion/issues/1131): `@tool` on an instance method never binds `self`.
 - [#1132](https://github.com/openminion/openminion/issues/1132): `import_bundle()` returns a summary, stores nothing, and accepts any version.
 - [#1133](https://github.com/openminion/openminion/issues/1133): the default Cortensor `session_id=1` passes the `doctor` probe.
@@ -39,11 +39,11 @@ We filed 9 issues in `openminion/openminion`; the first six each have an offline
 - [#1138](https://github.com/openminion/openminion/issues/1138): a supersede import leaves both versions active; a full export with `scopes=[]` drops candidates.
 - [#1150](https://github.com/openminion/openminion/issues/1150): a ToolSpec handler that raises is run a second time with (ctx, args) swapped.
 - [#1151](https://github.com/openminion/openminion/issues/1151): `subagent(deadline_iso=...)` is checked once at build time; later runs ignore the deadline.
-- [#1152](https://github.com/openminion/openminion/issues/1152): the `brain(closure)` judge phase hint filter drops `available_memory_refs`, so a cited memory ref can never validate.
+- [#1152](https://github.com/openminion/openminion/issues/1152): the `brain(closure)` judge phase hint filter drops `available_memory_refs` from the judge hint (the maintainer confirmed this source defect).
 
 Finding 2 is the same function as `#967` and Finding 3 confirms `#872`; both are confirmations, not new filings. Finding 1 is withdrawn (PR #971). Proposed fixes live in [docs/patches/upstream/](docs/patches/upstream/README.md) and [docs/patches/openminion-0.1.26-fixes.patch](docs/patches/openminion-0.1.26-fixes.patch).
 
-**9/9 public issues independently confirmed by an openminion maintainer (6 at dev 8744a8a on 2026-12-13, then #1150, #1151, #1152).** All nine are still open. One docs PR is merged ([#1156](https://github.com/openminion/openminion/pull/1156), for #1133, now `status:awaiting-release`); docs PR [#1155](https://github.com/openminion/openminion/pull/1155) (for #1132) is accepted in review but not merged. The code fixes stay proposals: the fix plans were revised after maintainer review and none is approved or merged. One more finding went to the maintainer as a private security report (count only).
+**Status on GitHub:** 9/9 public issues confirmed by an openminion maintainer, all open. Docs PR [#1156](https://github.com/openminion/openminion/pull/1156) (for #1133) is merged; docs PR [#1155](https://github.com/openminion/openminion/pull/1155) (for #1132) is open, in review, not merged. The code fixes are proposals; none is approved or merged. Full table: [BUILDING_BLOCKS_TESTED.md](BUILDING_BLOCKS_TESTED.md#upstream-bugs-at-a-glance-read-in-60-s).
 
 ---
 
