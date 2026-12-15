@@ -54,6 +54,25 @@ def test_bundle_applies_clean_to_pinned_sdk_and_fixes_every_filed_bug(tmp_path: 
     assert re.search(rf"\b{bug_tests} failed\b", tail) and "passed" not in tail, tail
 
 
+@pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")
+def test_1151_cases_fail_on_pristine_sdk_and_pass_with_the_bundle(tmp_path: Path) -> None:
+    """The two grant-expiry cases flip (fail on 0.1.26, pass patched); the scope-control case passes in both."""
+    import openminion
+
+    cases = str(ROOT / "tests" / "issue_1151_cases.py")
+    pristine = Path(openminion.__file__).parent.parent
+    patched = _patched_copy(tmp_path)
+
+    def run(sdk: Path) -> str:
+        env = {**os.environ, "PYTHONPATH": str(sdk), "PYTHONDONTWRITEBYTECODE": "1"}
+        return subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", cases],
+                              cwd=ROOT, env=env, capture_output=True, text=True).stdout.strip().splitlines()[-1]
+
+    assert re.search(r"\b2 failed\b.*\b1 passed\b", run(pristine)), run(pristine)
+    tail = run(patched)
+    assert "3 passed" in tail and "failed" not in tail, tail
+
+
 def test_bundle_covers_every_filed_issue() -> None:
     text = BUNDLE.read_text()
     for path in ("tools/decorator.py", "portability/bundle.py", "config/providers.py",

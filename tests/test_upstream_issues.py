@@ -254,6 +254,12 @@ def test_issue_1151_delegated_memory_grant_outlives_the_absolute_deadline(monkey
     assert over == pytest.approx([0.8, 11.8], abs=1e-6)
 
 
+def test_issue_1151_late_run_grant_is_not_cut_to_the_remaining_time(monkeypatch) -> None:
+    """#1151: a run with 0.2 s left still gets a grant for the full rounded-up 11 s (+10.8 s past the deadline)."""
+    over = _grant_expiry_overshoot(monkeypatch, [10.0])
+    assert over == pytest.approx([10.8], abs=1e-6)
+
+
 def test_1151_body_frozen_timeout_not_covered_by_the_revised_proposal(monkeypatch) -> None:
     """#1151 body repro (not covered by the revised grant-expiry-only proposal, so it keeps passing with the patch)."""
     from datetime import datetime, timedelta, timezone

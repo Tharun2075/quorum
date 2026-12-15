@@ -72,7 +72,7 @@
   {
     "issue": "#1151",
     "acceptable_as_is": "no",
-    "why": "Proposal only (not merged, not approved): the issue is labelled status:maintainer-investigation. The diff covers the grant expiry only."
+    "why": "Proposal only (not merged, not approved): the issue is labelled status:maintainer-investigation. The diff covers the grant expiry only; recomputing the per-run timeout and rejecting post-deadline runs is a follow-up beyond the posted proposal."
   },
   {
     "issue": "#1152",
