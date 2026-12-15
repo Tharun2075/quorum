@@ -1,10 +1,10 @@
 # STATUS — Quorum (`v0.1.0`)
 
-Last verified: `2026-12-14` (date of the last `./scripts/verify.sh`, from `evidence/verify_run.txt`)  
+Last verified: `2026-12-15` (date of the last `./scripts/verify.sh`, from `evidence/verify_run.txt`)  
 OpenMinion SDK: `openminion==0.1.26` on Python `3.11.13` · Submission target: **DoraHacks Hackathon #5 (`2418`)** (+ 9 upstream issues filed in `openminion/openminion`, all open and maintainer-confirmed; docs PR #1156 merged, docs PR #1155 accepted, not merged)
 
 ## What Runs Today (Empirically Verified)
-- **Automated Test Suite (`T1–T9`, SDK findings, 9 upstream-issue repros & Brand Check):** `.venv/bin/pytest -q` -> **204 passed** (`2026-12-14`) (`0` failures, `0` skipped), generating [evidence/brand_palette_check.json](evidence/brand_palette_check.json); regenerate it from `BRAND.lock` with `python scripts/check_project_branding.py` (also covers `video/cards/title-card-v6.html`).
+- **Automated Test Suite (`T1–T9`, SDK findings, 9 upstream-issue repros & Brand Check):** `.venv/bin/pytest -q` -> **213 passed** (`2026-12-15`) (`0` failures, `0` skipped), generating [evidence/brand_palette_check.json](evidence/brand_palette_check.json); regenerate it from `BRAND.lock` with `python scripts/check_project_branding.py` (also covers `video/cards/title-card-v6.html`).
 - **One-Command Verification (`./scripts/verify.sh`):** Cleanly runs venv setup, editable install, `pytest -q`, and offline `quorum replay evidence/run.jsonl --call 7`.
 - **OpenMinion Diagnostics (`doctor`):** `export QUORUM_LOCAL_API_KEY=local` (any non-empty value; local MLX/Ollama servers ignore it, but without it `doctor` exits `1` with "OpenAI provider is configured but API key is missing") then `openminion --dir "$PWD" --config .openminion/agents.json doctor --check-turn --json` -> exited `0` (`ok=True`, `fail=0`, `warn=3`, `27` checks, real local model `HTTP 200 OK` turn in [evidence/doctor_check_turn.json](evidence/doctor_check_turn.json)).
 - **OpenMinion Runtime Execution (`evidence/sdk_events.json`, headline local run `quorum-708e2f73cc`):**
