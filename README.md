@@ -9,7 +9,7 @@
 **Judges: try it in 2 minutes, no login, no keys.**
 1. `git clone https://github.com/Tharun2075/quorum && cd quorum && ./scripts/verify.sh` runs the full test suite and replays the split claim offline (106.52 s on a clean clone, [evidence/clean-clone-timing.txt](evidence/clean-clone-timing.txt)). The headline run is `quorum-708e2f73cc` (9 VERIFIED / 1 UNVERIFIED); read it in [evidence/digest.md](evidence/digest.md) or open [docs/index.html](docs/index.html).
 2. A new question on local models (after `eval "$(./scripts/start_local_miners.sh ollama)"`, see [Run Live](#run-live-with-3-distinct-local-open-models-ollama-or-mlx-or-cortensor-portal-key)): `quorum digest --repo <owner>/<repo> --miners 3 --approval-mode deny`.
-<!-- LIVE-DEMO-LINK -->
+**Live demo (no install):** [quorum.thatched.ai](https://quorum.thatched.ai/) — type an issue number or paste a bug report, watch 3 models vote. Fallback replay: [tharun2075.github.io/quorum](https://tharun2075.github.io/quorum/)
 
 **Bugs found in OpenMinion: ten.** 9 public issues, all confirmed by the maintainer and still open, and 1 private security report. Docs PR [#1156](https://github.com/openminion/openminion/pull/1156) is merged; docs PR [#1155](https://github.com/openminion/openminion/pull/1155) is open, in review, not merged. The code fixes are proposals. [All 10 in one table, with repro commands](BUILDING_BLOCKS_TESTED.md#upstream-bugs-at-a-glance-read-in-60-s).
 
