@@ -6,6 +6,11 @@
 
 **Film (2:43):** [youtu.be/RZGtozOtnEk](https://youtu.be/RZGtozOtnEk)
 
+**Judges: try it in 2 minutes, no login, no keys.**
+1. `git clone https://github.com/Tharun2075/quorum && cd quorum && ./scripts/verify.sh` runs the full test suite and replays the split claim offline (106.52 s on a clean clone, [evidence/clean-clone-timing.txt](evidence/clean-clone-timing.txt)). The headline run is `quorum-708e2f73cc` (9 VERIFIED / 1 UNVERIFIED); read it in [evidence/digest.md](evidence/digest.md) or open [docs/index.html](docs/index.html).
+2. A new question on local models (after `eval "$(./scripts/start_local_miners.sh ollama)"`, see [Run Live](#run-live-with-3-distinct-local-open-models-ollama-or-mlx-or-cortensor-portal-key)): `quorum digest --repo <owner>/<repo> --miners 3 --approval-mode deny`.
+<!-- LIVE-DEMO-LINK -->
+
 **Bugs found in OpenMinion: ten.** 9 public issues, all confirmed by the maintainer and still open, and 1 private security report. Docs PR [#1156](https://github.com/openminion/openminion/pull/1156) is merged; docs PR [#1155](https://github.com/openminion/openminion/pull/1155) is open, in review, not merged. The code fixes are proposals. [All 10 in one table, with repro commands](BUILDING_BLOCKS_TESTED.md#upstream-bugs-at-a-glance-read-in-60-s).
 
 ## Call 7: split -> retry -> deny -> UNVERIFIED
@@ -239,6 +244,7 @@ python scripts/portal_run_summary.py --dir evidence --command "<the command>" --
 
 ## Security & Hackathon Disclosures
 
+- **AI assistance:** AI coding assistants helped write the code and the text of this repository. I checked every claim against the repo and the recorded runs.
 - **OWASP LLM01 / LLM02 / LLM06:** Issue bodies truncated (`4000` chars) inside fixed Pydantic schemas; read-only tools separated from `PolicyCtl`-gated `write_issue_digest`; no secrets or API keys in the current tree (`git grep` for key prefixes is empty); security findings handled privately per `openminion/openminion` [SECURITY.md](https://github.com/openminion/openminion/blob/main/SECURITY.md).
 - **Sponsor Attribution & Rules:** Plain-text references to "Cortensor" and "OpenMinion" imply no official endorsement; OpenMinion has no official token or staking program; DoraHacks submission only (no dedicated Hackathon #5 PR repository); acknowledges Cortensor Hackathon #5 `$COR` 50% liquid / 50% 1-month stake & KYC/OFAC terms.
 - **Licenses:** Quorum code is **MIT** ([LICENSE](LICENSE)); `openminion==0.1.26` is **Apache-2.0** ([NOTICE](NOTICE)); `Space Grotesk`, `Inter`, `JetBrains Mono` are SIL OFL 1.1.
