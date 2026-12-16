@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quorum live demo: 3 models must agree</title>
+<meta name="description" content="Give Quorum one GitHub issue. Three open-weight models vote; the claim is VERIFIED only when they agree.">
+<link rel="icon" href="/quorum-mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <img class="mark" src="/quorum-mark.svg" alt="" width="40" height="40">
+  <div>
+    <h1>Quorum <span class="live">live</span></h1>
+    <p class="lede">Give it one GitHub issue. Three different open-weight models each write a decision. The claim is <b>VERIFIED</b> only when at least 2 of 3 agree (score &ge; 0.67); after one retry a split stays <b>UNVERIFIED</b>.</p>
+  </div>
+</header>
+
+<main>
+  <section class="card" id="input-card">
+    <div class="tabs" role="tablist">
+      <button class="tab on" id="tab-issue" role="tab" aria-selected="true" type="button">openminion issue number</button>
+      <button class="tab" id="tab-text" role="tab" aria-selected="false" type="button">Paste issue text</button>
+    </div>
+    <div id="pane-issue">
+      <label for="issue">Issue number from <a href="https://github.com/openminion/openminion/issues" target="_blank" rel="noopener">openminion/openminion</a></label>
+      <div class="row">
+        <span class="hash">#</span><input id="issue" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="1171">
+      </div>
+      <p class="hint">Or try one: <span id="examples"></span></p>
+    </div>
+    <div id="pane-text" hidden>
+      <label for="text">One bug report or feature request, plain text (20 to 2000 characters)</label>
+      <textarea id="text" rows="7" maxlength="2000" placeholder="Title on the first line, then what happens, what you expected, and how to reproduce."></textarea>
+      <p class="hint"><span id="count">0</span> / 2000</p>
+    </div>
+    <div class="row actions">
+      <button id="run" class="run" type="button">Run consensus</button>
+      <span id="msg" class="msg" role="status"></span>
+    </div>
+    <p class="fine">One run at a time for everyone, in a queue. A run takes about a minute on a single Mac; up to 3 runs per visitor per 10 minutes.</p>
+  </section>
+
+  <section class="card" id="progress" hidden>
+    <div class="row between">
+      <h2 id="job-title">Run</h2>
+      <span class="timer mono" id="timer">0.0 s</span>
+    </div>
+    <p class="stage" id="stage"></p>
+    <div class="votes" id="votes"></div>
+  </section>
+
+  <section class="card" id="result" hidden>
+    <div class="verdict">
+      <span class="stamp" id="stamp">VERIFIED</span>
+      <div class="score">
+        <div class="score-line"><span>Agreement</span><b class="mono" id="score">0.00</b><span class="muted">threshold <span class="mono" id="threshold">0.67</span></span></div>
+        <div class="bar"><div class="fill" id="fill"></div><div class="tick" id="tick"></div></div>
+        <p class="muted" id="retried"></p>
+      </div>
+    </div>
+    <dl class="facts">
+      <dt>Agreed decision</dt><dd id="agreed"></dd>
+      <dt>Priority</dt><dd id="priority"></dd>
+      <dt>Next action</dt><dd id="next"></dd>
+      <dt id="why-t">Why not verified</dt><dd id="why"></dd>
+    </dl>
+    <div id="portal"></div>
+  </section>
+
+  <section class="card about">
+    <h2>What runs here</h2>
+    <ul>
+      <li>The same <code>run_consensus_call</code> from the <a href="https://github.com/Tharun2075/quorum" target="_blank" rel="noopener">Quorum repo</a>, unchanged: claim prompt, JSON decision, label + issue-set agreement, threshold 0.67, one retry on a split.</li>
+      <li>Miners: Qwen2.5-VL-7B, Gemma-4-E4B and Qwen3-8B, three different model families on one Mac (MLX). When the Cortensor Portal answers, its vote is shown as an optional 4th opinion and is not counted.</li>
+      <li>Read only: the issue is fetched from GitHub, nothing is written anywhere, no tools or shell are exposed.</li>
+      <li>Runner offline? The recorded run is always on the <a href="https://tharun2075.github.io/quorum/" target="_blank" rel="noopener">replay page</a>.</li>
+    </ul>
+  </section>
+</main>
+<footer class="foot">Quorum, Cortensor Hackathon #5. Source: <a href="https://github.com/Tharun2075/quorum" target="_blank" rel="noopener">github.com/Tharun2075/quorum</a></footer>
+<script src="/app.js"></script>
+</body>
+</html>
